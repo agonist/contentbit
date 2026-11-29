@@ -5,7 +5,7 @@ description: |
   Use when asked to create or modify content documents in a project that uses
   contentbit — blog posts, docs pages, changelogs, any Markdown covered by
   `contentbit validate`.
-version: 7
+version: 8
 ---
 
 # Writing contentbit content
@@ -18,12 +18,10 @@ props, or body shapes — fetch the live guide from the project's registry first
 
 Find the nearest `contentbit.config.*` or workspace package that declares
 contentbit (it may be nested in a monorepo), and run commands from that
-directory. The config holds the content glob, registry, link fields, and SEO
-config; command-line flags only override it for one invocation.
-If the project has a `content:links` script, use it for the internal-link
-index; otherwise run `contentbit links <content glob>` directly.
-If `contentbit.seo.config.ts` exists and the request names a page `key` or
-`slug`, run `contentbit brief <key-or-slug> [content glob]` before writing.
+directory. The config holds the content glob, registry, link fields, page
+routes, and SEO config; command-line flags only override it for one invocation.
+`contentbit context` reads the site's build folder. If it finds none, build
+the site first, or pass the folder with `--build <folder>`.
 
 ## The loop
 
@@ -36,31 +34,40 @@ If `contentbit.seo.config.ts` exists and the request names a page `key` or
    Read it before writing. It documents every available block: props, body
    shape, and when to use or avoid it.
 
-2. **Fetch the SEO brief when present.** If the project has SEO config and the
-   target page has a known `key` or `slug`, run:
+2. **Read the context.** For an existing page, run:
 
    ```sh
-   contentbit brief <key-or-slug>
+   contentbit context <page>
    ```
 
-   Treat the brief as the structure contract: page type, required sections,
-   required/recommended blocks, internal links, and acceptance checks.
+   The page is its path, URL, Markdown file, key or slug. It prints what the
+   built page serves, the facts its frontmatter declares, its outline with
+   each section's words, its links in and out, and its findings. When the SEO
+   config gives the page a type, its Contract section lists the acceptance
+   checks: treat it as the structure brief (required sections, blocks and
+   links).
+
+   For a new page, run the site context:
+
+   ```sh
+   contentbit context
+   ```
+
+   Pick link targets from its pages. Check its primary keywords: if another
+   page of the same locale already declares the primary keyword you plan to
+   target, edit that page or choose another keyword. The SEO config gives the
+   contract of the new page's type.
 
 3. **Write the document.** Plain Markdown everywhere; blocks only where the
    guide's use-when guidance fits. Keep frontmatter consistent with sibling
-   documents in the same folder. If sibling documents use `slug`, `linksTo`,
-   `aliases`, or `keywords`, run the link index first:
-
-   ```sh
-   contentbit links
-   ```
-
-   Read `.contentbit/link-index.json` to pick existing slugs and related
-   pages. Author only `slug`, `linksTo`, `aliases`, and `keywords` in
-   frontmatter; never write derived `linkedFrom` into source files. When
-   creating a linked page, include `keywords.primary` and
-   `keywords.secondary` with search-intent phrases that would help future
-   agents choose this page as a `linksTo` target.
+   documents in the same folder. Link to related pages from the body: the SEO
+   config's link minimums count content links on the built pages, not links
+   in the header, nav, aside or footer. If sibling documents use `slug`,
+   `linksTo`, `aliases`, or `keywords`, author them with existing slugs and
+   never write derived `linkedFrom` into source files. When creating a linked
+   page, include `keywords.primary` and `keywords.secondary` with
+   search-intent phrases that would help future agents choose it as a link
+   target.
 
 4. **Validate and fix until clean:**
 
@@ -72,17 +79,9 @@ If `contentbit.seo.config.ts` exists and the request names a page `key` or
    with a `hint:` line suggesting the fix. Exit 0 means clean; exit 1 means
    errors remain. If the document has link frontmatter, validate the full
    content glob so cross-file links are checked against the whole graph. Fix
-   every diagnostic and re-run. Never finish with a failing validate.
-
-5. **Refresh internal links when present:**
-
-   ```sh
-   contentbit links --fix
-   ```
-
-   `--fix` only rewrites `linksTo` values that point at known aliases. It
-   does not invent links, remove aliases, or write backlinks. Re-run validate
-   after it changes files.
+   every diagnostic and re-run. Never finish with a failing validate. After
+   the site is rebuilt, `contentbit check` reports what the built page shows,
+   its contract included.
 
 ## Failure modes
 

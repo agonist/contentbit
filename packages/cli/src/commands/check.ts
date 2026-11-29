@@ -5,6 +5,7 @@ import {
   createSiteCheck,
   elementParts,
   DEFAULT_SEVERITY_BY_CODE,
+  SEO_CONTRACT_CODES,
   type FindingElement,
   type PagePath,
   type SiteCheck,
@@ -125,9 +126,13 @@ async function checkOnce(
   }
 
   const { errors, warnings } = check.summary
-  const seoWarnings = check.content?.findings.some(
-    ({ source, severity }) => source === 'seo' && severity === 'warning',
-  )
+  const seoWarnings =
+    check.findings.some(
+      ({ code, severity }) => SEO_CONTRACT_CODES.has(code) && severity === 'warning',
+    ) ||
+    check.content?.findings.some(
+      ({ source, severity }) => source === 'seo' && severity === 'warning',
+    )
   const failed = errors > 0 || (input.strict && warnings > 0) || (input.strictSeo && seoWarnings)
   return {
     exitCode: failed ? 1 : 0,

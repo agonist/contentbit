@@ -66,7 +66,6 @@ export {
 } from './project-discovery.js'
 export {
   createLinkGraphView,
-  linkGraphSummary,
   pageIdentity,
   type LinkGraphEdge,
   type LinkGraphNode,
@@ -155,10 +154,6 @@ export {
 } from './render-markdown.js'
 export {
   parseLinkFrontmatter,
-  buildLinkIndex,
-  validateLinks,
-  serializeLinkIndex,
-  aliasReplacementsForPage,
   type LinkResolveMode,
   type LinkResolverOptions,
   type LinkTarget,
@@ -166,9 +161,7 @@ export {
   type ParseLinkResult,
   type LinkReference,
   type IndexedPage,
-  type LinkAliasEntry,
   type LinkIndex,
   type LinkInput,
   type LinkDiagnostic,
-  type SerializedLinkIndex,
 } from './links.js'

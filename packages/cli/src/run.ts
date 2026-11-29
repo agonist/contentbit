@@ -35,15 +35,11 @@ Commands:
   check         check site health on built pages and Markdown
   context       print what a built page or the site serves, says and links
   validate      check Markdown blocks and internal links
-  brief         print an agent-ready SEO brief
   studio        browse content locally
-  snapshot      print a portable project snapshot as JSON
-  stats         print document stats as JSON
   render        render one file to plain Markdown
   instructions  print LLM authoring instructions
   docs          print human authoring docs
   agents        install coding-agent guidance
-  links         build or fix the internal link index
 
 Setup:
   init [-t react|markdown|astro] [--md ...] [-y] [--seo] [--no-install] [--no-page] [--no-agents]
@@ -54,17 +50,30 @@ Common:
   check [folder] [--origin <url>] [--watch] [--strict] [--strict-seo] [--json] [--min-section-words <n>] [--registry <module.ts>] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
   context [target] [--build <folder>] [--origin <url>] [--json]
   validate [globs...] [--registry <module.ts>] [--no-generic-blocks] [--strict-warnings] [--link-resolve <mode>]
-  brief <key-or-slug> [globs...] [--registry <module.ts>] [--no-generic-blocks] [--seo-config <module.ts>] [--json]
   studio [globs...] [--registry <module.ts>] [--port <n>] [--host <host>] [--no-open] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
-  snapshot [globs...] [--registry <module.ts>] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--revision <id>] [--link-resolve <mode>]
-  stats <globs...> [--registry <module.ts>] [--no-generic-blocks] [--no-validate]
   render <file> [--target markdown] [--registry <module.ts>] [--no-generic-blocks] [--out <file>]
   instructions [--audience llm|human] [--no-examples] [--registry <module.ts>] [--no-generic-blocks] [--out <file>]
-  docs [--registry <module.ts>] [--no-generic-blocks] [--out <file>]
-  links [globs...] [--fix] [--out <file>] [--link-resolve <mode>]`
+  docs [--registry <module.ts>] [--no-generic-blocks] [--out <file>]`
 
-const DOCTOR_REMOVED =
-  'contentbit doctor is now contentbit check, and contentbit check --json replaces contentbit doctor --json.'
+const REMOVED_COMMANDS = new Map([
+  [
+    'doctor',
+    'contentbit doctor is now contentbit check, and contentbit check --json replaces contentbit doctor --json.',
+  ],
+  [
+    'links',
+    "contentbit links was removed in 2.0. contentbit context lists every page's links in and out.",
+  ],
+  [
+    'stats',
+    "contentbit stats was removed in 2.0. contentbit context gives each page's outline and words.",
+  ],
+  ['snapshot', 'contentbit snapshot was removed in 2.0. Use contentbit context --json.'],
+  [
+    'brief',
+    'contentbit brief was removed in 2.0. contentbit context <page> carries the brief as its contract.',
+  ],
+])
 
 export async function run(argv: string[], io: Io): Promise<number> {
   const name = argv[0]
@@ -72,8 +81,9 @@ export async function run(argv: string[], io: Io): Promise<number> {
     io.stderr(USAGE)
     return 2
   }
-  if (name === 'doctor') {
-    io.stderr(DOCTOR_REMOVED)
+  const removed = REMOVED_COMMANDS.get(name)
+  if (removed) {
+    io.stderr(removed)
     return 2
   }
   let exitCode = 0
@@ -286,35 +296,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     )
   })
 
-  const brief = program
-    .command('brief')
-    .description('print an agent-ready SEO brief')
-    .argument('<key-or-slug>', 'Configured page key or existing content slug')
-    .argument('[globs...]', 'Content files or quoted globs; defaults to project config')
-    .option('--registry <module>', 'Load custom block definitions from this module')
-    .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
-    .option('--seo-config <module>', 'Load SEO contracts from this module')
-    .option('--json', 'Print stable machine-readable JSON')
-  addLinkOptions(brief)
-  brief.action(async (target: string, globs: string[], rawOptions: Command | OptionValues) => {
-    const options = optionsFrom(rawOptions)
-    const { briefCommand } = await import('./commands/brief.js')
-    setExitCode(
-      await briefCommand(
-        {
-          target,
-          globs,
-          registry: options.registry,
-          noGenericBlocks: options.genericBlocks === false,
-          seoConfig: options.seoConfig,
-          json: Boolean(options.json),
-          ...linkOptionsFrom(options),
-        },
-        io,
-      ),
-    )
-  })
-
   const studio = program
     .command('studio')
     .description('browse content locally')
@@ -349,58 +330,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
       ),
     )
   })
-
-  const snapshot = program
-    .command('snapshot')
-    .description('print a portable project snapshot as JSON')
-    .argument('[globs...]', 'Content files or quoted globs; defaults to project config')
-    .option('--registry <module>', 'Load custom block definitions from this module')
-    .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
-    .option('--seo-config <module>', 'Load SEO contracts from this module')
-    .option('--no-seo', 'Disable SEO config discovery and findings')
-    .option('--revision <id>', 'Attach a Git revision or other source identifier')
-  addLinkOptions(snapshot)
-  snapshot.action(async (globs: string[], rawOptions: Command | OptionValues) => {
-    const options = optionsFrom(rawOptions)
-    const { snapshotCommand } = await import('./commands/snapshot.js')
-    setExitCode(
-      await snapshotCommand(
-        {
-          globs,
-          registry: options.registry,
-          noGenericBlocks: options.genericBlocks === false,
-          seoConfig: options.seoConfig,
-          noSeo: options.seo === false ? true : undefined,
-          revision: options.revision,
-          ...linkOptionsFrom(options),
-        },
-        io,
-      ),
-    )
-  })
-
-  program
-    .command('stats')
-    .description('print document stats as JSON')
-    .argument('[globs...]', 'Content files or quoted globs; defaults to project config')
-    .option('--registry <module>', 'Load custom block definitions from this module')
-    .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
-    .option('--no-validate', 'Analyze Markdown without loading or validating blocks')
-    .action(async (globs: string[], rawOptions: Command | OptionValues) => {
-      const options = optionsFrom(rawOptions)
-      const { statsCommand } = await import('./commands/stats.js')
-      setExitCode(
-        await statsCommand(
-          {
-            globs,
-            registry: options.registry,
-            noGenericBlocks: options.genericBlocks === false,
-            noValidate: options.validate === false,
-          },
-          io,
-        ),
-      )
-    })
 
   program
     .command('render')
@@ -500,29 +429,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
         ),
       )
     })
-
-  const links = program
-    .command('links')
-    .description('build or fix the internal link index')
-    .argument('[globs...]', 'Content files or quoted globs; defaults to project config')
-    .option('--fix', 'Rewrite references that still use known aliases')
-    .option('--out <file>', 'Write the link index to a custom path')
-  addLinkOptions(links)
-  links.action(async (globs: string[], rawOptions: Command | OptionValues) => {
-    const options = optionsFrom(rawOptions)
-    const { linksCommand } = await import('./commands/links.js')
-    setExitCode(
-      await linksCommand(
-        {
-          globs,
-          fix: Boolean(options.fix),
-          out: options.out,
-          ...linkOptionsFrom(options),
-        },
-        io,
-      ),
-    )
-  })
 
   return program
 }

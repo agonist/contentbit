@@ -31,7 +31,7 @@ const contentConfig = `export default {
 }`
 const seoConfig = 'export default { pageTypes: { guide: {} }, pages: {} }'
 
-test.each(['validate', 'check', 'studio', 'links', 'stats', 'brief', 'snapshot'] as const)(
+test.each(['validate', 'check', 'context', 'studio'] as const)(
   '%s resolves project config from a nested directory ahead of script defaults',
   async (command) => {
     const root = await project({
@@ -123,7 +123,7 @@ test.each([[[]], [['a.md']]])(
       'content/a.md': '# A\n',
     })
     const config = await resolveContentCommandConfig(
-      'snapshot',
+      'studio',
       { globs, registry: '../blocks/custom.mjs', seoConfig: '../custom-seo.mjs' },
       join(root, 'content'),
     )
@@ -163,14 +163,14 @@ test('script fallback preserves quoted globs, its directory, and explicit flag o
     'seo.mjs': seoConfig,
     'package.json': JSON.stringify({
       scripts: {
-        'content:snapshot':
-          'pnpm exec contentbit snapshot "articles with spaces/*.md" --registry=blocks.mjs --seo-config seo.mjs --no-generic-blocks --link-resolve same-locale-key --key-field id && echo done',
+        studio:
+          'pnpm exec contentbit studio "articles with spaces/*.md" --registry=blocks.mjs --seo-config seo.mjs --no-generic-blocks --link-resolve same-locale-key --key-field id && echo done',
         'content:check': 'contentbit validate wrong/*.md',
       },
     }),
   })
   const config = await resolveContentCommandConfig(
-    'snapshot',
+    'studio',
     { globs: [], registry: 'override.mjs', linkResolve: 'global-slug' },
     join(root, 'nested'),
   )
@@ -190,13 +190,13 @@ test('content:check is the compatibility fallback; explicit globs bypass script 
       scripts: { 'content:check': 'contentbit validate content/*.md --no-generic-blocks' },
     }),
   })
-  const fallback = await resolveContentCommandConfig('snapshot', { globs: [] }, root)
+  const fallback = await resolveContentCommandConfig('studio', { globs: [] }, root)
   expect(fallback).toMatchObject({
     globs: ['content/*.md'],
     cwd: root,
     includeGenericBlocks: false,
   })
-  const explicit = await resolveContentCommandConfig('snapshot', { globs: ['drafts/*.md'] }, root)
+  const explicit = await resolveContentCommandConfig('studio', { globs: ['drafts/*.md'] }, root)
   expect(explicit).toMatchObject({
     globs: ['drafts/*.md'],
     cwd: undefined,
@@ -204,7 +204,7 @@ test('content:check is the compatibility fallback; explicit globs bypass script 
   })
 })
 
-test.each(['check', 'snapshot', 'studio', 'brief'] as const)(
+test.each(['check', 'context', 'studio'] as const)(
   '%s centralizes explicit SEO precedence over disabled defaults',
   async (command) => {
     const root = await project({
@@ -244,7 +244,7 @@ test('optional settings fail only when requested, preserving command-specific ch
     }`,
     'bad-seo.mjs': 'throw new Error("SEO import requested")',
   })
-  const config = await resolveContentCommandConfig('stats', { globs: [] }, root)
+  const config = await resolveContentCommandConfig('validate', { globs: [] }, root)
   expect(config.globs).toEqual(['content/*.md'])
   expect(() => config.resolveLinkOptions()).toThrow('invalid --link-resolve invalid')
   await expect(config.loadSeo()).rejects.toThrow('SEO import requested')
@@ -252,7 +252,7 @@ test('optional settings fail only when requested, preserving command-specific ch
 
 test('missing defaults keep the empty-input policy with the command', async () => {
   const root = await project({})
-  const config = await resolveContentCommandConfig('brief', { globs: [] }, root)
+  const config = await resolveContentCommandConfig('validate', { globs: [] }, root)
   expect(config).toMatchObject({
     globs: [],
     cwd: undefined,

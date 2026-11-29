@@ -37,14 +37,7 @@ concept earns a name, add it here.
 - **Content project discovery** (`DiscoveredContentProject`) — the portable,
   read-only view that resolves discovered page facts relative to a project root
   and conservatively groups repeated path patterns into likely families and
-  locales. Adoption is its first adapter; snapshots can consume the same
-  interface later.
-- **Content project snapshot** (`ContentProjectSnapshot`) — the versioned,
-  JSON-safe project read model returned by `inspectContentProject()`. It keeps
-  page facts, hashes, statistics, findings, families, locales, and graph data
-  while excluding raw Markdown, validation ASTs, registries, absolute paths,
-  and other runtime-only objects. The CLI exposes the same interface through
-  `contentbit snapshot`.
+  locales. Adoption is its adapter.
 - **Link graph view** (`LinkGraphView`) — the read model of a link index for
   adapters that need graph-shaped data: summary, nodes, edges, and edge status.
   It is derived from the link index and structured link diagnostics, not from
@@ -90,6 +83,10 @@ concept earns a name, add it here.
 - **Site context** — every built page with its declared primary keyword and
   its links in, the primary keywords several pages declare, the unlinked
   pages, and the template findings. `contentbit context` prints it.
+- **Link contract** — the links a page's SEO page type asks for:
+  `requiredLinksTo`, `minOutgoingLinks`, and `minIncomingLinks`. `check` counts
+  them on a built page as content links between built pages; a source document
+  with no built page is held to them through its frontmatter `linksTo`.
 
 ## CLI
 
@@ -107,7 +104,7 @@ concept earns a name, add it here.
   loaded registry, the read sources, the parsed link options, and the produced
   **content project scan**. Created by `loadContentProject()` in the internal
   workspace package `@contentbit/project`. It is the single seam the `validate`,
-  `check`, `stats`, `brief`, and Studio read paths cross to obtain their input,
+  `check`, `context`, and Studio read paths cross to obtain their input,
   so the glob → registry-load → read → scan plumbing lives in exactly one place
   without publishing another runtime package.
 - **CliError** — a typed error (`exitCode` + user-facing `message`) thrown by

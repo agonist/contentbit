@@ -657,12 +657,12 @@ function acceptanceChecks(target: SeoPage, contract: SeoPageTypeContract | undef
   for (const block of contract.requiredBlocks ?? [])
     checks.push(`Document uses required block: ${block}.`)
   for (const targetLink of contract.requiredLinksTo ?? [])
-    checks.push(`Frontmatter linksTo includes ${targetLink}.`)
+    checks.push(`Document links to ${targetLink}.`)
   if (contract.minOutgoingLinks !== undefined) {
-    checks.push(`Document has at least ${contract.minOutgoingLinks} outgoing SEO links.`)
+    checks.push(`Document links to at least ${contract.minOutgoingLinks} other pages.`)
   }
   if (contract.minIncomingLinks !== undefined) {
-    checks.push(`Document has at least ${contract.minIncomingLinks} incoming SEO links.`)
+    checks.push(`At least ${contract.minIncomingLinks} other pages link to the document.`)
   }
   if (target.source === 'planned')
     checks.push('Create the Markdown source file for this planned page.')

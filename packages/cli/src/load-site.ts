@@ -7,6 +7,7 @@ import {
   readContentPageFacts,
   type ContentIntegrityFinding,
   type ContentProjectFinding,
+  type SeoFindingCode,
 } from '@contentbit/core'
 import {
   attributeToSources,
@@ -85,7 +86,10 @@ const BUILT_PAGE_TWINS: Partial<Record<string, SiteFindingCode>> = {
   CB_DESCRIPTION_DUPLICATE: 'CB_PAGE_DESCRIPTION_DUPLICATE',
   CB_H1_MULTIPLE: 'CB_PAGE_H1_MULTIPLE',
   CB_MARKDOWN_LINK_UNRESOLVED: 'CB_LINK_FILE_MISSING',
-} satisfies Partial<Record<ContentIntegrityFinding['code'], SiteFindingCode>>
+  CB_SEO_LINK_REQUIRED: 'CB_PAGE_LINK_REQUIRED',
+  CB_SEO_OUTGOING_LINKS_MIN: 'CB_PAGE_OUTGOING_LINKS_MIN',
+  CB_SEO_INCOMING_LINKS_MIN: 'CB_PAGE_INCOMING_LINKS_MIN',
+} satisfies Partial<Record<ContentIntegrityFinding['code'] | SeoFindingCode, SiteFindingCode>>
 
 export async function loadSite(
   command: SiteCommand,
@@ -121,7 +125,7 @@ export async function loadSite(
   const contentFindings = markdown ? withoutBuiltPageTwins(markdown.scan.findings, sources) : []
   const { hostRoutes } = config.resolveLinkOptions()
   const findings = attributeToSources(
-    checkSite(site, { origin: origin?.url, hostRoutes, sources }),
+    checkSite(site, { origin: origin?.url, hostRoutes, sources, seo: markdown?.scan.seo }),
     sources.pages,
   )
   return {

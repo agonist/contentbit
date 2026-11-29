@@ -21,7 +21,7 @@ test('no command prints usage and exits 2', async () => {
   const io = fakeIo()
   expect(await run([], io)).toBe(2)
   expect(io.err.join('\n')).toContain('Usage:')
-  expect(io.err.join('\n')).toContain('links         build or fix the internal link index')
+  expect(io.err.join('\n')).toContain('context       print what a built page or the site serves')
 })
 
 test('doctor exits 2 and names check, whatever flags it gets', async () => {
@@ -35,9 +35,38 @@ test('doctor exits 2 and names check, whatever flags it gets', async () => {
   }
 })
 
+test.each([
+  [
+    'links',
+    "contentbit links was removed in 2.0. contentbit context lists every page's links in and out.",
+  ],
+  [
+    'stats',
+    "contentbit stats was removed in 2.0. contentbit context gives each page's outline and words.",
+  ],
+  ['snapshot', 'contentbit snapshot was removed in 2.0. Use contentbit context --json.'],
+  [
+    'brief',
+    'contentbit brief was removed in 2.0. contentbit context <page> carries the brief as its contract.',
+  ],
+])(
+  '%s exits 2 and names what in context replaced it, whatever flags it gets',
+  async (name, message) => {
+    for (const argv of [[name], [name, 'content/**/*.md', '--json', '--fix']]) {
+      const io = fakeIo()
+      expect(await run(argv, io)).toBe(2)
+      expect(io.out).toEqual([])
+      expect(io.err).toEqual([message])
+    }
+  },
+)
+
 test('unknown command prints usage and exits 2', async () => {
-  const io = fakeIo()
-  expect(await run(['frobnicate'], io)).toBe(2)
+  for (const name of ['frobnicate', 'toString', 'constructor']) {
+    const io = fakeIo()
+    expect(await run([name], io)).toBe(2)
+    expect(io.err.join('\n')).not.toContain('function')
+  }
 })
 
 test('render on a missing file exits 1 with a clean error, no stack trace', async () => {

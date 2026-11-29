@@ -620,6 +620,47 @@ test('--strict-seo fails on SEO warnings, which exit 0 without it, and --no-seo 
   expect(seo(off.out)).toEqual([])
 })
 
+test("the SEO config's link minimums count content links on the built pages, and --strict-seo fails on them", async () => {
+  const guide = (slug: string, linksTo: string) =>
+    `---\nslug: ${slug}\ntitle: ${slug}\ntype: guide\nlinksTo: [${linksTo}]\n---\n\n# ${slug}\n`
+  const built = (slug: string, nav: string, content: string) =>
+    `<title>${slug}</title><meta name="description" content="${slug}."><link rel="canonical" href="https://example.com/guides/${slug}/"><header><nav><a href="/guides/${nav}/">${nav}</a></nav></header><main><h1>${slug}</h1>${content}</main>`
+  const root = await project({
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md', seo: './seo.mjs', links: { routes: { 'content/guides': '/guides/{slug}/' } } }`,
+    'seo.mjs': 'export default { pageTypes: { guide: { minIncomingLinks: 1 } } }',
+    // Only the built pages say a links to b, and only the frontmatter says b links to a.
+    'content/guides/a.md': guide('a', ''),
+    'content/guides/b.md': guide('b', 'a'),
+    'content/notes/c.md': guide('c', 'a'),
+    'dist/index.html': page('https://example.com/'),
+    'dist/guides/a/index.html': built('a', 'b', '<p>See <a href="/guides/b/">b</a>.</p>'),
+    'dist/guides/b/index.html': built('b', 'a', '<p>Only the nav links to a.</p>'),
+  })
+  const contract = (out: string) => {
+    const { findings, content } = JSON.parse(out)
+    return [
+      ...findings
+        .filter(({ code }: { code: string }) => code.includes('LINKS_MIN'))
+        .map(({ code, origin }: { code: string; origin: { page: string } }) => [origin.page, code]),
+      ...content.findings
+        .filter(({ source }: { source: string }) => source === 'seo')
+        .map(({ file, code }: { file: string; code: string }) => [relative(root, file), code]),
+    ]
+  }
+
+  const result = await check(root, ['--json'])
+  expect(result.code).toBe(0)
+  expect(contract(result.out)).toEqual([
+    ['/guides/a/', 'CB_PAGE_INCOMING_LINKS_MIN'],
+    ['content/notes/c.md', 'CB_SEO_INCOMING_LINKS_MIN'],
+  ])
+
+  await rm(join(root, 'content/notes/c.md'))
+  const strict = await check(root, ['--json', '--strict-seo'])
+  expect(contract(strict.out)).toEqual([['/guides/a/', 'CB_PAGE_INCOMING_LINKS_MIN']])
+  expect(strict.code).toBe(1)
+})
+
 test('--min-section-words sets the thin-section threshold and must be a whole number', async () => {
   const root = await project({
     'contentbit.config.mjs': `export default { content: 'content/*.md' }`,

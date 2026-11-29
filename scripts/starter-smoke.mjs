@@ -13,12 +13,14 @@ const dir = join(root, 'starter', starter)
 const expectedSlugs = ['dialing-in-espresso', 'grinder-setting-notes', 'espresso-recipe-log']
 const expectedScripts = {
   check:
-    'pnpm lint && pnpm format:check && pnpm content:check && pnpm content:links && pnpm typecheck && pnpm build && pnpm smoke',
+    'pnpm lint && pnpm format:check && pnpm content:check && pnpm typecheck && pnpm build && pnpm smoke',
   'content:check': 'contentbit validate "content/**/*.md" --registry ./blocks/registry.ts',
-  'content:links': 'contentbit links "content/**/*.md"',
   studio: 'contentbit studio "content/**/*.md" --registry ./blocks/registry.ts',
   smoke: `node ../../scripts/starter-smoke.mjs ${starter}`,
+  // contentbit context reads built HTML pages, which only the Astro build writes.
+  ...(starter === 'astro' && { 'content:context': 'contentbit context' }),
 }
+const REMOVED_COMMAND = /contentbit (links|stats|snapshot|brief)\b/
 
 function fail(message) {
   console.error(`[${starter}] ${message}`)
@@ -51,6 +53,9 @@ assert(currentContentbitVersion, 'package.json has no Contentbit dependency')
 for (const [name, command] of Object.entries(expectedScripts)) {
   assert(pkg.scripts?.[name] === command, `package.json script "${name}" is missing or drifted`)
 }
+for (const [name, command] of Object.entries(pkg.scripts ?? {})) {
+  assert(!REMOVED_COMMAND.test(command), `package.json script "${name}" runs a removed command`)
+}
 for (const field of ['dependencies', 'devDependencies']) {
   for (const [name, range] of Object.entries(pkg[field] ?? {})) {
     if (name === 'contentbit' || name.startsWith('@contentbit/')) {
@@ -63,6 +68,7 @@ for (const field of ['dependencies', 'devDependencies']) {
 }
 
 const contentDir = join(dir, 'content')
+const bodyLinks = new Map()
 const articleFiles = readdirSync(contentDir)
   .filter((file) => file.endsWith('.md'))
   .sort()
@@ -100,17 +106,13 @@ for (const slug of expectedSlugs) {
   for (const target of inlineLinks) {
     assert(expectedSlugs.includes(target), `${file} links to unknown blog slug "${target}"`)
   }
+  bodyLinks.set(slug, new Set(inlineLinks.filter((target) => target !== slug)))
 }
 
-const linkIndex = JSON.parse(read('.contentbit/link-index.json'))
-assert(
-  linkIndex.pages?.length === expectedSlugs.length,
-  'link index does not contain all demo pages',
-)
-for (const page of linkIndex.pages) {
-  assert(expectedSlugs.includes(page.slug), `link index contains unexpected page "${page.slug}"`)
-  assert(page.linksTo?.length === 2, `link index page "${page.slug}" should link to two demo pages`)
-  assert(page.linkedFrom?.length === 2, `link index page "${page.slug}" should have two backlinks`)
+for (const slug of expectedSlugs) {
+  const backlinks = expectedSlugs.filter((other) => bodyLinks.get(other).has(slug))
+  assert(bodyLinks.get(slug).size === 2, `${slug} should link to two other demo pages`)
+  assert(backlinks.length === 2, `${slug} should have links from two other demo pages`)
 }
 
 if (starter === 'astro') {

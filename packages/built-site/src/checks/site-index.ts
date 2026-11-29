@@ -1,6 +1,13 @@
-import { normalizeRoute } from '@contentbit/core'
+import { normalizeRoute, type SeoProjectEvaluation } from '@contentbit/core'
 
-import { pagePath, type BuiltPage, type BuiltSite, type PagePath, type Redirect } from '../model.js'
+import {
+  pagePath,
+  type BuiltPage,
+  type BuiltSite,
+  type PagePath,
+  type Redirect,
+  type RenderedLink,
+} from '../model.js'
 import { httpOrigin } from '../origin.js'
 import type { SiteSources } from '../sources.js'
 
@@ -8,6 +15,11 @@ export interface SiteIndexOptions {
   origin?: string
   hostRoutes?: string[]
   sources?: SiteSources
+  /**
+   * The SEO evaluation of the source documents. With sources, each built page's content links
+   * are checked against its page type's requiredLinksTo, minOutgoingLinks and minIncomingLinks.
+   */
+  seo?: SeoProjectEvaluation
 }
 
 export type LinkTarget =
@@ -23,6 +35,7 @@ export interface SiteIndex {
   origin?: string
   sitemap?: string[]
   sources?: SiteSources
+  seo?: SeoProjectEvaluation
   resolveLink(href: string, from: BuiltPage): LinkTarget
   resolveSiteUrl(url: string): LinkTarget
   hasId(page: BuiltPage, id: string): boolean
@@ -50,6 +63,19 @@ export function isOwnCanonical(index: SiteIndex, page: BuiltPage): boolean {
   if (!canonical) return true
   const target = index.resolveLink(canonical, page)
   return target.kind === 'page' && target.page === page
+}
+
+export function forEachLinkBetweenPages(
+  index: SiteIndex,
+  visit: (from: BuiltPage, link: RenderedLink, to: BuiltPage, anchor?: string) => void,
+): void {
+  for (const from of index.pages) {
+    for (const link of from.facts.links) {
+      const target = index.resolveLink(link.href, from)
+      if (target.kind === 'page' && target.page !== from)
+        visit(from, link, target.page, target.anchor)
+    }
+  }
 }
 
 export function createSiteIndex(site: BuiltSite, options: SiteIndexOptions = {}): SiteIndex {
@@ -88,6 +114,7 @@ export function createSiteIndex(site: BuiltSite, options: SiteIndexOptions = {})
     ...(origin && { origin }),
     ...(site.sitemap && { sitemap: site.sitemap.urls }),
     ...(options.sources && { sources: options.sources }),
+    ...(options.seo && { seo: options.seo }),
     hasId: (page, id) => ids.get(page)?.has(id) ?? false,
     resolveLink: (href, from) => resolve(href, pageUrl(from)),
     resolveSiteUrl: (url) => resolve(url, base),

@@ -81,7 +81,7 @@ export function createLinkGraphView(
   return { summary: linkGraphSummary(index), nodes, edges }
 }
 
-export function linkGraphSummary(index: LinkIndex): LinkGraphSummary {
+function linkGraphSummary(index: LinkIndex): LinkGraphSummary {
   let links = 0
   for (const page of index.pages.values()) links += page.linksTo.length
   return {

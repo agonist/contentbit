@@ -6,6 +6,9 @@ import { expect, test } from 'vitest'
 import { run } from '../run'
 import { fakeIo } from '../run.test'
 
+/** The commands 2.0 removed, which the guidance must never send an agent to. */
+const REMOVED_COMMAND = /contentbit (links|stats|snapshot|brief)\b/
+
 async function project(): Promise<string> {
   return mkdtemp(join(tmpdir(), 'cb-agents-'))
 }
@@ -21,8 +24,8 @@ test('creates AGENTS.md with a fenced contentbit block', async () => {
   expect(agentsMd).toContain('contentbit instructions --audience llm')
   expect(agentsMd).toContain('contentbit validate')
   expect(agentsMd).toContain('contentbit check')
-  expect(agentsMd).toContain('contentbit stats')
-  expect(agentsMd).toContain('contentbit links')
+  expect(agentsMd).toContain('contentbit context <page>')
+  expect(agentsMd).not.toMatch(REMOVED_COMMAND)
   expect(agentsMd).toContain('keywords.primary')
   expect(io.out.join('\n')).toContain('AGENTS.md')
   expect(io.out.join('\n')).toContain('https://contentbit.dev/docs/guides/agents')
@@ -63,13 +66,13 @@ test('installs Claude Code skills when .claude/ exists', async () => {
   expect(author).toContain('name: contentbit-author')
   expect(author).toContain('contentbit instructions --audience llm')
   expect(author).toContain('contentbit validate')
-  expect(author).toContain('contentbit links')
+  expect(author).toContain('contentbit context <page>')
   expect(author).toContain('keywords.primary')
   const audit = await readFile(join(dir, '.claude/skills/contentbit-audit/SKILL.md'), 'utf8')
   expect(audit).toContain('name: contentbit-audit')
   expect(audit).toContain('contentbit check')
-  expect(audit).toContain('contentbit stats')
-  expect(audit).toContain('contentbit links')
+  expect(audit).toContain('contentbit context <page>')
+  expect(`${author}${audit}`).not.toMatch(REMOVED_COMMAND)
   expect(io.out.join('\n')).toContain('contentbit-author')
 })
 
@@ -148,7 +151,7 @@ test('agents --check reports stale installed skills with versions', async () => 
   expect(await run(['agents', '--check', '--cwd', dir], io)).toBe(0)
   const out = io.out.join('\n')
   expect(out).toContain('stale: .claude/skills/contentbit-author/SKILL.md')
-  expect(out).toContain('installed 1, package 7')
+  expect(out).toContain('installed 1, package 8')
   expect(out).toContain('would install: .claude/skills/contentbit-audit/SKILL.md')
 })
 
