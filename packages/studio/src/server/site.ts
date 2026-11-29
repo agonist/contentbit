@@ -1,8 +1,10 @@
 import {
   findingPages,
+  httpOrigin,
   pageContext,
   siteContext,
   type ContentFinding,
+  type HttpOrigin,
   type PageContext,
   type PagePath,
   type SiteCheck,
@@ -60,7 +62,7 @@ export function loadSiteOrJoinInFlight(options: StudioOptions): Promise<LoadedSi
   return read
 }
 
-function readSite(options: StudioOptions): Promise<LoadedSite> {
+async function readSite(options: StudioOptions): Promise<LoadedSite> {
   return loadSite({
     cmd: 'studio',
     root: options.cwd ?? process.cwd(),
@@ -71,9 +73,19 @@ function readSite(options: StudioOptions): Promise<LoadedSite> {
     minSectionWords: options.minSectionWords,
     loadSeo: options.loadSeo ?? (async () => ({})),
     build: options.build,
-    origin: options.origin,
+    origin: options.origin === undefined ? undefined : parseOrigin(options.origin),
     site: options.site,
   })
+}
+
+function parseOrigin(value: string): HttpOrigin {
+  const origin = httpOrigin(value)
+  if (!origin) {
+    throw new Error(
+      `studio: origin must be an absolute http or https URL, not ${JSON.stringify(value)}.`,
+    )
+  }
+  return origin
 }
 
 export async function scanSite(options: StudioOptions): Promise<StudioSite> {

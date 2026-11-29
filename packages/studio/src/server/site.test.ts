@@ -233,6 +233,19 @@ test('scanSite reads a relative site.buildPath against cwd, not the folder Studi
   expect(site.kind === 'built' && site.context.build).toBe(join(dir, 'web'))
 })
 
+test('scanSite takes the origin of an http or https URL and refuses anything else', async () => {
+  const dir = await fixture(bakery)
+
+  const site = await scanSite(options(dir, { origin: 'https://www.bakery.example/blog/' }))
+  expect(site.kind === 'built' && site.context.origin).toEqual({
+    url: 'https://www.bakery.example',
+    source: 'flag',
+  })
+  await expect(scanSite(options(dir, { origin: 'bakery.example' }))).rejects.toThrow(
+    'studio: origin must be an absolute http or https URL, not "bakery.example".',
+  )
+})
+
 test('startStudio serves the site and page context endpoints from the build folder passed, relative to cwd', async () => {
   const dir = await fixture(
     Object.fromEntries(

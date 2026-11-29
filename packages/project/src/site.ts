@@ -22,6 +22,7 @@ import {
   type BuiltSite,
   type ContentFinding,
   type ContextInput,
+  type HttpOrigin,
   type SiteCheck,
   type SiteFindingCode,
   type SiteOrigin,
@@ -53,7 +54,7 @@ export interface LoadSiteInput {
   minSectionWords?: number
   loadSeo(): Promise<{ config?: unknown; path?: string }>
   build?: string
-  origin?: string
+  origin?: HttpOrigin
   site?: SiteSettings
 }
 
