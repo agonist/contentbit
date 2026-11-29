@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { expect, test } from 'vitest'
 
 import { run } from '../run.js'
@@ -321,4 +321,27 @@ test('a key that only the SEO config plans gives the contract of the page before
 
   const written = JSON.parse((await context(root, ['--json', 'sourdough'])).out)
   expect(written.page).toBe('/blog/sourdough/')
+})
+
+test('with prefixDefaultLocale false, the default locale attaches without a locale prefix', async () => {
+  const root = await project({
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { defaultLocale: 'en', prefixDefaultLocale: false, routes: { 'content/blog': '/{locale}/blog/{slug}/' } } }`,
+    'content/blog/salt/en.md': '---\nslug: salt\nlocale: en\ntitle: Salt\n---\n\n# Salt\n',
+    'content/blog/salt/fr.md': '---\nslug: salt\nlocale: fr\ntitle: Sel\n---\n\n# Sel\n',
+    'dist/index.html': page('Bakery', '<h1>Bakery</h1>'),
+    'dist/blog/salt/index.html': page('Salt', '<h1>Salt</h1>', '/blog/salt/'),
+    'dist/fr/blog/salt/index.html': page('Sel', '<h1>Sel</h1>', '/fr/blog/salt/'),
+  })
+
+  const { pages } = JSON.parse((await context(root, ['--json'])).out)
+  expect(
+    pages.map(({ path, source }: { path: string; source?: string }) => [
+      path,
+      source && relative(root, source),
+    ]),
+  ).toEqual([
+    ['/', undefined],
+    ['/blog/salt/', 'content/blog/salt/en.md'],
+    ['/fr/blog/salt/', 'content/blog/salt/fr.md'],
+  ])
 })

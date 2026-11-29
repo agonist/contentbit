@@ -5,6 +5,7 @@ type RouteFacts = Pick<ContentPageFacts, 'slug' | 'key' | 'locale'>
 
 const PLACEHOLDER_RE = /\{([^{}]*)\}/g
 const PLACEHOLDERS = ['path', 'slug', 'key', 'locale']
+const LOCALE_SEGMENT_RE = /\/\{locale\}(?=\/|$)/g
 
 /** Build the public-URL lookup that `links.routes` describes, or undefined
  * when the project configures no routes. The lookup returns undefined for a
@@ -41,8 +42,13 @@ export function contentPageUrlResolver(
       key: facts.key,
       locale: facts.locale ?? options.defaultLocale,
     }
+    const unprefixed =
+      options.prefixDefaultLocale === false &&
+      values.locale !== undefined &&
+      values.locale === options.defaultLocale
+    const pattern = unprefixed ? route.url.replace(LOCALE_SEGMENT_RE, '') || '/' : route.url
     let complete = true
-    const url = route.url.replace(PLACEHOLDER_RE, (_, name: string) => {
+    const url = pattern.replace(PLACEHOLDER_RE, (_, name: string) => {
       const value = values[name]
       if (value === undefined) complete = false
       return value ?? ''

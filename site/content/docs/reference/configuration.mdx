@@ -73,6 +73,7 @@ today, nor compares one with its source document.
 | `keyField` | `string` | `key` | Frontmatter field containing stable translation identity. |
 | `defaultLocale` | `string` | None | Locale assigned when a participating page omits its locale field. |
 | `routes` | `Record<string, string>` | None | Public URL pattern for the content files under each directory. See [Page routes](#page-routes). |
+| `prefixDefaultLocale` | `boolean` | `true` | `false` when the site serves `defaultLocale` without a locale prefix. See [Page routes](#page-routes). |
 | `hostRoutes` | `string[]` | None | Routes the host app serves outside the scanned content, such as `/playground`. |
 
 Use `same-locale-slug` when translated pages have distinct identities but may
@@ -116,6 +117,20 @@ the deepest directory that holds it. Patterns can use these placeholders:
 | `{slug}` | The page's slug, read through `slugField`. |
 | `{key}` | The page's key, read through `keyField`. |
 | `{locale}` | The page's locale, read through `localeField`, or `defaultLocale`. |
+
+When the site serves its default locale without a prefix, as `/blog/salt/`
+next to `/fr/blog/salt/`, set `prefixDefaultLocale: false` with
+`defaultLocale`. A pattern's `/{locale}` segment is then left out for that
+locale, so `'/{locale}/blog/{slug}/'` gives `/blog/salt/` in English and
+`/fr/blog/salt/` in French:
+
+```ts
+links: {
+  defaultLocale: 'en',
+  prefixDefaultLocale: false,
+  routes: { 'content/blog': '/{locale}/blog/{slug}/' },
+},
+```
 
 A page outside every route directory, or one missing a fact its pattern needs,
 has no URL. A route and a `hostRoutes` entry match a built page path while

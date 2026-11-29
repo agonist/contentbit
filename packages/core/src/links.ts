@@ -50,6 +50,9 @@ export interface LinkResolverOptions {
    * `{ 'content/docs': '/docs/{path}' }`. Directories use the same form as the
    * scanned file paths; the deepest one that holds a page gives its URL. */
   routes?: Record<string, string>
+  /** `false` when the site serves its default locale without a locale prefix, as `/blog/x/`
+   * next to `/fr/blog/x/`: a route's `/{locale}` segment is left out for `defaultLocale`. */
+  prefixDefaultLocale?: boolean
   /** Routes the host app serves outside the scanned content, such as `/playground`. */
   hostRoutes?: string[]
 }
