@@ -322,3 +322,58 @@ test('adopt counts a file on a page in another language as not attached', async 
     attached: 1,
   })
 })
+
+test('adopt leaves a subdirectory the site does not build without a route, at any depth', async () => {
+  const dir = await fixture({
+    'content/blog/posts/a.md': post({ slug: 'a', title: 'A' }),
+    'content/blog/drafts/z.md': post({ slug: 'z', title: 'Z' }),
+    'content/docs/c.md': post({ slug: 'c', title: 'C' }),
+    'dist/index.html': page('Home'),
+    'dist/a/index.html': page('A'),
+    'dist/c/index.html': page('C'),
+  })
+
+  const report = await adoptJson(dir)
+
+  expect(report.pageRoutes).toEqual({
+    build: { path: 'dist', pages: 3 },
+    routes: [
+      { dir: 'content/blog/posts', pattern: '/{slug}', attached: 1, unattached: 0, examples: [] },
+      { dir: 'content/docs', pattern: '/{slug}', attached: 1, unattached: 0, examples: [] },
+    ],
+    unmatched: [{ dir: 'content/blog/drafts', files: 1 }],
+    files: 3,
+    attached: 2,
+  })
+})
+
+test('adopt keeps one route over a folder per page when one page is not built', async () => {
+  const dir = await fixture({
+    'content/blog/salt/index.md': post({ slug: 'salt', title: 'Salt' }),
+    'content/blog/pepper/index.md': post({ slug: 'pepper', title: 'Pepper' }),
+    'content/blog/thyme/index.md': post({ slug: 'thyme', title: 'Thyme' }),
+    'content/blog/draft/index.md': post({ slug: 'draft', title: 'Draft' }),
+    'dist/index.html': page('Home'),
+    'dist/blog/salt/index.html': page('Salt'),
+    'dist/blog/pepper/index.html': page('Pepper'),
+    'dist/blog/thyme/index.html': page('Thyme'),
+  })
+
+  const report = await adoptJson(dir)
+
+  expect(report.pageRoutes).toEqual({
+    build: { path: 'dist', pages: 4 },
+    routes: [
+      {
+        dir: 'content/blog',
+        pattern: '/blog/{slug}',
+        attached: 3,
+        unattached: 1,
+        examples: ['content/blog/draft/index.md'],
+      },
+    ],
+    unmatched: [{ dir: 'content/blog/draft', files: 1 }],
+    files: 4,
+    attached: 3,
+  })
+})

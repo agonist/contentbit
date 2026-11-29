@@ -29,7 +29,8 @@ export interface PageRouteProposal {
   defaultLocale?: string
   prefixDefaultLocale?: false
   routes: ProposedRoute[]
-  /** Content directories none of whose files attach to a built page. */
+  /** The highest directories none of whose files attaches to a built page, and each directory
+   * none of whose own files attaches while files in its subdirectories do. */
   unmatched: Array<{ dir: string; files: number }>
   files: number
   attached: number
@@ -85,7 +86,7 @@ export function proposePageRoutes(
   let best: { inference: Inference; plan: Plan } | undefined
   for (const options of localeOptions(files, routes, defaultLocale)) {
     const inference = { site, options, routesByLastSegment, lang, now }
-    const plan = planRoutes(tree, inference, true)
+    const plan = planRoutes(tree, inference)
     if (!best || plan.attached > best.plan.attached) best = { inference, plan }
   }
   return coverage(tree, best!, root)
@@ -109,7 +110,7 @@ function localeOptions(
   ]
 }
 
-function planRoutes(dir: ContentDir, inference: Inference, isRoot = false): Plan {
+function planRoutes(dir: ContentDir, inference: Inference): Plan {
   const single = bestRoute(dir.path, dir.files, inference)
   if (dir.children.length === 0 || single.attached === dir.files.length) return single
   const parts = [
@@ -120,18 +121,16 @@ function planRoutes(dir: ContentDir, inference: Inference, isRoot = false): Plan
     routes: Object.fromEntries(parts.flatMap(({ routes }) => Object.entries(routes))),
     attached: parts.reduce((sum, { attached }) => sum + attached, 0),
   }
-  // One route over the whole content would also give its URLs to a directory the site does not
-  // build, and check would report each of its files as a page missing from the build.
-  const coversUnbuiltDir =
-    isRoot &&
-    single.attached > 0 &&
-    dir.children.some(
-      (child) => ownLanguageAttached(single.routes, child.files, inference).size === 0,
-    )
-  return split.attached > single.attached ||
-    (split.attached === single.attached && coversUnbuiltDir)
-    ? split
-    : single
+  if (split.attached !== single.attached) return split.attached > single.attached ? split : single
+  // One route over a directory would also give its URLs to a subdirectory the site does not
+  // build, and check would report each of its files as a page missing from the build. Routing
+  // the subdirectories apart is worth one more route for each file it keeps out of that report.
+  const routed = Object.keys(split.routes)
+  const attached = ownLanguageAttached(single.routes, dir.files, inference)
+  const filesLeftOut = unmatchedDirs(dir, attached)
+    .filter(({ path }) => !routed.some((route) => path === route || path.startsWith(`${route}/`)))
+    .reduce((sum, { files }) => sum + files, 0)
+  return filesLeftOut > 0 && routed.length - 1 <= filesLeftOut ? split : single
 }
 
 function bestRoute(dir: string, files: RouteFile[], inference: Inference): Plan {
@@ -231,23 +230,30 @@ function coverage(
       examples: missing.slice(0, EXAMPLES).map(({ file }) => fromRoot(file)),
     }
   })
-  const contentDirs =
-    tree.children.length === 0
-      ? [tree]
-      : [
-          ...(tree.direct.length > 0 ? [{ path: tree.path, files: tree.direct }] : []),
-          ...tree.children,
-        ]
   const { defaultLocale, prefixDefaultLocale } = inference.options
   return {
     ...(prefixDefaultLocale === false && { defaultLocale, prefixDefaultLocale }),
     routes,
-    unmatched: contentDirs
-      .filter(({ files }) => files.every(({ file }) => !attached.has(file)))
-      .map(({ path, files }) => ({ dir: fromRoot(path), files: files.length })),
+    unmatched: unmatchedDirs(tree, attached).map(({ path, files }) => ({
+      dir: fromRoot(path),
+      files,
+    })),
     files: tree.files.length,
     attached: attached.size,
   }
+}
+
+function unmatchedDirs(
+  dir: ContentDir,
+  attached: Set<string>,
+): Array<{ path: string; files: number }> {
+  const none = (files: RouteFile[]) =>
+    files.length > 0 && files.every(({ file }) => !attached.has(file))
+  if (none(dir.files)) return [{ path: dir.path, files: dir.files.length }]
+  return [
+    ...(none(dir.direct) ? [{ path: dir.path, files: dir.direct.length }] : []),
+    ...dir.children.flatMap((child) => unmatchedDirs(child, attached)),
+  ]
 }
 
 function contentDir(path: string, files: RouteFile[]): ContentDir {
