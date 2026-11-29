@@ -202,8 +202,10 @@ the page path, `source` with the document's `file` and `line`, or `template`
 with every page it affects and an `occurrences` entry for each.
 `content.findings` holds the Markdown findings, and `content` is absent when no
 Markdown was read. `pages` lists every built page with its `path`, its `file`
-in the build, its `source` document when routes give it one, and the rendered
-page `facts`. `staleSources` lists the Markdown files that changed after the
+in the build, and its `source` document when routes give it one. The rendered
+page facts of a page are in
+[`contentbit context <page> --json`](/docs/guides/context#read-it-as-json).
+`staleSources` lists the Markdown files that changed after the
 build. Without a build, `input` has `kind` `none` and the folders `check`
 searched, and `pages` is empty.
 
@@ -218,7 +220,8 @@ searched, and `pages` is empty.
 ## How it fits
 
 Run `check` to decide what to fix first and as the CI gate after the build.
-Use `validate` when you only need the blocking syntax and schema gate. Use
+Run [`context`](/docs/guides/context) to give an agent what a page serves,
+says, and links before it writes or audits the page. Use `validate` when you only need the blocking syntax and schema gate. Use
 `links` to write the link index or heal alias references, and `stats` for raw
 per-document metrics. Use [Programmatic SEO workflows](/docs/guides/programmatic-seo)
 to plan pages with briefs and enforce SEO contracts in CI. For the full option

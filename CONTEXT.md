@@ -77,6 +77,19 @@ concept earns a name, add it here.
 - **Template finding** — a finding caused by what a site's layout or shared
   components render rather than by a source document, reported once with every
   built page it affects. _Avoid:_ layout error, global finding.
+- **Link placement** — where a link on a built page sits: `layout` inside the
+  header, nav, aside or footer landmarks, an article's own header included,
+  `content` anywhere else. An
+  **unlinked page** is an indexable page, other than the home page, that no
+  content link on another built page points to.
+- **Page context** — what an agent needs before it writes or audits one built
+  page: its rendered page facts, the page facts its source document declares,
+  its outline with each section's text, its links in and out with their
+  placement, its findings, and its SEO contract. `contentbit context <page>`
+  prints it. _Avoid:_ page report.
+- **Site context** — every built page with its declared primary keyword and
+  its links in, the primary keywords several pages declare, the unlinked
+  pages, and the template findings. `contentbit context` prints it.
 
 ## CLI
 

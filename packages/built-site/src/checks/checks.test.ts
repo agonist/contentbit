@@ -30,6 +30,7 @@ function builtPage(path: string, facts: PageFacts = {}): BuiltPage {
       ids: [],
       images: [],
       intro: '',
+      words: 0,
       textLength: 400,
       ...rest,
       links: links.map((link) =>
@@ -85,6 +86,7 @@ test('a page with no headings and under 50 characters of text is reported as bro
     builtPage('/app/', {
       headings: [],
       intro: '',
+      words: 0,
       textLength: 49,
       title: undefined,
       images: [{ src: '/x.png', selector: 'img' }],

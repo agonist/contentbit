@@ -41,6 +41,7 @@ contentbit <command> [options]
 | `init` | Scaffold contentbit into a project. |
 | `adopt` | Inspect an existing Markdown library and propose read-only setup. |
 | `check` | Check the built pages and the Markdown content of a site. |
+| `context` | Print what a built page or the site serves, says, and links. |
 | `validate` | Check block syntax, block schemas, and internal links. |
 | `brief` | Print an agent-ready SEO brief. |
 | `studio` | Open the local read-only content dashboard. |
@@ -114,6 +115,39 @@ Exit codes:
 
 `contentbit doctor` was removed in 2.0. It exits 2 and names `check`.
 Use [Check a site](/docs/guides/check) for workflow guidance.
+
+## context
+
+Print the context of one built page, or of the site without a target, for an
+agent to read.
+
+```bash
+contentbit context [target] [--build <folder>] [--origin <url>] [--json]
+```
+
+The target is a page path or a URL on the site's origin, a Markdown file
+relative to the current folder, or a page key or slug, tried in that order.
+`context` reads the build folder from `--build`, `site.build` from the config,
+or the first of `dist/client`, `dist`, `out`, `build`, and `public` that has an
+`index.html`. It reads Markdown from the config's `content` when there is
+some.
+
+Options:
+
+| Option | Meaning |
+| --- | --- |
+| `--build <folder>` | Read this build folder. |
+| `--origin <url>` | Use this site origin. Defaults to `site.origin`, then to the origin most canonical URLs use. |
+| `--json` | Print one `contentbit.page-context.v1` or `contentbit.site-context.v1` object. |
+
+Exit codes:
+
+- `0` when the context prints.
+- `2` for command input problems: no build folder, a missing build folder, a
+  target that matches no built page or several, or an invalid `--origin`.
+
+Use [Give an agent a page's context](/docs/guides/context) for workflow
+guidance.
 
 ## validate
 

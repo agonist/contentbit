@@ -20,7 +20,7 @@ export interface SiteSourceOptions {
 }
 
 export interface SiteSources {
-  pages: ReadonlyMap<PagePath, SourceDocument>
+  pages: ReadonlyMap<PagePath, RoutedDocument>
   unbuilt: RoutedDocument[]
   unpublished: ReadonlySet<SourceDocument>
   stale: ReadonlySet<SourceDocument>
@@ -41,12 +41,12 @@ export function siteSources(
   const routed = documents.filter(
     (document): document is RoutedDocument => document.route !== undefined,
   )
-  const byRoute = new Map<string, SourceDocument>()
+  const byRoute = new Map<string, RoutedDocument>()
   for (const document of routed) {
     const route = normalizeRoute(document.route)
     if (!byRoute.has(route)) byRoute.set(route, document)
   }
-  const pages = new Map<PagePath, SourceDocument>()
+  const pages = new Map<PagePath, RoutedDocument>()
   const built = new Set<string>()
   for (const { path } of site.pages) {
     const route = normalizeRoute(path)

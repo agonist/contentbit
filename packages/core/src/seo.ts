@@ -207,11 +207,15 @@ export function evaluateSeoProject(input: EvaluateSeoProjectInput): SeoProjectEv
   }
 }
 
+/** The target is a page key, slug or id, looked up in that order, or one of the evaluation's pages. */
 export function createSeoBrief(
   evaluation: SeoProjectEvaluation,
-  targetKeyOrSlug: string,
+  targetKeyOrSlug: string | SeoPage,
 ): SeoBrief {
-  const target = findSeoPage(evaluation.pages, targetKeyOrSlug)
+  const target =
+    typeof targetKeyOrSlug === 'string'
+      ? findSeoPage(evaluation.pages, targetKeyOrSlug)
+      : targetKeyOrSlug
   if (!target) throw new Error(`SEO brief target not found: ${targetKeyOrSlug}`)
   const contract = target.type ? evaluation.config.pageTypes[target.type] : undefined
   const requiredSections = normalizeRequiredSections(contract?.requiredSections ?? [])

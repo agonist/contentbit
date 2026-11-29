@@ -108,6 +108,8 @@ export interface RenderedPageFacts {
    * whitespace collapsed; a content heading is a heading in the region not nested in another.
    */
   intro: string
+  /** countWords from @contentbit/core over the intro, plus the words of every content heading. */
+  words: number
   /** Characters of visible text outside <head>, excluding script, style, template and noscript, whitespace collapsed. */
   textLength: number
 }
