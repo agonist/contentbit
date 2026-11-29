@@ -77,8 +77,14 @@ async function inProject(root: string, args: string[]) {
   }
 }
 
+interface Finding {
+  code: string
+  source: string
+  severity: string
+}
+
 interface Findings {
-  findings: Array<{ code: string }>
+  findings: Finding[]
 }
 
 interface Report extends Findings {
@@ -88,12 +94,22 @@ interface Report extends Findings {
 
 const codes = ({ findings }: Findings) => findings.map(({ code }) => code)
 
+const counts = (findings: Finding[]) => {
+  const count = (severity: string) => findings.filter((finding) => finding.severity === severity)
+  return {
+    errors: count('error').length,
+    warnings: count('warning').length,
+    suggestions: count('info').length,
+  }
+}
+
 async function studio(root: string) {
   const started = await inProject(root, ['studio', '--no-open', '--port', '0'])
   expect(started).toMatchObject({ code: 0, err: '' })
   const { url } = servers.at(-1)!
   const get = async (path: string) => (await fetch(new URL(path, url))).json()
   return {
+    get,
     summary: async () => ((await get('/api/site')) as Report).summary,
     pageFindings: async (path: string) =>
       codes(
@@ -118,6 +134,23 @@ test("Studio's site summary counts what check counts, a stale Claude Code skill 
 
   expect(codes(report.content)).toContain('CB_SKILL_DRIFT')
   expect(await served.summary()).toEqual(report.summary)
+}, 30_000)
+
+test('Studio lists the stale Claude Code skill finding in both views that count it', async () => {
+  const root = await project({
+    ...bakery,
+    '.claude/skills/contentbit-author/SKILL.md': '---\nname: contentbit-author\nversion: 0\n---\n',
+  })
+
+  const report = await checkJson(root)
+  const served = await studio(root)
+  const drift = report.content.findings.filter(({ source }) => source === 'agents')
+  const documents = await served.get('/api/project')
+
+  expect(drift.map(({ code }) => code)).toEqual(['CB_SKILL_DRIFT'])
+  expect((await served.get('/api/site')).agentGuidanceFindings).toEqual(drift)
+  expect(documents.agentGuidanceFindings).toEqual(drift)
+  expect(documents.summary).toMatchObject(counts(report.content.findings))
 }, 30_000)
 
 test('Studio reads an edited SEO config on the next request, as check does', async () => {
