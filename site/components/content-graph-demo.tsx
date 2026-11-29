@@ -3,7 +3,7 @@ export function ContentGraphDemo() {
     <div className="bg-card overflow-hidden border shadow-sm">
       <div className="text-muted-foreground flex items-center border-b px-4 py-3 font-mono text-[11px]">
         content graph
-        <span className="ml-auto text-emerald-600 dark:text-emerald-400">12 links resolved</span>
+        <span className="ml-auto text-emerald-600 dark:text-emerald-400">content links only</span>
       </div>
       <svg
         viewBox="0 0 760 390"
@@ -13,8 +13,8 @@ export function ContentGraphDemo() {
       >
         <title id="content-graph-title">Internal linking graph for an SEO page family</title>
         <desc id="content-graph-description">
-          A comparison hub connects to product alternatives, guides, and glossary pages with
-          resolved outgoing links and backlinks.
+          A comparison hub links to product alternatives, guides, and glossary pages from its
+          content, and each of them links back to the hub.
         </desc>
         <defs>
           <pattern id="graph-grid" width="24" height="24" patternUnits="userSpaceOnUse">
@@ -83,7 +83,7 @@ export function ContentGraphDemo() {
 
         <g className="fill-muted-foreground font-mono text-[9px] tracking-widest uppercase">
           <text x="284" y="125">
-            backlinks
+            links in
           </text>
           <text x="475" y="265">
             required link
@@ -93,7 +93,7 @@ export function ContentGraphDemo() {
       <div className="text-muted-foreground grid grid-cols-3 border-t font-mono text-[10px]">
         <div className="px-4 py-3 text-center">stable keys</div>
         <div className="border-x px-4 py-3 text-center">locale-aware</div>
-        <div className="px-4 py-3 text-center">alias-safe</div>
+        <div className="px-4 py-3 text-center">on the built page</div>
       </div>
     </div>
   )

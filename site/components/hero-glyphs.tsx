@@ -4,27 +4,27 @@ import { useEffect, useRef } from 'react'
 
 /*
  * "Structure out of chaos" — the hero backdrop is a field of mutating noise
- * glyphs (raw LLM output) that resolve into real Content Blocks source near
- * a focus point: ambient drift by default, the cursor when the reader moves.
- * Resolved syntax lines tint emerald — valid under your eyes.
+ * glyphs that resolve into real contentbit output near a focus point: ambient
+ * drift by default, the cursor when the reader moves. Command lines tint
+ * emerald.
  */
 
 const ENTROPY = ':|{}-=".a~e*r+t%n?o/s<i>'
 
-// The structure the noise resolves into — the contracts behind an SEO page family.
+// The structure the noise resolves into: a check, the page context that
+// shows the fix, and the clean check after it.
 const TARGET_LINES = [
-  'pageTypes: { alternative: {',
-  "  requiredSections: ['overview', 'comparison', 'faq'],",
-  "  requiredBlocks: ['comparison', 'faq'],",
-  '  minOutgoingLinks: 3',
-  '} }',
+  'contentbit check',
+  'error CB_LINK_ANCHOR_MISSING',
+  '  content/blog/proofing.md:15:44',
   '',
-  'contentbit brief semrush-alternatives',
-  'intent: commercial comparison',
-  'linksTo: [seo-tools-comparison]',
+  'contentbit context /blog/shaping/',
+  '- h2 Preshape #preshape, 31 words',
+  '- h2 Final shape #final-shape, 38 words',
   '',
-  'contentbit check --strict-seo',
-  '32 pages · 0 errors · ready to publish',
+  'contentbit check',
+  '  Errors    0',
+  '  Warnings  0',
   '',
 ]
 
@@ -179,7 +179,7 @@ export function HeroGlyphs() {
           }
 
           const line = TARGET_LINES[row % TARGET_LINES.length]
-          const isSyntax = line.startsWith(':::') || line.startsWith('::')
+          const isSyntax = line.startsWith('contentbit ')
           // Sparse cells fade up from their resting state; hidden ones fade in from zero.
           ctx.globalAlpha = sparse ? 0.25 + t * 0.75 : t
           ctx.fillStyle = isSyntax ? palette.syntax : palette.body

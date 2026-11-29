@@ -24,12 +24,12 @@ export function SiteHeader() {
           contentbit
         </Link>
         <nav className="text-muted-foreground flex items-center gap-4 text-sm sm:gap-5">
+          <Link href="/docs" className="hover:text-foreground transition-colors">
+            Docs
+          </Link>
           <Link href="/programmatic-seo" className="hover:text-foreground transition-colors">
             <span className="sm:hidden">SEO</span>
             <span className="hidden sm:inline">Programmatic SEO</span>
-          </Link>
-          <Link href="/docs" className="hover:text-foreground transition-colors">
-            Docs
           </Link>
           <Link href="/blocks" className="hover:text-foreground hidden transition-colors lg:block">
             Blocks

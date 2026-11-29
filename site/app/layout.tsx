@@ -11,11 +11,11 @@ import './globals.css'
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'contentbit: programmatic SEO content infrastructure',
+    default: 'contentbit: catch SEO mistakes before you deploy',
     template: '%s · contentbit',
   },
   description:
-    'Define reusable page contracts, give agents a brief for every page, and validate content structure and internal links before publishing.',
+    "contentbit checks the pages your build wrote for SEO and link problems before you deploy, and gives your agents each page's context to fix them.",
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
