@@ -1,0 +1,347 @@
+import { relative, resolve } from 'node:path'
+
+import {
+  closest,
+  createSeoBrief,
+  type ContentPageFacts,
+  type ContentProjectFinding,
+  type SeoBrief,
+  type SeoProjectEvaluation,
+} from '@contentbit/core'
+
+import {
+  createSiteIndex,
+  isIndexable,
+  type LinkTarget,
+  type SiteIndex,
+} from './checks/site-index.js'
+import type { SiteFinding } from './findings.js'
+import {
+  LAYOUT_LANDMARKS,
+  type BuiltPage,
+  type BuiltSite,
+  type HreflangAlternate,
+  type PagePath,
+  type RenderedHeading,
+  type RenderedLink,
+} from './model.js'
+import type { SiteOrigin } from './site-check.js'
+import type { SiteSources, SourceDocument } from './sources.js'
+
+export const PAGE_CONTEXT_SCHEMA_VERSION = 'contentbit.page-context.v1' as const
+export const SITE_CONTEXT_SCHEMA_VERSION = 'contentbit.site-context.v1' as const
+
+/** What check read and found, which a page or site context is made from. */
+export interface ContextInput {
+  site: BuiltSite
+  origin?: SiteOrigin
+  hostRoutes?: string[]
+  /** Every Markdown source document read, whether or not it has a built page. */
+  documents: SourceDocument[]
+  sources: SiteSources
+  /** The built-page findings, attributed to sources and grouped into template findings. */
+  findings: SiteFinding[]
+  contentFindings: ContentProjectFinding[]
+  seo?: SeoProjectEvaluation
+}
+
+/** `layout` for a link in a header, nav, aside or footer landmark; `content` anywhere else. */
+export type LinkPlacement = 'content' | 'layout'
+
+export interface LinkIn {
+  from: PagePath
+  text: string
+  anchor?: string
+  placement: LinkPlacement
+}
+
+export type LinkOutTarget =
+  | { kind: 'page'; page: PagePath; anchor?: string }
+  | Exclude<LinkTarget, { kind: 'page' }>
+
+export interface LinkOut {
+  href: string
+  text: string
+  placement: LinkPlacement
+  target: LinkOutTarget
+}
+
+export interface PageContext {
+  schemaVersion: typeof PAGE_CONTEXT_SCHEMA_VERSION
+  page: PagePath
+  /** Absent when the origin is unknown. */
+  url?: string
+  source?: { file: string; route: string }
+  served: {
+    title?: string
+    description?: string
+    canonical?: string
+    lang?: string
+    robots: { noindex: boolean; nofollow: boolean }
+    alternates: HreflangAlternate[]
+    /** Every @type in the page's valid JSON-LD blocks, first occurrence first. */
+    structuredData: string[]
+  }
+  /** The source document's page facts. */
+  declared?: Pick<ContentPageFacts, 'title' | 'description' | 'type' | 'intent' | 'keywords'>
+  words: number
+  intro: string
+  outline: RenderedHeading[]
+  linksIn: LinkIn[]
+  linksOut: LinkOut[]
+  /** The page and source findings of this page, and the template findings that include it. */
+  findings: SiteFinding[]
+  /** The Markdown findings of the source document. */
+  contentFindings: ContentProjectFinding[]
+  /** The SEO brief of the source document, when the SEO config gives its page a type. */
+  contract?: SeoBrief
+}
+
+export interface SiteContextPage {
+  path: PagePath
+  source?: string
+  title?: string
+  type?: string
+  primaryKeyword?: string
+  words: number
+  linksIn: Record<LinkPlacement, number>
+}
+
+export interface SiteContext {
+  schemaVersion: typeof SITE_CONTEXT_SCHEMA_VERSION
+  build: string
+  origin?: SiteOrigin
+  pages: SiteContextPage[]
+  /** Each primary keyword with the pages of one locale that declare it, the most pages first. */
+  keywords: Array<{ keyword: string; locale?: string; pages: PagePath[] }>
+  /** Indexable pages other than the home page that no content link on another page points to. */
+  unlinked: PagePath[]
+  templateFindings: SiteFinding[]
+}
+
+export type ContextTarget =
+  | { kind: 'page'; page: BuiltPage }
+  | { kind: 'ambiguous'; pages: PagePath[] }
+  | { kind: 'unbuilt'; document: SourceDocument }
+  | { kind: 'missing'; suggestion?: string }
+
+const ABSOLUTE_URL = /^https?:\/\//i
+const MARKDOWN_FILE = /\.mdx?$/i
+
+/**
+ * Finds the built page a target names: a page path or URL, a Markdown file relative to cwd, then
+ * the key or slug of a source document, from its page facts or its SEO page.
+ */
+export function findContextPage(input: ContextInput, target: string, cwd: string): ContextTarget {
+  const index = siteIndex(input)
+  const pageOf = new Map<SourceDocument, BuiltPage>()
+  for (const page of input.site.pages) {
+    const document = input.sources.pages.get(page.path)
+    if (document) pageOf.set(document, page)
+  }
+  const attached = (documents: SourceDocument[]): ContextTarget => {
+    const pages = documents.flatMap((document) => pageOf.get(document) ?? [])
+    if (pages.length > 1) return { kind: 'ambiguous', pages: pages.map(({ path }) => path) }
+    return pages.length === 1
+      ? { kind: 'page', page: pages[0] }
+      : { kind: 'unbuilt', document: documents[0] }
+  }
+
+  if (ABSOLUTE_URL.test(target) || target.startsWith('/')) {
+    const found = index.resolveSiteUrl(sitePath(target, input.origin))
+    if (found.kind === 'page') return { kind: 'page', page: found.page }
+  }
+  if (MARKDOWN_FILE.test(target)) {
+    const file = resolve(cwd, target)
+    const document = input.documents.find((candidate) => candidate.file === file)
+    if (document) return attached([document])
+  }
+  const seoPages = new Map(input.seo?.pages.map((page) => [page.path, page]))
+  const names = ({ file, facts }: SourceDocument, field: 'key' | 'slug') =>
+    [facts[field], seoPages.get(file)?.[field]].flatMap((name) => name ?? [])
+  const byKey = input.documents.filter((document) => names(document, 'key').includes(target))
+  const named =
+    byKey.length > 0
+      ? byKey
+      : input.documents.filter((document) => names(document, 'slug').includes(target))
+  if (named.length > 0) return attached(named)
+
+  const candidates = [
+    ...input.site.pages.map(({ path }) => path),
+    ...input.documents.map(({ file }) => relative(cwd, file)),
+    ...input.documents.flatMap((document) => [
+      ...names(document, 'key'),
+      ...names(document, 'slug'),
+    ]),
+  ]
+  const suggestion = closest(target, candidates)
+  return suggestion === undefined ? { kind: 'missing' } : { kind: 'missing', suggestion }
+}
+
+export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
+  const index = siteIndex(input)
+  const { facts } = page
+  const document = input.sources.pages.get(page.path)
+  const seoPage = document && input.seo?.pages.find(({ path }) => path === document.file)
+  const linksIn: LinkIn[] = []
+  forEachLinkBetweenPages(index, (from, link, to, anchor) => {
+    if (to !== page) return
+    linksIn.push({
+      from: from.path,
+      text: link.text,
+      ...(anchor !== undefined && { anchor }),
+      placement: placementOf(link),
+    })
+  })
+  return {
+    schemaVersion: PAGE_CONTEXT_SCHEMA_VERSION,
+    page: page.path,
+    ...(input.origin && { url: pageUrl(page.path, input.origin.url) }),
+    ...(document && { source: { file: document.file, route: document.route } }),
+    served: {
+      title: facts.title,
+      description: facts.description,
+      canonical: facts.canonical,
+      lang: facts.lang,
+      robots: facts.robots,
+      alternates: facts.alternates,
+      structuredData: [
+        ...new Set(facts.structuredData.flatMap((block) => (block.valid ? block.types : []))),
+      ],
+    },
+    ...(document && { declared: declaredFacts(document.facts) }),
+    words: facts.words,
+    intro: facts.intro,
+    outline: facts.headings,
+    linksIn,
+    linksOut: facts.links.map((link) => ({
+      href: link.href,
+      text: link.text,
+      placement: placementOf(link),
+      target: linkOutTarget(index.resolveLink(link.href, page)),
+    })),
+    findings: input.findings.filter(({ origin }) =>
+      origin.kind === 'template' ? origin.pages.includes(page.path) : origin.page === page.path,
+    ),
+    contentFindings: document
+      ? input.contentFindings.filter(({ file }) => file === document.file)
+      : [],
+    ...(input.seo && seoPage?.type && { contract: createSeoBrief(input.seo, seoPage.id) }),
+  }
+}
+
+export function siteContext(input: ContextInput): SiteContext {
+  const index = siteIndex(input)
+  const linksIn = new Map<BuiltPage, SiteContextPage['linksIn']>(
+    input.site.pages.map((page) => [page, { content: 0, layout: 0 }]),
+  )
+  forEachLinkBetweenPages(index, (_from, link, to) => {
+    linksIn.get(to)![placementOf(link)]++
+  })
+
+  const pages = input.site.pages.map((page): SiteContextPage => {
+    const document = input.sources.pages.get(page.path)
+    return {
+      path: page.path,
+      ...(document && { source: document.file }),
+      title: page.facts.title,
+      type: document?.facts.type,
+      primaryKeyword: document?.facts.keywords?.primary,
+      words: page.facts.words,
+      linksIn: linksIn.get(page)!,
+    }
+  })
+  return {
+    schemaVersion: SITE_CONTEXT_SCHEMA_VERSION,
+    build: input.site.root,
+    ...(input.origin && { origin: input.origin }),
+    pages,
+    keywords: declaredKeywords(input),
+    unlinked: input.site.pages
+      .filter((page) => page.path !== '/' && isIndexable(page) && !linksIn.get(page)!.content)
+      .map(({ path }) => path),
+    templateFindings: input.findings.filter(({ origin }) => origin.kind === 'template'),
+  }
+}
+
+function siteIndex({ site, origin, hostRoutes, sources }: ContextInput): SiteIndex {
+  return createSiteIndex(site, { origin: origin?.url, hostRoutes, sources })
+}
+
+/** Without a known origin, an absolute URL names its page by its path alone. */
+function sitePath(target: string, origin: SiteOrigin | undefined): string {
+  return origin === undefined && ABSOLUTE_URL.test(target) && URL.canParse(target)
+    ? new URL(target).pathname
+    : target
+}
+
+/** Every link from one built page to another, self-links left out. */
+function forEachLinkBetweenPages(
+  index: SiteIndex,
+  visit: (from: BuiltPage, link: RenderedLink, to: BuiltPage, anchor?: string) => void,
+): void {
+  for (const from of index.pages) {
+    for (const link of from.facts.links) {
+      const target = index.resolveLink(link.href, from)
+      if (target.kind === 'page' && target.page !== from)
+        visit(from, link, target.page, target.anchor)
+    }
+  }
+}
+
+function placementOf({ landmark }: RenderedLink): LinkPlacement {
+  return landmark !== undefined && LAYOUT_LANDMARKS.has(landmark) ? 'layout' : 'content'
+}
+
+function linkOutTarget(target: LinkTarget): LinkOutTarget {
+  if (target.kind !== 'page') return target
+  const { page, anchor } = target
+  return anchor === undefined
+    ? { kind: 'page', page: page.path }
+    : { kind: 'page', page: page.path, anchor }
+}
+
+function pageUrl(path: PagePath, origin: string): string {
+  return new URL(path.split('/').map(encodeURIComponent).join('/'), origin).href
+}
+
+function declaredFacts({
+  title,
+  description,
+  type,
+  intent,
+  keywords,
+}: ContentPageFacts): PageContext['declared'] {
+  return { title, description, type, intent, keywords }
+}
+
+/** Pages in different locales answer different searches, so they never compete for a keyword. */
+function declaredKeywords({ site, sources }: ContextInput): SiteContext['keywords'] {
+  const byKeyword = new Map<string, SiteContext['keywords'][number]>()
+  for (const { path } of site.pages) {
+    const facts = sources.pages.get(path)?.facts
+    const primary = facts?.keywords?.primary
+    if (!facts || primary === undefined) continue
+    const keyword = primary.trim().replace(/\s+/g, ' ')
+    const key = JSON.stringify([facts.locale, keyword.toLowerCase()])
+    const entry = byKeyword.get(key)
+    if (entry) entry.pages.push(path)
+    else {
+      byKeyword.set(key, {
+        keyword,
+        ...(facts.locale !== undefined && { locale: facts.locale }),
+        pages: [path],
+      })
+    }
+  }
+  return [...byKeyword.values()].sort(
+    (a, b) =>
+      b.pages.length - a.pages.length ||
+      compare(a.keyword, b.keyword) ||
+      compare(a.locale ?? '', b.locale ?? ''),
+  )
+}
+
+function compare(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}

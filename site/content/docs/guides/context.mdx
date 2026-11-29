@@ -1,0 +1,140 @@
+---
+title: Give an agent a page's context
+description: Print what a built page serves, says, and links, or what the whole site covers, for an agent to read before it writes or audits a page.
+---
+
+`contentbit context` reads the same build and Markdown as
+[`contentbit check`](/docs/guides/check) and prints what an agent needs before
+it changes a page. For one page, it prints what the page serves, what each
+section says, and how the page links to the rest of the site. For the site, it
+prints every page with the keyword it declares and the links it gets. It is
+read-only and prints to stdout.
+
+Build the site first. `context` reads the folder you pass with `--build`, then
+`site.build` from the config, then the first of `dist/client`, `dist`, `out`,
+`build`, and `public` that has an `index.html`. Markdown is optional. A site
+without Markdown gets every part that comes from its built pages.
+
+## Print the context of one page
+
+Pass the page:
+
+```bash
+contentbit context /docs/guides/check/
+```
+
+The output is Markdown written for an agent to read. On contentbit.dev, it
+starts like this:
+
+```md
+# Page context: /docs/guides/check/
+
+- URL: https://contentbit.dev/docs/guides/check/
+- Source: content/docs/guides/check.mdx, route /docs/guides/check
+
+## Served
+
+- Title: Check a site · contentbit
+- Description: Check the built pages and the Markdown content of a site with one command, in a terminal or in CI.
+- Canonical: none
+- Lang: en
+
+## Outline, 981 words
+
+- h1 Check a site, 118 words
+  Check the built pages and the Markdown content of a site with one command…
+  - h2 Set the build folder and the origin #set-the-build-folder-and-the-origin, 72 words
+    Name the build folder and the public origin in the config…
+
+## Links in
+
+12 links from content on other pages, 13 from the layout.
+```
+
+A page context has these parts:
+
+| Part | What it holds |
+| --- | --- |
+| Served | The title, meta description, canonical URL, language, robots directives, hreflang alternates, and structured data types of the built page. |
+| Declared | The frontmatter title, description, type, intent, and keywords of the page's Markdown file, when [`links.routes`](/docs/reference/configuration#page-routes) gives the file this page. |
+| Outline | The text before the first heading, then every heading with its level, id, word count, and section text. The total counts the words of the page content. |
+| Links in | Every link on another page that points to this one, with its text and anchor. Content links are listed one by one. Links in the header, nav, aside, and footer are grouped by their text. |
+| Links out | The page's content links to other pages and what each one points to. |
+| Findings | What `check` reports for this page, including the template findings that cover it. |
+| Markdown findings | What `check` reports for the page's Markdown file. |
+| Contract | The acceptance checks of the [SEO contract](/docs/guides/seo-briefs) for the page's type, when the SEO config gives the page one. |
+
+A link counts as a content link when it sits outside the `header`, `nav`,
+`aside`, and `footer` landmarks, by tag or by ARIA role.
+
+## Name the page
+
+`context` takes the first of these that matches the target:
+
+1. A page path, with or without its trailing slash, or a URL on the site's
+   origin: `/docs/guides/check` or `https://contentbit.dev/docs/guides/check/`.
+2. A Markdown file, relative to the current folder:
+   `content/docs/guides/check.mdx`.
+3. A page key or slug, from the frontmatter or from a page in the SEO config.
+
+When nothing matches, `context` exits 2 and suggests the closest page path,
+file, key, or slug. When the Markdown file has no built page, `context` exits 2
+and says why. Either `links.routes` gives the file no route, the build has no
+page at its route, or the file is a draft. A slug that several pages share,
+such as one slug in two locales, exits 2 and lists the pages.
+
+## Print the context of the site
+
+Run it without a target:
+
+```bash
+contentbit context
+```
+
+The site context has these parts:
+
+- A table of every built page with its title, Markdown file, declared type,
+  primary keyword, word count, and the number of content and layout links
+  that point to it.
+- The primary keywords that more than one page declares. `context` compares
+  keywords without regard to case or spacing.
+- The unlinked pages. These are the indexable pages, other than the home page,
+  that no content link on another page points to.
+- The template findings of the site.
+
+## Read it as JSON
+
+```bash
+contentbit context /docs/guides/check/ --json
+contentbit context --json
+```
+
+`--json` prints one `contentbit.page-context.v1` or
+`contentbit.site-context.v1` object and nothing else. The page context has the
+rendered page facts that `check --json` leaves out: `outline` holds each
+heading's `level`, `text`, `id`, `body`, and `words`. Each entry in `linksIn`
+and `linksOut` has a `placement` of `content` or `layout`. Each link out has a
+`target` with a `kind` of `page`, `external`, `redirect`, `host-route`, `file`,
+or `missing`, and the page path for a page. File paths in JSON are absolute.
+The Markdown output shows them relative to the current folder.
+
+## Use it before an agent writes or audits a page
+
+1. Run `contentbit context` to see which pages exist, which primary keywords
+   they declare, and which pages no content links to.
+2. Run `contentbit context <page>` on the page to change. For a new page, run
+   it on the closest existing page of the same type.
+3. Give the agent both outputs. Tell it to keep the page's declared keyword,
+   to avoid a primary keyword that another page declares, and to add content
+   links to unlinked pages where they fit.
+4. Rebuild the site and run `contentbit check`.
+
+When Markdown files changed after the build, `context` writes a notice to
+stderr. Rebuild the site so the built pages show the changes.
+
+## Exit codes
+
+- `0` when the context prints.
+- `2` when there is no build folder, the build folder does not exist, the
+  target matches no built page or several, or `--origin` is not an absolute
+  http or https URL.

@@ -1,0 +1,286 @@
+import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { expect, test } from 'vitest'
+
+import { run } from '../run.js'
+import { fakeIo } from '../run.test.js'
+
+async function project(files: Record<string, string>): Promise<string> {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'cb-context-')))
+  for (const [name, content] of Object.entries(files)) {
+    await mkdir(dirname(join(root, name)), { recursive: true })
+    await writeFile(join(root, name), content, 'utf8')
+  }
+  return root
+}
+
+async function context(cwd: string, args: string[] = []) {
+  const io = fakeIo()
+  const previous = process.cwd()
+  process.chdir(cwd)
+  try {
+    const code = await run(['context', ...args], io)
+    return { code, out: io.out.join('\n'), err: io.err.join('\n') }
+  } finally {
+    process.chdir(previous)
+  }
+}
+
+const page = (title: string, main: string, path = '/') =>
+  `<!doctype html><html lang="en"><head><title>${title}</title><meta name="description" content="${title}."><link rel="canonical" href="https://bakery.example${path}"></head><body><header><a href="/">Home</a><a href="/about/">About</a></header><main>${main}</main></body></html>`
+
+const bakery = {
+  'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { routes: { 'content/blog': '/blog/{slug}/' } } }`,
+  'content/blog/sourdough.md':
+    '---\nslug: sourdough\nkey: bread/sourdough\ntitle: Sourdough\nkeywords:\n  primary: Sourdough bread\n---\n\n# Sourdough\n\nFlour and water.\n',
+  'content/blog/rye.md':
+    '---\nslug: rye\ntitle: Rye\nkeywords:\n  primary: sourdough  BREAD\n---\n\n# Rye\n\nRye flour.\n',
+  'content/blog/unbuilt.md': '---\nslug: unbuilt\ntitle: Unbuilt\n---\n\n# Unbuilt\n\nText.\n',
+  'content/blog/draft.md': '---\nslug: draft\ntitle: Draft\ndraft: true\n---\n\n# Draft\n\nText.\n',
+  'content/notes.md': '---\ntitle: Notes\n---\n\n# Notes\n\nText.\n',
+  'dist/index.html': page(
+    'Bakery',
+    '<h1>Bakery</h1><p>Start with <a href="/blog/sourdough/">our sourdough</a>.</p>',
+  ),
+  'dist/blog/sourdough/index.html': page(
+    'Sourdough',
+    '<h1 id="sourdough">Sourdough</h1><p>Flour and water. Then <a href="/blog/rye/#rye">rye</a>.</p>',
+    '/blog/sourdough/',
+  ),
+  'dist/blog/rye/index.html': page(
+    'Rye',
+    '<h1 id="rye">Rye</h1><p>Rye flour, like <a href="/blog/sourdough/">sourdough</a>.</p>',
+    '/blog/rye/',
+  ),
+  'dist/about/index.html': page(
+    'About',
+    '<h1>About</h1><p>Only the header links here.</p>',
+    '/about/',
+  ),
+}
+
+test('with no target, context prints the site: its pages, competing keywords and unlinked pages', async () => {
+  const root = await project(bakery)
+
+  const { code, out, err } = await context(root)
+  expect(code).toBe(0)
+  expect(err).toBe('')
+  expect(out).toContain('- Build: dist, 4 pages')
+  expect(out).toContain('- Origin: https://bakery.example (inferred from canonicals)')
+  expect(out).toContain('- Markdown: 5 files, 2 with a built page')
+  expect(out).toContain(
+    '| /blog/sourdough/ | Sourdough | content/blog/sourdough.md |  | Sourdough bread | 6 | 2 | 0 |',
+  )
+  expect(out).toContain(
+    '1 primary keyword, 1 declared by more than one page:\n\n- sourdough BREAD: /blog/rye/, /blog/sourdough/',
+  )
+  expect(out).toContain(
+    '1 indexable page other than the home page has no content link from another page:\n\n- /about/',
+  )
+})
+
+test('--json prints the versioned site context and nothing else', async () => {
+  const root = await project(bakery)
+
+  const { code, out, err } = await context(root, ['--json'])
+  expect(code).toBe(0)
+  expect(err).toBe('')
+  const result = JSON.parse(out)
+  expect(result).toMatchObject({
+    schemaVersion: 'contentbit.site-context.v1',
+    build: join(root, 'dist'),
+    origin: { url: 'https://bakery.example', source: 'canonicals' },
+    keywords: [{ keyword: 'sourdough BREAD', pages: ['/blog/rye/', '/blog/sourdough/'] }],
+    unlinked: ['/about/'],
+  })
+  expect(result.pages[0]).toEqual({
+    path: '/',
+    title: 'Bakery',
+    words: 5,
+    linksIn: { content: 0, layout: 3 },
+  })
+})
+
+test.each([
+  ['a page path', '/blog/sourdough/'],
+  ['a page path without its trailing slash', '/blog/sourdough'],
+  ['a URL on the origin', 'https://bakery.example/blog/sourdough/'],
+  ['a Markdown file relative to the current folder', 'content/blog/sourdough.md'],
+  ['a page key', 'bread/sourdough'],
+  ['a page slug', 'sourdough'],
+])('%s names the page whose context to print', async (_, target) => {
+  const root = await project(bakery)
+
+  const { code, out, err } = await context(root, [target])
+  expect(code).toBe(0)
+  expect(err).toBe('')
+  expect(out).toMatch(/^# Page context: \/blog\/sourdough\/\n/)
+  expect(out).toContain('- Source: content/blog/sourdough.md, route /blog/sourdough/')
+})
+
+test('a Markdown file resolves against the current folder, not the project root', async () => {
+  const root = await project(bakery)
+
+  const { code, out } = await context(join(root, 'content'), ['blog/rye.md'])
+  expect(code).toBe(0)
+  expect(out).toMatch(/^# Page context: \/blog\/rye\/\n/)
+})
+
+test('a page context says what the page serves, declares and says, and how it links', async () => {
+  const root = await project(bakery)
+
+  const { out } = await context(root, ['/blog/sourdough/'])
+  expect(out).toContain('- URL: https://bakery.example/blog/sourdough/')
+  expect(out).toContain('## Served\n\n- Title: Sourdough\n- Description: Sourdough.')
+  expect(out).toContain('## Declared\n\n- Title: Sourdough')
+  expect(out).toContain('- Primary keyword: Sourdough bread')
+  expect(out).toContain(
+    '## Outline, 6 words\n\n- h1 Sourdough #sourdough, 6 words\n  Flour and water. Then rye.',
+  )
+  expect(out).toContain(
+    [
+      '## Links in',
+      '',
+      '2 links from content on other pages, 0 from the layout.',
+      '',
+      'From content:',
+      '- / "our sourdough"',
+      '- /blog/rye/ "sourdough"',
+    ].join('\n'),
+  )
+  expect(out).toContain('- "rye" to /blog/rye/#rye')
+
+  const { out: home } = await context(root, ['/'])
+  expect(home).toContain(
+    'From the layout:\n- "Home" on 3 pages: /about/, /blog/rye/, /blog/sourdough/',
+  )
+})
+
+test('a page context in JSON carries the links in with their placement', async () => {
+  const root = await project(bakery)
+
+  const { code, out, err } = await context(root, ['/', '--json'])
+  expect(code).toBe(0)
+  expect(err).toBe('')
+  const result = JSON.parse(out)
+  expect(result.schemaVersion).toBe('contentbit.page-context.v1')
+  expect(result.linksIn).toEqual([
+    { from: '/about/', text: 'Home', placement: 'layout' },
+    { from: '/blog/rye/', text: 'Home', placement: 'layout' },
+    { from: '/blog/sourdough/', text: 'Home', placement: 'layout' },
+  ])
+})
+
+test('a target that matches nothing exits 2 and suggests the closest page, file, key or slug', async () => {
+  const root = await project(bakery)
+
+  expect(await context(root, ['/blog/sourdouh/'])).toMatchObject({
+    code: 2,
+    out: '',
+    err: 'context: no built page, Markdown file, key or slug matches /blog/sourdouh/. Did you mean "/blog/sourdough/"?',
+  })
+  expect((await context(root, ['content/blog/rey.md'])).err).toContain(
+    'Did you mean "content/blog/rye.md"?',
+  )
+  expect((await context(root, ['bread/sourdou'])).err).toContain('Did you mean "bread/sourdough"?')
+  expect((await context(root, ['zzzzzzzz'])).err).toBe(
+    'context: no built page, Markdown file, key or slug matches zzzzzzzz.',
+  )
+})
+
+test('a source document with no built page exits 2 and says why', async () => {
+  const root = await project(bakery)
+
+  expect(await context(root, ['content/blog/unbuilt.md'])).toMatchObject({
+    code: 2,
+    err: 'context: content/blog/unbuilt.md has no built page. links.routes gives it the route /blog/unbuilt/, which the build does not have. Build the site, or fix links.routes if the site serves the file at another URL.',
+  })
+  expect((await context(root, ['unbuilt'])).code).toBe(2)
+  expect((await context(root, ['content/notes.md'])).err).toBe(
+    'context: content/notes.md has no built page. links.routes gives it no route. Add its folder to links.routes in the contentbit config.',
+  )
+  expect((await context(root, ['draft'])).err).toBe(
+    'context: content/blog/draft.md has no built page. It is a draft or dated after today, so the site does not publish it yet.',
+  )
+})
+
+test('a slug that several built pages share exits 2 and lists them', async () => {
+  const root = await project({
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { routes: { 'content/en': '/blog/{slug}/', 'content/fr': '/fr/blog/{slug}/' } } }`,
+    'content/en/bread.md': '---\nslug: bread\nlocale: en\n---\n\n# Bread\n',
+    'content/fr/bread.md': '---\nslug: bread\nlocale: fr\n---\n\n# Pain\n',
+    'dist/index.html': page('Home', '<h1>Home</h1>'),
+    'dist/blog/bread/index.html': page('Bread', '<h1>Bread</h1>'),
+    'dist/fr/blog/bread/index.html': page('Pain', '<h1>Pain</h1>'),
+  })
+
+  expect(await context(root, ['bread'])).toMatchObject({
+    code: 2,
+    err: 'context: bread names 2 built pages: /blog/bread/, /fr/blog/bread/. Pass the path of one of them.',
+  })
+})
+
+test('a site with no Markdown gets every built-page part of its context', async () => {
+  const root = await project({
+    'dist/index.html': page('Home', '<h1>Home</h1><p>See <a href="/menu/">the menu</a>.</p>'),
+    'dist/menu/index.html': page(
+      'Menu',
+      '<h1>Menu</h1><h2 id="wine">Wine</h2><p>Red and white.</p>',
+      '/menu/',
+    ),
+  })
+
+  const site = await context(root)
+  expect(site.code).toBe(0)
+  expect(site.out).toContain('- Markdown: none')
+  expect(site.out).toContain('| /menu/ | Menu |  |  |  | 5 | 1 | 0 |')
+  expect(site.out).toContain('No page declares a primary keyword.')
+
+  const menu = await context(root, ['/menu/'])
+  expect(menu.code).toBe(0)
+  expect(menu.out).toContain('- Source: none')
+  expect(menu.out).not.toContain('## Declared')
+  expect(menu.out).not.toContain('## Markdown findings')
+  expect(menu.out).toContain('  - h2 Wine #wine, 4 words\n    Red and white.')
+})
+
+test('without a build folder, context exits 2 and says how to build', async () => {
+  const root = await project({
+    'package.json': JSON.stringify({ devDependencies: { astro: '^5.0.0' } }),
+    'content/post.md': '# Post\n',
+  })
+
+  const { code, out, err } = await context(root)
+  expect(code).toBe(2)
+  expect(out).toBe('')
+  expect(err).toBe(
+    'context: no build folder in dist/client, dist, out, build or public. Build the site first with astro build, or pass its folder: contentbit context --build <folder>',
+  )
+})
+
+test('--build names the build folder, and site.build gives it otherwise', async () => {
+  const root = await project({
+    'contentbit.config.mjs': `export default { site: { build: 'web/out' } }`,
+    'web/out/index.html': page('Configured', '<h1>Configured</h1>'),
+    'other/index.html': page('Flag', '<h1>Flag</h1>'),
+  })
+
+  expect((await context(root)).out).toContain('- Build: web/out, 1 page')
+  expect((await context(root, ['--build', 'other', '/'])).out).toContain('- Title: Flag')
+  expect(await context(root, ['--build', 'gone'])).toMatchObject({
+    code: 2,
+    err: 'context: build folder not found: gone',
+  })
+})
+
+test('--origin sets the origin, as for check', async () => {
+  const root = await project({ 'dist/index.html': page('Home', '<h1>Home</h1>') })
+
+  const { out } = await context(root, ['/', '--origin', 'https://www.bakery.example/x'])
+  expect(out).toContain('- URL: https://www.bakery.example/')
+  expect(await context(root, ['--origin', 'bakery'])).toMatchObject({
+    code: 2,
+    err: 'context: --origin must be an absolute http or https URL, not "bakery".',
+  })
+})

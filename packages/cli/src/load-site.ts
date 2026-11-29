@@ -30,7 +30,7 @@ import { loadContentProject, type LoadedContentProject } from './content-project
 import type { LinkOptionValues } from './link-options.js'
 import { CliError } from './run.js'
 
-export type SiteCommand = 'check'
+export type SiteCommand = 'check' | 'context'
 
 export interface LoadSiteInput extends LinkOptionValues {
   /** An absolute build folder, given on the command line. */

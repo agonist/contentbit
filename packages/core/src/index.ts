@@ -7,6 +7,7 @@ export {
 } from './config.js'
 export type { SourcePoint, SourceRange, Severity, Diagnostic } from './diagnostics.js'
 export { formatDiagnostic } from './diagnostics.js'
+export { closest } from './closest.js'
 export type { DocumentNode, ContentNode, MarkdownNode, BlockNode } from './ast.js'
 export { parseDocument, type ParseResult } from './parser.js'
 export { stripFrontmatter, extractFrontmatter, type Frontmatter } from './frontmatter.js'

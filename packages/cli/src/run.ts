@@ -33,6 +33,7 @@ Commands:
   init          scaffold Content Blocks into a project
   adopt         inspect an existing Markdown library without changing it
   check         check site health on built pages and Markdown
+  context       print what a built page or the site serves, says and links
   validate      check Markdown blocks and internal links
   brief         print an agent-ready SEO brief
   studio        browse content locally
@@ -51,6 +52,7 @@ Setup:
 
 Common:
   check [folder] [--origin <url>] [--watch] [--strict] [--strict-seo] [--json] [--min-section-words <n>] [--registry <module.ts>] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
+  context [target] [--build <folder>] [--origin <url>] [--json]
   validate [globs...] [--registry <module.ts>] [--no-generic-blocks] [--strict-warnings] [--link-resolve <mode>]
   brief <key-or-slug> [globs...] [--registry <module.ts>] [--no-generic-blocks] [--seo-config <module.ts>] [--json]
   studio [globs...] [--registry <module.ts>] [--port <n>] [--host <host>] [--no-open] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
@@ -237,6 +239,27 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
       ),
     )
   })
+
+  program
+    .command('context')
+    .description('print what a built page or the site serves, says and links')
+    .argument(
+      '[target]',
+      'Page path or URL, Markdown file, or page key or slug; the site without one',
+    )
+    .option('--build <folder>', 'Build folder; defaults to site.build or a detected build folder')
+    .option('--origin <url>', "Site origin; defaults to site.origin or the pages' canonicals")
+    .option('--json', 'Print stable machine-readable JSON')
+    .action(async (target: string | undefined, rawOptions: Command | OptionValues) => {
+      const options = optionsFrom(rawOptions)
+      const { contextCommand } = await import('./commands/context.js')
+      setExitCode(
+        await contextCommand(
+          { target, build: options.build, origin: options.origin, json: Boolean(options.json) },
+          io,
+        ),
+      )
+    })
 
   const validate = program
     .command('validate')
