@@ -37,7 +37,11 @@ Then review these differences:
   count. Use `contentbit context` or Studio for the link graph.
 - The text report has no repair plan heading and no list of next commands.
 - `contentbit init` writes a `content:check` script that runs
-  `contentbit check`, and no `content:doctor` script.
+  `contentbit check`, and no `content:doctor` script. In a new config it
+  writes `site.build` when `check` would not find the build folder, and the
+  `links.routes` that `adopt` proposes when a build exists.
+  `init --ci github` writes a GitHub Actions workflow that runs the check
+  after the build.
 - Run `contentbit agents` to refresh installed agent guidance. `check` warns
   with `CB_SKILL_DRIFT` when an installed skill is older than the CLI's.
 
