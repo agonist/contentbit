@@ -2,7 +2,12 @@ import { existsSync, watch, type FSWatcher } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { dirname, join, resolve, sep } from 'node:path'
 
-import { contentPageUrlResolver, readContentPageFacts } from '@contentbit/core'
+import {
+  contentPageUrlResolver,
+  readContentPageFacts,
+  type ContentIntegrityFinding,
+  type ContentProjectFinding,
+} from '@contentbit/core'
 import {
   attributeToSources,
   checkSite,
@@ -22,6 +27,7 @@ import {
   type SiteFindingCode,
   type SiteFindingOrigin,
   type SiteOrigin,
+  type SiteSources,
   type SourceDocument,
 } from '@contentbit/built-site'
 
@@ -77,6 +83,13 @@ const BUILD_COMMANDS: Array<[dependency: string, command: string]> = [
   ['@11ty/eleventy', 'eleventy'],
 ]
 
+const BUILT_PAGE_TWINS: Partial<Record<string, SiteFindingCode>> = {
+  CB_TITLE_DUPLICATE: 'CB_PAGE_TITLE_DUPLICATE',
+  CB_DESCRIPTION_DUPLICATE: 'CB_PAGE_DESCRIPTION_DUPLICATE',
+  CB_H1_MULTIPLE: 'CB_PAGE_H1_MULTIPLE',
+  CB_MARKDOWN_LINK_UNRESOLVED: 'CB_LINK_FILE_MISSING',
+} satisfies Partial<Record<ContentIntegrityFinding['code'], SiteFindingCode>>
+
 const MAX_EXAMPLES = 5
 const MAX_TEMPLATE_EXAMPLES = 3
 
@@ -128,11 +141,7 @@ async function checkOnce(
     buildPath === undefined ? undefined : readBuild(buildPath),
     loadMarkdown(config, settings.minSectionWords),
   ])
-  const content = markdown && {
-    files: markdown.files.length,
-    findings: [...markdown.scan.findings, ...(await skillDriftFindings(markdown.files))],
-  }
-  if (!site && !content) {
+  if (!site && !markdown) {
     const folders = searched.map(displayPath)
     throw new CliError(
       2,
@@ -148,6 +157,13 @@ async function checkOnce(
       dateField: config.site?.dateField,
       now: new Date(),
     })
+  const content = markdown && {
+    files: markdown.files.length,
+    findings: [
+      ...withoutBuiltPageTwins(markdown.scan.findings, sources),
+      ...(await skillDriftFindings(markdown.files)),
+    ],
+  }
   const findings =
     site && sources
       ? attributeToSources(
@@ -299,6 +315,19 @@ async function readBuild(path: string): Promise<BuiltSite> {
   }
 }
 
+/**
+ * The built page judges these problems for its own source document. On a noindex page its checks
+ * stay silent on purpose, so the Markdown finding goes too.
+ */
+function withoutBuiltPageTwins(
+  findings: ContentProjectFinding[],
+  sources: SiteSources | undefined,
+): ContentProjectFinding[] {
+  if (!sources) return findings
+  const built = new Set([...sources.pages.values()].map(({ file }) => file))
+  return findings.filter(({ code, file }) => !(BUILT_PAGE_TWINS[code] && built.has(file)))
+}
+
 async function loadMarkdown(
   config: ResolvedContentCommandConfig,
   minSectionWords: number | undefined,
@@ -324,11 +353,18 @@ async function sourceDocuments({
 }: LoadedContentProject): Promise<SourceDocument[]> {
   const pageUrl = contentPageUrlResolver(linkOptions)
   return Promise.all(
-    scan.files.map(async ({ path, source, frontmatter }) => {
+    scan.files.map(async ({ path, source, frontmatter, stats }) => {
       const facts = readContentPageFacts(frontmatter, linkOptions)
       const route = pageUrl?.(path, facts)
       const modifiedMs = (await stat(path)).mtimeMs
-      return { file: path, text: source, ...(route !== undefined && { route }), facts, modifiedMs }
+      return {
+        file: path,
+        text: source,
+        ...(route !== undefined && { route }),
+        facts,
+        outline: stats.outline,
+        modifiedMs,
+      }
     }),
   )
 }

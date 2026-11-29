@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, realpath, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { expect, test } from 'vitest'
 
@@ -371,6 +371,43 @@ test('the Markdown checks leave the h1, internal URLs and anchors to the built p
   const withBuild = JSON.parse((await check(built, ['--json'])).out)
   expect(withBuild.findings).toEqual([])
   expect(codes(withBuild)).toEqual(codes(markdownOnly))
+})
+
+test('a problem that a built page shows is reported once, from the built page, and a document with no built page keeps its Markdown finding', async () => {
+  const post = (title: string) =>
+    `---\nslug: ${title.toLowerCase()}\ntitle: Same\ndescription: Same.\n---\n\n# ${title}\n\n# Again\n\nSee [a file](./gone.md).\n`
+  const built = (slug: string) =>
+    `<title>Same</title><meta name="description" content="Same."><link rel="canonical" href="https://example.com/blog/${slug}/"><h1>${slug}</h1><h1>Again</h1><main><a href="./gone.md">a file</a></main>`
+  const root = await project({
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { routes: { 'content/blog': '/blog/{slug}/' } } }`,
+    'content/blog/one.md': post('One'),
+    'content/blog/two.md': post('Two'),
+    'content/notes/three.md': post('Three'),
+    'dist/index.html':
+      '<title>Home</title><meta name="description" content="Home."><link rel="canonical" href="https://example.com/"><h1>Home</h1>',
+    'dist/blog/one/index.html': built('one'),
+    'dist/blog/two/index.html': built('two'),
+  })
+
+  const result = JSON.parse((await check(root, ['--json'])).out)
+  const markdown = result.content.findings
+    .filter(({ source }: { source: string }) => source === 'integrity')
+    .map(({ file, code }: { file: string; code: string }) => [relative(root, file), code])
+  expect(markdown).toEqual(
+    expect.arrayContaining([
+      ['content/notes/three.md', 'CB_H1_MULTIPLE'],
+      ['content/notes/three.md', 'CB_MARKDOWN_LINK_UNRESOLVED'],
+    ]),
+  )
+  expect(markdown.filter(([file]: [string]) => file.startsWith('content/blog/'))).toEqual([])
+  expect(new Set(result.findings.map(({ code }: { code: string }) => code))).toEqual(
+    new Set([
+      'CB_PAGE_TITLE_DUPLICATE',
+      'CB_PAGE_DESCRIPTION_DUPLICATE',
+      'CB_PAGE_H1_MULTIPLE',
+      'CB_LINK_FILE_MISSING',
+    ]),
+  )
 })
 
 test('--origin wins over site.origin, which wins over the canonicals', async () => {

@@ -1,4 +1,4 @@
-import { normalizeRoute, type ContentPageFacts } from '@contentbit/core'
+import { normalizeRoute, type ContentPageFacts, type OutlineEntry } from '@contentbit/core'
 
 import type { BuiltSite, PagePath } from './model.js'
 
@@ -7,6 +7,7 @@ export interface SourceDocument {
   text: string
   route?: string
   facts: ContentPageFacts
+  outline: OutlineEntry[]
   modifiedMs: number
 }
 

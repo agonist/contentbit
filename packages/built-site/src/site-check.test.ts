@@ -98,6 +98,7 @@ test('a built page with a source document names its file, and a document newer t
     text: `# ${name}\n`,
     ...(route && { route }),
     facts: { frontmatter: {} },
+    outline: [],
     modifiedMs,
   })
   const check = createSiteCheck({

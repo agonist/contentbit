@@ -24,7 +24,7 @@ export function checkHeadings(index: SiteIndex): SiteFinding[] {
               3,
             )}.`,
             'Keep one h1 for the page and make the others h2.',
-            { element: 'h1' },
+            { element: 'h1', target: h1s[1].text },
           ),
     )
   }

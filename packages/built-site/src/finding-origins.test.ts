@@ -1,4 +1,4 @@
-import { extractFrontmatter, readContentPageFacts } from '@contentbit/core'
+import { analyzeDocument, extractFrontmatter, readContentPageFacts } from '@contentbit/core'
 import { expect, test } from 'vitest'
 
 import {
@@ -55,6 +55,7 @@ function sources(documents: Record<string, string>): Map<PagePath, SourceDocumen
         text,
         route: path,
         facts: readContentPageFacts(extractFrontmatter(text)?.data ?? {}),
+        outline: analyzeDocument(text).outline,
         modifiedMs: 0,
       },
     ]),
@@ -99,6 +100,35 @@ test('a finding whose target the source document writes points at the first plac
     { code: 'CB_LINK_PAGE_MISSING', target: '/fr/', origin: { kind: 'page', page: '/guide/' } },
     { code: 'CB_LINK_PAGE_MISSING', target: '/old/', origin: { kind: 'page', page: '/guide/' } },
     { code: 'CB_LINK_PAGE_MISSING', target: '/gone/', origin: { kind: 'page', page: '/other/' } },
+  ])
+})
+
+test('a second h1 points at the line of its # heading, and one the layout renders stays on the page', () => {
+  const h1s = (...texts: string[]) => texts.map((text) => ({ level: 1 as const, text }))
+  const site = builtSite([
+    builtPage('/code/', { headings: h1s('Tools', 'Use npm') }),
+    builtPage('/layout/', { headings: h1s('Fond', 'Proofing') }),
+    builtPage('/written/', { headings: h1s('Bread & salt', 'Bread & salt', 'Another') }),
+  ])
+
+  expect(
+    origins(site, {
+      '/code/': '---\ntitle: Tools\n---\n\n```md\n# Use npm\n```\n\n# Use `npm`\n',
+      '/layout/': '---\ntitle: Proofing\n---\n\nText about Proofing.\n',
+      '/written/': '---\ntitle: Bread & salt\n---\n\n# Bread & salt #\n\nText.\n\n# Another\n',
+    }),
+  ).toEqual([
+    {
+      code: 'CB_PAGE_H1_MULTIPLE',
+      target: 'Use npm',
+      origin: { kind: 'source', file: '/site/content/code.md', line: 9, page: '/code/' },
+    },
+    { code: 'CB_PAGE_H1_MULTIPLE', target: 'Proofing', origin: { kind: 'page', page: '/layout/' } },
+    {
+      code: 'CB_PAGE_H1_MULTIPLE',
+      target: 'Bread & salt',
+      origin: { kind: 'source', file: '/site/content/written.md', line: 5, page: '/written/' },
+    },
   ])
 })
 

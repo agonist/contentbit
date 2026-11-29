@@ -45,10 +45,14 @@ export function attributeToSources(
 
 function sourceLocation(
   { code, target }: SiteFinding,
-  { text, facts }: SourceDocument,
+  { text, facts, outline }: SourceDocument,
 ): { line: number; column?: number } | undefined {
   const fact = FRONTMATTER_FACTS[code]
   if (fact) return facts[fact] ? undefined : { line: 1 }
+  if (code === 'CB_PAGE_H1_MULTIPLE') {
+    const heading = outline.find((entry) => entry.level === 1 && entry.text === target)
+    return heading && { line: heading.line }
+  }
   const index = target ? indexOfWholeValue(text, target) : -1
   if (index === -1) return WRITTEN_IN_FRONTMATTER.has(code) ? { line: 1 } : undefined
   const before = text.slice(0, index)
