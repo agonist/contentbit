@@ -202,8 +202,8 @@ the page path, `source` with the document's `file` and `line`, or `template`
 with every page it affects and an `occurrences` entry for each.
 `content.findings` holds the Markdown findings, and `content` is absent when no
 Markdown was read. `pages` lists every built page with its `path`, its `file`
-in the build, its `source` document when routes give it one, and the rendered
-page `facts`. `staleSources` lists the Markdown files that changed after the
+in the build, and its `source` document when routes give it one.
+`staleSources` lists the Markdown files that changed after the
 build. Without a build, `input` has `kind` `none` and the folders `check`
 searched, and `pages` is empty.
 

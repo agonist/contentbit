@@ -1,7 +1,7 @@
 import type { ContentProjectFinding } from '@contentbit/core'
 
 import type { SiteFinding } from './findings.js'
-import type { BuiltSite, PagePath, RenderedPageFacts } from './model.js'
+import type { BuiltSite, PagePath } from './model.js'
 import type { SiteSources } from './sources.js'
 
 export const SITE_CHECK_SCHEMA_VERSION = 'contentbit.site-check.v1' as const
@@ -27,7 +27,8 @@ export interface SiteCheck {
   origin?: SiteOrigin
   /** errors and warnings count the built-page and the Markdown findings. */
   summary: { pages: number; errors: number; warnings: number }
-  pages: Array<{ path: PagePath; file?: string; source?: string; facts: RenderedPageFacts }>
+  /** The rendered page facts are left out: contentbit context carries them. */
+  pages: Array<{ path: PagePath; file: string; source?: string }>
   findings: SiteFinding[]
   content?: { files: number; findings: ContentFinding[] }
   /** The files of the source documents that changed after the build was made. */
@@ -49,9 +50,9 @@ export function createSiteCheck({
   content?: SiteCheck['content']
   sources?: SiteSources
 }): SiteCheck {
-  const pages = (site?.pages ?? []).map(({ path, file, facts }) => {
+  const pages = (site?.pages ?? []).map(({ path, file }) => {
     const source = sources?.pages.get(path)
-    return { path, file, ...(source && { source: source.file }), facts }
+    return { path, file, ...(source && { source: source.file }) }
   })
   const severities = [...findings, ...(content?.findings ?? [])].map(({ severity }) => severity)
   const staleSources = [...(sources?.stale ?? [])].map(({ file }) => file)

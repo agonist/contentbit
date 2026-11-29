@@ -51,7 +51,7 @@ const contentFinding = (severity: ContentProjectFinding['severity']): ContentPro
   message: 'A finding.',
 })
 
-test('a site check lists the built pages and counts errors and warnings from both parts', () => {
+test('a site check lists the built pages without their facts and counts errors and warnings from both parts', () => {
   const content = {
     files: 1,
     findings: [contentFinding('error'), contentFinding('warning'), contentFinding('info')],
@@ -69,7 +69,10 @@ test('a site check lists the built pages and counts errors and warnings from bot
     input: { kind: 'folder', path: '/site/dist' },
     origin: { url: 'https://example.com', source: 'canonicals' },
     summary: { pages: 2, errors: 2, warnings: 3 },
-    pages: site.pages,
+    pages: [
+      { path: '/', file: 'index.html' },
+      { path: '/about/', file: 'about/index.html' },
+    ],
     findings: [siteFinding('error'), siteFinding('warning'), siteFinding('warning')],
     content,
   })

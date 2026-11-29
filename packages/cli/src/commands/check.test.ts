@@ -75,7 +75,7 @@ async function watchUntil(
   }
 }
 
-test('--json prints one site check with every built page and its findings, and nothing else', async () => {
+test("--json prints one site check with every built page's path and file and its findings, and nothing else", async () => {
   const { code, out, err } = await check(await project(), [fixture('astro-like'), '--json'])
 
   expect(code).toBe(1)
@@ -116,7 +116,11 @@ test('--json prints one site check with every built page and its findings, and n
       origin: { kind: 'page', page: '/fr/blog/first-post/' },
     },
   ])
-  expect(result.pages).toHaveLength(3)
+  expect(result.pages).toEqual([
+    { path: '/', file: 'index.html' },
+    { path: '/blog/first-post/', file: 'blog/first-post/index.html' },
+    { path: '/fr/blog/first-post/', file: 'fr/blog/first-post/index.html' },
+  ])
   expect(result.content).toBeUndefined()
 })
 
