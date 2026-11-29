@@ -127,3 +127,170 @@ test('adopt proposes missing frontmatter without rewriting the source file', asy
   ])
   expect(await readFile(join(dir, 'content/hello-world.md'), 'utf8')).toBe(source)
 })
+
+function page(title: string, lang = 'en'): string {
+  return `<!doctype html><html lang="${lang}"><head><title>${title}</title></head><body><main><h1>${title}</h1><p>A few words about ${title}.</p></main></body></html>`
+}
+
+function post(facts: Record<string, string>): string {
+  const lines = Object.entries(facts).map(([field, value]) => `${field}: ${value}`)
+  return `---\n${lines.join('\n')}\n---\n\n# ${facts.title ?? 'Post'}\n`
+}
+
+async function adoptJson(dir: string, args: string[] = []) {
+  const io = fakeIo()
+  expect(await withCwd(dir, () => run(['adopt', ...args, '--json'], io))).toBe(0)
+  return JSON.parse(io.out.join('\n'))
+}
+
+test('adopt proposes a {path} route for a docs site', async () => {
+  const dir = await fixture({
+    'content/docs/index.md': post({ title: 'Docs' }),
+    'content/docs/guides/setup.md': post({ title: 'Setup' }),
+    'content/docs/reference/cli.md': post({ title: 'CLI' }),
+    'dist/index.html': page('Home'),
+    'dist/docs/index.html': page('Docs'),
+    'dist/docs/guides/setup/index.html': page('Setup'),
+    'dist/docs/reference/cli/index.html': page('CLI'),
+  })
+
+  const report = await adoptJson(dir)
+
+  expect(report.pageRoutes).toEqual({
+    build: { path: 'dist', pages: 4 },
+    routes: [
+      { dir: 'content/docs', pattern: '/docs/{path}', attached: 3, unattached: 0, examples: [] },
+    ],
+    unmatched: [],
+    files: 3,
+    attached: 3,
+  })
+  expect(report.proposals.contentbitConfig).toContain(`    routes: {
+      'content/docs': '/docs/{path}',
+    },`)
+  expect(report.proposals.contentbitConfig).not.toContain('site:')
+})
+
+test('adopt proposes a {slug} route under a prefix, and the build folder it was given', async () => {
+  const dir = await fixture({
+    'content/posts/2024-01-salt.md': post({ slug: 'salt', title: 'Salt' }),
+    'content/posts/2024-02-pepper.md': post({ slug: 'pepper', title: 'Pepper' }),
+    '_site/index.html': page('Journal'),
+    '_site/journal/salt/index.html': page('Salt'),
+    '_site/journal/pepper/index.html': page('Pepper'),
+  })
+
+  const report = await adoptJson(dir, ['--build', '_site'])
+
+  expect(report.pageRoutes.routes).toEqual([
+    { dir: 'content/posts', pattern: '/journal/{slug}', attached: 2, unattached: 0, examples: [] },
+  ])
+  expect(report.proposals.contentbitConfig).toContain(`  site: {
+    build: '_site',
+  },`)
+
+  const io = fakeIo()
+  expect(await withCwd(dir, () => run(['adopt', '--build', '_site'], io))).toBe(0)
+  const out = io.out.join('\n')
+  expect(out).toContain('Page Routes')
+  expect(out).toContain('content/posts  /journal/{slug}  2 of 2 files')
+})
+
+test('adopt serves the default locale unprefixed when the build does, matching each file to a page in its language', async () => {
+  const dir = await fixture({
+    'content/blog/salt/en.md': post({ locale: 'en', slug: 'salt', title: 'Salt' }),
+    'content/blog/salt/fr.md': post({ locale: 'fr', slug: 'sel', title: 'Sel' }),
+    // No German page is built, and the German files take the English slugs.
+    'content/blog/salt/de.md': post({ locale: 'de', slug: 'salt', title: 'Salz' }),
+    'content/blog/pepper/en.md': post({ locale: 'en', slug: 'pepper', title: 'Pepper' }),
+    'content/blog/pepper/fr.md': post({ locale: 'fr', slug: 'poivre', title: 'Poivre' }),
+    'content/blog/pepper/de.md': post({ locale: 'de', slug: 'pepper', title: 'Pfeffer' }),
+    'dist/index.html': page('Home'),
+    'dist/blog/salt/index.html': page('Salt'),
+    'dist/blog/pepper/index.html': page('Pepper'),
+    'dist/fr/index.html': page('Accueil', 'fr'),
+    'dist/fr/blog/sel/index.html': page('Sel', 'fr'),
+    'dist/fr/blog/poivre/index.html': page('Poivre', 'fr'),
+  })
+
+  const report = await adoptJson(dir)
+
+  expect(report.pageRoutes).toMatchObject({
+    defaultLocale: 'en',
+    prefixDefaultLocale: false,
+    routes: [
+      {
+        dir: 'content/blog',
+        pattern: '/{locale}/blog/{slug}',
+        attached: 4,
+        unattached: 2,
+        examples: ['content/blog/pepper/de.md', 'content/blog/salt/de.md'],
+      },
+    ],
+    files: 6,
+    attached: 4,
+  })
+  expect(report.proposals.contentbitConfig).toContain(`    defaultLocale: 'en',
+    prefixDefaultLocale: false,
+    routes: {
+      'content/blog': '/{locale}/blog/{slug}',
+    },`)
+})
+
+test('adopt reports a directory no built page matches and gives its files no route', async () => {
+  const dir = await fixture({
+    'content/blog/salt.md': post({ slug: 'salt', title: 'Salt' }),
+    'content/blog/pepper.md': post({ slug: 'pepper', title: 'Pepper' }),
+    'content/notes/idea.md': post({ slug: 'idea', title: 'Idea' }),
+    'content/notes/todo.md': post({ slug: 'todo', title: 'To do' }),
+    'dist/index.html': page('Home'),
+    'dist/blog/salt/index.html': page('Salt'),
+    'dist/blog/pepper/index.html': page('Pepper'),
+  })
+
+  const report = await adoptJson(dir)
+
+  expect(report.pageRoutes).toMatchObject({
+    routes: [
+      { dir: 'content/blog', pattern: '/blog/{slug}', attached: 2, unattached: 0, examples: [] },
+    ],
+    unmatched: [{ dir: 'content/notes', files: 2 }],
+    files: 4,
+    attached: 2,
+  })
+
+  const io = fakeIo()
+  expect(await withCwd(dir, () => run(['adopt'], io))).toBe(0)
+  expect(io.out.join('\n')).toContain('content/notes  no built page matches its 2 files')
+})
+
+test('adopt proposes no routes for a library with no build, and says why', async () => {
+  const dir = await fixture({ 'content/post.md': post({ slug: 'post', title: 'Post' }) })
+
+  const report = await adoptJson(dir)
+
+  expect(report.pageRoutes).toEqual({
+    routes: [],
+    unmatched: [],
+    files: 1,
+    attached: 0,
+    reason: expect.stringContaining('No build folder in dist/client, dist, out, build or public'),
+  })
+  expect(report.proposals.contentbitConfig).not.toContain('routes')
+})
+
+test('adopt reads a build with no Markdown and says there is nothing to attach', async () => {
+  const dir = await fixture({ 'dist/index.html': page('Home') })
+
+  const report = await adoptJson(dir)
+
+  expect(report.files).toBe(0)
+  expect(report.pageRoutes).toEqual({
+    build: { path: 'dist', pages: 1 },
+    routes: [],
+    unmatched: [],
+    files: 0,
+    attached: 0,
+    reason: 'No Markdown files to attach to the built pages.',
+  })
+})

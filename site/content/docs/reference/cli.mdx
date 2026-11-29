@@ -195,18 +195,22 @@ proposals. This command is always read-only: it never creates, changes, or
 renames files.
 
 ```bash
-contentbit adopt [globs...] [--dry-run] [--json]
+contentbit adopt [globs...] [--build <folder>] [--dry-run] [--json]
 ```
 
-Without a glob, it scans `content/**/*.{md,mdx}`. The report counts common
-frontmatter fields, infers a locale-aware link strategy when appropriate,
-shows stable-key locale coverage, and includes a proposed `contentbit.config.ts`.
+Without a glob, it scans the `content` of a contentbit config, or
+`content/**/*.{md,mdx}`. The report counts common frontmatter fields, infers a
+locale-aware link strategy when appropriate, shows stable-key locale coverage,
+and includes a proposed `contentbit.config.ts`. When the site has a build
+folder, it also proposes the `links.routes` that attach the most Markdown files
+to built pages, with how many files each route attaches.
 Projects with observed page `type` values also receive a baseline SEO contract
 inferred from consistently present frontmatter and sections. Review that
 baseline before enforcing it. See [Adopt an existing content library](/docs/guides/adoption).
 
 | Option | Meaning |
 | --- | --- |
+| `--build <folder>` | Read this build folder instead of `site.build` or a detected one. |
 | `--registry <module>` | Load custom block definitions while scanning. |
 | `--no-generic-blocks` | Do not load the generic block pack first. |
 | `--dry-run` | Explicitly confirm the report-only workflow; adoption is always read-only. |
