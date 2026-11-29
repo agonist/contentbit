@@ -8,7 +8,7 @@ whatever writes it. That is the core idea: schemas, docs, and prompts come from
 one registry, so they do not drift apart.
 
 This page explains the model. To install the agent files, see
-[LLM-agent integration](/docs/guides/agents).
+[Agent skills](/docs/guides/agents).
 
 ## One registry, two audiences
 
@@ -69,9 +69,10 @@ That means an agent does not need a private mental model of the schema. It can
 read the live guide, write content, run validation, and feed diagnostics back
 into the next edit until the document is clean.
 
-For existing content, [`contentbit check`](/docs/guides/check) reports
-validation, link, and content health findings, and checks the built pages. [`contentbit stats`](/docs/guides/context)
-adds raw measurements an agent can use as context.
+For a page that already exists, [`contentbit context`](/docs/guides/context)
+gives the agent what the built page serves, its outline, and its links, and
+[`contentbit check`](/docs/guides/check) reports what the built pages and the
+Markdown still get wrong.
 
 ## Custom registries
 

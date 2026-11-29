@@ -1,201 +1,309 @@
 ---
-title: SEO briefs and contracts
-description: Define page contracts and print agent-ready briefs for existing or planned pages.
+title: SEO contracts
+description: Hold every page of a family to one page type, check each built page against it, and give an agent the contract before it writes the next page.
 ---
 
-SEO contracts describe what a page must satisfy. Briefs turn those contracts
-plus the current content inventory into a writer-ready plan.
+A site that publishes many pages of one kind, such as technique posts,
+glossary entries, or alternatives pages, repeats the same structure on each of
+them. An SEO contract writes that structure down once, as a page type in
+`contentbit.seo.config.ts`. `contentbit check` holds every page of the type to
+it, and `contentbit context` prints it for an agent before the agent writes or
+edits a page.
 
-Use this page as a reference while editing `contentbit.seo.config.ts`. To build
-the workflow from start to finish, follow
-[Build a programmatic SEO workflow](/docs/guides/seo-contracts).
+The examples on this page come from a small Astro blog: one hub post,
+`bread-basics`, and three technique posts that it links to.
 
-## How the config files fit together
+## Connect the SEO config
 
-The project config tells Contentbit where the SEO config lives:
+Point `contentbit.config.ts` at the SEO config:
 
 ```ts
-// contentbit.config.ts
 import { defineContentConfig } from '@contentbit/core'
 
 export default defineContentConfig({
-  content: 'content/**/*.md',
-  registry: './blocks/registry.ts',
+  content: 'content/**/*.{md,mdx}',
   seo: './contentbit.seo.config.ts',
+  links: {
+    routes: { 'content/blog': '/blog/{path}' },
+  },
 })
 ```
 
-The SEO config holds page-family contracts and individual page plans. Keeping
-the two concerns separate lets every CLI command share the same project paths
-without mixing them into the editorial model.
+`contentbit init --seo` writes both files. The page routes matter: with them,
+`check` counts the links that each page's built page renders. See
+[Page routes](/docs/reference/configuration#page-routes).
 
-## Config file
+## Define a page type
 
-Create `contentbit.seo.config.ts` at the project root, or point to another path
-from `contentbit.config.ts`. Keep the file small at first. Define one page type,
-add folder defaults, then add explicit plans where a writer needs a brief before
-the Markdown file exists.
+Each entry in `pageTypes` is a contract. This config has two types, and gives
+the technique type to every file under `content/blog/`:
 
 ```ts
 import { defineSeoConfig } from '@contentbit/core'
 
 export default defineSeoConfig({
   pageTypes: {
-    alternative: {
-      requiredFrontmatter: ['type', 'intent', 'keywords.primary'],
-      requiredSections: [
-        { id: 'overview', headings: ['Overview', 'Summary'] },
-        { id: 'alternatives', headings: ['Best alternatives', 'Top alternatives'] },
-        { id: 'comparison', headings: ['Comparison', 'Feature comparison'] },
-      ],
-      requiredBlocks: ['comparison'],
-      recommendedBlocks: ['faq', 'key-metrics'],
-      requiredLinksTo: ['seo-tools-comparison'],
+    guide: {
+      requiredFrontmatter: ['title', 'description', 'keywords.primary'],
+    },
+    technique: {
+      requiredFrontmatter: ['title', 'description', 'keywords.primary'],
+      requiredLinksTo: ['bread-basics'],
       minOutgoingLinks: 2,
       minIncomingLinks: 1,
     },
   },
-  pageDefaults: [
-    {
-      pathPrefix: 'content/alternatives/',
-      type: 'alternative',
-      intent: 'commercial',
-    },
-  ],
-  pages: {
-    'ahrefs-alternatives': {
-      type: 'alternative',
-      key: 'ahrefs-alternatives',
-      slug: 'ahrefs-alternatives',
-      title: 'Ahrefs Alternatives',
-      intent: 'commercial',
-      keywords: { primary: 'ahrefs alternatives' },
-      linksTo: ['seo-tools-comparison'],
-    },
-  },
+  pageDefaults: [{ pathPrefix: 'content/blog/', type: 'technique', intent: 'how-to' }],
 })
 ```
 
-## Page types
-
-`pageTypes` are reusable contracts. Use them for page families such as docs
-pages, glossary entries, alternatives pages, comparison pages, product pages, or
-blog posts.
+A page type can hold these fields:
 
 | Field | Meaning |
 | --- | --- |
 | `requiredFrontmatter` | Dot paths that must have a value after frontmatter normalization. An empty string or `null` counts as missing. |
-| `requiredSections` | Headings that must appear in the document outline. Each section can provide allowed heading variants. |
-| `requiredBlocks` | Block names that must appear at least once. |
-| `recommendedBlocks` | Block names that produce informational suggestions when absent. |
-| `requiredLinksTo` | Link targets that must appear in `linksTo`. |
-| `minOutgoingLinks` | Minimum number of outgoing SEO links. |
-| `minIncomingLinks` | Minimum number of backlinks from other scanned pages. |
+| `requiredSections` | Headings that must appear in the document outline. Each entry has an `id` and the `headings` it accepts, such as `['Steps', 'How to do it']`. |
+| `requiredBlocks` | Block names that the page must use at least once. |
+| `recommendedBlocks` | Block names that give an `info` suggestion when the page does not use them. |
+| `requiredLinksTo` | Pages that the page's content must link to, each named by key, then by slug, in the page's own locale. |
+| `minOutgoingLinks` | The fewest other built pages that the page's content must link to. |
+| `minIncomingLinks` | The fewest other built pages whose content must link to the page. |
 
-Frontmatter is normalized before SEO checks run. If a project uses
-`seoKeywords`, contentbit also exposes that data as `keywords` for page facts.
-That means a contract can require the source field (`seoKeywords.primary`) or
-the normalized field (`keywords.primary`), depending on the convention you want
-writers to see in the file.
+Frontmatter is normalized before the checks run. If a project uses
+`seoKeywords`, contentbit also exposes it as `keywords`, so a contract can
+require the source field, `seoKeywords.primary`, or the normalized field,
+`keywords.primary`.
 
-## Page defaults
+## Give each page its type
 
-`pageDefaults` classify existing files by path. Use them when a folder already
-means something:
+A page takes its type from the first of these that has one:
 
-```ts
-pageDefaults: [
-  { pathPrefix: 'content/docs/', type: 'docs-page', intent: 'documentation' },
-  { pathPrefix: 'content/blog/', type: 'blog-post', intent: 'publication' },
-]
+1. A `type` field in its frontmatter.
+2. Its entry in `pages`, described in [Plan a page before it exists](#plan-a-page-before-it-exists).
+3. The first `pageDefaults` entry whose `pathPrefix` holds the file.
+
+The hub post of the blog sets its own type and the key that `requiredLinksTo`
+names:
+
+```yaml
+---
+key: bread-basics
+type: guide
+title: Bread basics
+description: The three steps of a loaf at home, from proofing the dough to baking it in a Dutch oven.
+keywords:
+  primary: how to make bread at home
+---
 ```
 
-Defaults fill in missing facts. Existing frontmatter and explicit planned page
-entries still win.
+Defaults fill in missing facts only. Frontmatter and `pages` entries win.
 
-## Planned pages
+## Check the pages
 
-`pages` can describe pages before Markdown exists. That is the part that makes
-briefs useful for agents:
+Build the site, then run `check`. On the blog, one technique post breaks its
+contract:
+
+```text
+contentbit check
+
+  Build     dist, 6 pages
+  Origin    https://bakery.example (inferred from canonicals)
+  Markdown  4 files
+
+Built-page findings
+  warning CB_PAGE_LINK_REQUIRED  1 finding on 1 page
+     hint Link to /blog/bread-basics/ from this page's content. Links in the header, nav, aside or footer do not count.
+     /blog/baking/  Page type "technique" requires a link to "bread-basics" (/blog/bread-basics/), and this page's content has none.
+  warning CB_PAGE_OUTGOING_LINKS_MIN  1 finding on 1 page
+     hint Link to related pages from this page's content. Links in the header, nav, aside or footer do not count.
+     /blog/baking/  This page's content links to 0 other pages, and page type "technique" asks for at least 2.
+
+Markdown findings
+  1. warning seo CB_SEO_FRONTMATTER_MISSING
+     at content/blog/baking.md
+     required frontmatter "keywords.primary" is missing
+
+  Errors    0
+  Warnings  3
+```
+
+The link contract counts the links on the built pages, between built pages.
+A link in the header, nav, aside, or footer does not count, so a related-posts
+list in an aside does not satisfy `minOutgoingLinks`. A frontmatter `linksTo`
+that the page does not render does not count either.
+
+A Markdown file with no built page, and a run with no build, are held to the
+link contract through frontmatter `linksTo`, and report `CB_SEO_LINK_REQUIRED`,
+`CB_SEO_OUTGOING_LINKS_MIN`, and `CB_SEO_INCOMING_LINKS_MIN` instead.
+[Finding codes](/docs/reference/finding-codes#seo-contract-findings) lists
+every contract code.
+
+Contract findings are warnings, so `check` still exits 0. To fail a CI job on
+them, run `contentbit check --strict-seo`. See [Run check in CI](/docs/guides/ci).
+
+## Give the contract to an agent
+
+`contentbit context <page>` ends with the contract of the page's type, as
+acceptance checks:
+
+```bash
+contentbit context /blog/baking/
+```
+
+```md
+## Contract
+
+Page type: technique. Acceptance checks:
+
+- Frontmatter includes title.
+- Frontmatter includes description.
+- Frontmatter includes keywords.primary.
+- Document links to bread-basics.
+- Document links to at least 2 other pages.
+- At least 1 other pages link to the document.
+
+Related pages: Proofing dough, Shaping a loaf, Scoring a loaf.
+```
+
+Above the contract, the page context lists the findings that break it, so an
+agent sees both what the page must do and what it does not do yet. The
+[agent skills](/docs/guides/agents) that `contentbit agents` installs read the
+contract as the structure brief of the page.
+
+## Plan a page before it exists
+
+`pages` describes a page before its Markdown file exists:
 
 ```ts
 pages: {
-  'content/alternatives/semrush.md': {
-    type: 'alternative',
-    key: 'semrush-alternatives',
-    slug: 'semrush-alternatives',
-    title: 'Semrush Alternatives',
-    keywords: { primary: 'semrush alternatives' },
-    linksTo: ['seo-tools-comparison'],
+  scoring: {
+    type: 'technique',
+    key: 'scoring',
+    slug: 'scoring',
+    title: 'Scoring a loaf',
+    keywords: { primary: 'how to score bread' },
+    linksTo: ['bread-basics', 'shaping', 'baking'],
   },
-}
+},
 ```
 
-When the file is later created, contentbit merges the plan with the live
-frontmatter and stats. Existing frontmatter wins for page facts such as `title`,
-`slug`, `key`, `intent`, `keywords`, and `linksTo`. A file takes over a plan
-when its key, slug, or path matches it, so every localized file that shares the
-plan's key counts as the created page.
+`contentbit context` takes the key or slug of a planned page, and prints what
+the agent should write:
+
+```md
+# Planned page: scoring
+
+The SEO config plans this page, and no Markdown file has its key yet. Write it to this contract, then build the site and run contentbit check.
+
+## Declared
+
+- Title: Scoring a loaf
+- Description: none
+- Type: technique
+- Intent: none
+- Primary keyword: how to score bread
+
+## Contract
+
+Page type: technique. Acceptance checks:
+
+- Frontmatter includes title.
+- Frontmatter includes description.
+- Frontmatter includes keywords.primary.
+- Document links to bread-basics.
+- Document links to at least 2 other pages.
+- At least 1 other pages link to the document.
+- Create the Markdown source file for this planned page.
+
+Planned links: shaping, baking.
+
+Related pages: Baking in a Dutch oven, Proofing dough, Shaping a loaf.
+```
+
+The name of a `pages` entry is the page's key when the entry sets none. The
+name can also be a file path, such as `'content/blog/scoring.md'`. A file takes
+over a plan when its key, its slug, or its path matches it, so every localized
+file that shares the key of the plan counts as the created page. Contentbit
+then merges the plan with the frontmatter, and the frontmatter wins for facts
+such as `title`, `slug`, `key`, `intent`, `keywords`, and `linksTo`.
 
 Each page has one SEO id: its key, or its slug when it has no key, with the
-locale appended for localized pages. Two pages with the same id both stay in
-the result, and the second gets a `CB_SEO_PAGE_ID_DUPLICATE` warning.
+locale added for a localized page. When two pages have the same id, both stay
+in the result, and the second gets a `CB_SEO_PAGE_ID_DUPLICATE` warning.
 
-## Print a brief
+## Declare links in frontmatter
 
-```bash
-contentbit brief semrush-alternatives
-contentbit brief semrush-alternatives "content/**/*.md"
-contentbit brief semrush-alternatives "content/**/*.md" --json
+Pages can also declare their links in frontmatter. `linksTo` names other pages
+by slug or key, and `aliases` keeps an old slug pointing at a page after a
+rename:
+
+```yaml
+---
+slug: cold-fermentation-pizza
+aliases:
+  - overnight-pizza-dough
+linksTo:
+  - pizza-flour-guide
+keywords:
+  primary: cold fermentation pizza dough
+---
 ```
 
-Targets resolve by `key` first, then by `slug`, then by internal page id. With a
-project config, `brief` scans the configured content paths. If the page is only
-planned, the brief still prints.
+When one file or more declares a `slug`, `validate` and `check` check every
+`linksTo` target against the slugs, keys, and aliases of the other files. They
+report a target that matches no page, two pages with the same slug, an alias
+that two pages claim, and a page that no other page names in `linksTo`. These
+checks read `linksTo` alone. A link in the page body does not count for them,
+so a site that declares slugs and no `linksTo` gets a `CB_LINK_ORPHAN` warning
+on every page. Validate the full content glob, so the check sees every page:
 
-The Markdown brief is meant to paste into an agent or editorial task. The JSON
-brief is better for tools.
+```bash
+contentbit validate "content/**/*.md"
+```
 
-## Brief contents
+The links that the pages render are on the built pages. `contentbit context`
+lists them for each page, with the pages that no content link reaches.
 
-A brief includes:
+## Keep translated pages apart
 
-- target page facts: id, source, key, slug, title, type, intent, and keywords
-- the matching page-type contract
-- required sections, blocks, and links
-- SEO findings for the target page
-- related pages from the same type or link neighborhood
-- acceptance checks the writer should satisfy before handoff
+For a site in several languages, give the pages of one topic the same `key`
+and a slug in their own language:
 
-Studio shows the same data in the document Brief view, with copy and download
+```yaml
+---
+key: espresso-dial-in
+locale: fr
+slug: regler-espresso
+linksTo:
+  - espresso-grinder-settings
+---
+```
+
+Set one link strategy for every command in `contentbit.config.ts`:
+
+```ts
+links: {
+  resolve: 'same-locale-key',
+  localeField: 'locale',
+  keyField: 'key',
+  slugField: 'slug',
+},
+```
+
+| `resolve` | Use when |
+| --- | --- |
+| `global-slug` | Slugs are unique across the site. This is the default. |
+| `same-locale-slug` | Each locale has its own set of slugs. |
+| `same-locale-key` | Translations share a key and have their own slugs. |
+| `prefer-same-locale-key-fallback-slug` | Links name keys, and some older links still name slugs. |
+
+Contentbit keeps each localized page separate and resolves a link within the
+page's own locale. A `linksTo` target that exists only in another locale is an
+error, `CB_LINK_LOCALE_MISSING`. A required link names a page in the page's own
+locale too.
+
+## Review contracts in Studio
+
+[Studio](/docs/guides/studio) shows the contract of each page with its
+findings. Each Markdown document also has a Brief view, with copy and download
 actions for Markdown and JSON.
-
-## Check integration
-
-When an SEO config exists, `check` includes SEO findings with the other
-Markdown findings:
-
-```bash
-contentbit check --strict-seo
-contentbit check --no-seo
-```
-
-Use `--strict-seo` in CI when missing contract requirements should fail the
-build. Use `--no-seo` when you only want validation, link, and stats checks.
-
-## Multilingual pages
-
-Use the same link resolver options for `brief`, `check`, `studio`, and
-`links`.
-
-```bash
-contentbit brief glossary/recipe-import "content/**/*.md" \
-  --link-resolve same-locale-key \
-  --locale-field locale \
-  --key-field key \
-  --slug-field slug
-```
-
-For translated slugs, share a stable `key` across locales and localize `slug`.
-Contentbit keeps localized SEO pages separate while still resolving links by
-same-locale key.

@@ -1,90 +1,68 @@
 ---
-title: Why contentbit?
-description: The content model behind typed Markdown blocks, validation, renderers, and LLM-agent workflows.
+title: Why contentbit
+description: Why contentbit checks the pages a site serves instead of its Markdown, and where Markdown, agents, and typed blocks fit around that.
 ---
 
-Contentbit exists for teams that like Markdown, but need generated Markdown to
-be safer than plain text. It keeps normal prose in Markdown and adds a small
-typed block layer for structured sections such as comparisons, callouts, steps,
-metrics, tabs, and FAQs.
+Contentbit checks the SEO of a site on its built pages: the HTML that each URL
+serves, read from the build folder. This page explains that choice, and where
+Markdown, agents, and typed blocks fit around it.
 
-That gives you a contract:
+## A built page is what a crawler reads
 
-1. Authors write readable Markdown.
-2. Blocks carry typed props and structured bodies.
-3. Validation runs before render.
-4. Renderers receive a validated document instead of raw guesses.
-5. LLM agents read the same registry that validation uses.
+Readers and search engines never see your Markdown. They receive the HTML that
+your build writes: the `<title>` that the layout composes, the canonical URL
+that the head component renders, the ids that the heading plugin adds, and
+the links in the nav and the footer.
 
-## Markdown stays the authoring format
+A check that reads only the Markdown has to guess what the template and the
+router produce. It reports a missing h1 that the layout renders, and it misses
+a broken table-of-contents anchor that only the rendered HTML shows.
+Contentbit reads the built pages instead. It checks the facts a crawler
+receives, so each finding is a problem that a reader or a search engine would
+meet.
 
-Contentbit does not replace Markdown. Paragraphs, headings, lists, code fences,
-and links remain ordinary Markdown. Blocks are for moments where prose needs a
-shape a renderer or agent can rely on:
+## The Markdown says where to fix it
+
+A built page shows what is wrong. The Markdown that wrote it shows where to fix
+it. [Page routes](/docs/reference/configuration#page-routes) connect each
+Markdown document to its built page, so a broken link in a post points at the
+line of the post. A broken link that the layout renders on every page is
+reported once, as a template finding, with the pages it affects.
+
+A site needs no Markdown to be checked. A site whose content lives in a CMS
+gets every built-page check, and Markdown adds source lines, frontmatter
+comparisons, and [SEO contracts](/docs/guides/seo-contracts) where it exists.
+
+## Why not a crawler
+
+A headless browser that crawls a running site sees the same pages. It is also
+heavy to install and slow in CI. Contentbit reads the HTML as the server sends
+it, as the first pass of a search engine does, and reports the pages whose
+content renders only in the browser.
+
+## Agents need the page, not a longer prompt
+
+An agent that edits a page needs what the page serves, what each section says,
+and how the page links to the rest of the site. `contentbit context` prints
+that from the same built pages, and `contentbit check` tells the agent when an
+edit broke a link or a title. The CLI is the interface. The same commands run
+in a terminal, in an agent loop, and in CI.
+
+## Typed blocks keep agent Markdown valid
+
+Pages often need structure that prose does not carry: a comparison, steps, or
+a FAQ. Contentbit keeps prose in Markdown and adds a small layer of typed
+directive blocks:
 
 ```md
-:::comparison{left="Manual review" right="contentbit"}
-- Broken props | Found after publish | Found before render
-- Agent prompts | Drift over time | Generated from the registry
+:::comparison{left="Source-only check" right="contentbit check"}
+- Layout h1 | Reported as missing | Read from the page
+- Table-of-contents anchors | Not checked | Checked against the ids
 :::
 ```
 
-The source stays readable in Git. The rendered result can become React
-components, Astro components, or plain Markdown fallback output.
-
-## The registry is the source of truth
-
-Every block definition lives in a registry. A definition names the block,
-describes its props, defines its content model, and includes authoring guidance.
-That same definition drives:
-
-- validation diagnostics
-- runtime renderer dispatch
-- generated human docs
-- generated LLM instructions
-- Studio previews and content health views
-
-This is the key design choice. You do not maintain separate schemas, docs, and
-prompts. When the registry changes, the rest of the system can ask it for the
-current truth.
-
-## Validation is the feedback loop
-
-Invalid block syntax or invalid props never need to reach a reader. Contentbit
-reports diagnostics in a stable shape:
-
-```text
-content/pricing.md:12:1 error CB_PROPS_INVALID
-:::callout props invalid: type must be one of note|tip|warning|important|tldr.
-hint: Did you mean type="warning"?
-```
-
-That format works for people, CI, and LLM agents. The model does not need to
-guess what went wrong. It can read the line, code, message, and hint, fix the
-source, and validate again.
-
-## Renderers stay host-owned
-
-Contentbit parses and validates the block layer. It does not try to own your
-whole site renderer. Your app still chooses how normal Markdown prose renders,
-how components are styled, and how URLs are built.
-
-That separation keeps content portable. The same validated document can render
-through React, Astro, or `renderToMarkdown()` without changing the source file.
-For the details, see [Rendering model](/docs/concepts/rendering-model).
-
-## LLM agents get live instructions
-
-LLM-authored Markdown breaks when prompts drift away from the schema. Contentbit
-avoids that by generating agent instructions from the registry. An agent can run:
-
-```bash
-contentbit instructions --audience llm --registry ./blocks/registry.ts
-```
-
-The result lists the actual blocks, props, examples, use cases, and avoid rules
-for this project. After writing, the agent runs `contentbit validate` and fixes
-diagnostics until the content is clean.
-
-That loop is deliberately simple: read the live guide, write Markdown, validate,
-repair, repeat.
+One registry defines each block. The same definition validates the block,
+renders it through React, Astro, or plain Markdown, and generates the
+authoring instructions that an agent reads, so the instructions cannot drift
+from the schemas. See [Rendering model](/docs/concepts/rendering-model) and
+[LLM authoring](/docs/concepts/llm-authoring).

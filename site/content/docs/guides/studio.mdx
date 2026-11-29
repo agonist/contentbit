@@ -7,9 +7,9 @@ description: Browse a site's built pages, page context, template findings, and M
 [`contentbit check`](/docs/guides/check) and
 [`contentbit context`](/docs/guides/context) see it. It reads the site through
 the same loader: the build folder, the Markdown attached to its pages through
-page routes, and the findings of both. check prints the findings and context
-prints a page's context for an agent; Studio lets a person browse the same
-things, page by page, without jumping between files.
+page routes, and the findings of both. `check` prints the findings, and
+`context` prints a page's context for an agent. Studio lets a person browse
+the same things, page by page, without jumping between files.
 
 New projects created with `contentbit init` include:
 
@@ -137,8 +137,8 @@ Use `--no-generic-blocks` when your registry intentionally owns the whole block
 set, including names such as `quick-ref` that exist in the generic pack.
 For the full option list, see the [CLI reference](/docs/reference/cli).
 
-For a complete SEO planning loop, see
-[Programmatic SEO workflows](/docs/guides/seo-contracts).
+To hold every page of a family to one page type, see
+[SEO contracts](/docs/guides/seo-contracts).
 
 ## Read-only scope
 
@@ -152,6 +152,3 @@ Use the Refresh button after editing files or rebuilding the site. Refresh
 reads the build, the content, the registry module, and the SEO config again.
 Restart Studio after changing `contentbit.config.ts`, or a module that the
 registry or the SEO config imports.
-
-Future Studio capabilities may include editing, live file watching, and richer
-per-project preview configuration.

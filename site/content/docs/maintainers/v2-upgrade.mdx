@@ -64,8 +64,9 @@ Then review these differences:
   replacement: an alias in `linksTo` still resolves to its page, and
   `validate` still reports a target that no page has.
 - `context <page>` takes a built page's path or URL, a Markdown file, or a page
-  key or slug. A page the SEO config plans but no Markdown file holds yet has
-  no context; read its entry in the SEO config.
+  key or slug. For a page that the SEO config plans and no Markdown file holds
+  yet, `context <key>` prints its declared facts, its planned links, and its
+  contract.
 - `contentbit init` writes a `content:context` script, and no
   `content:links` script. Remove `content:links`, `content:stats`,
   `content:snapshot` and `content:brief` scripts.
