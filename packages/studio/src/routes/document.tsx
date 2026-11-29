@@ -20,6 +20,7 @@ import {
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 
+import { StudioNav } from '../components/studio'
 import { Button } from '../components/ui/button'
 import { fetchDocument } from '../lib/api'
 import type { StudioDocument, StudioFinding } from '../server/types'
@@ -65,11 +66,12 @@ function DocumentDetail() {
     <main className="min-h-svh bg-background text-foreground">
       <header className="border-b bg-muted/30">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-5">
+          <StudioNav />
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <Button asChild variant="outline" className="w-fit gap-2">
-              <Link to="/" search={{ q: '', status: 'all', sort: 'status', dir: 'asc' }}>
+              <Link to="/documents" search={{ q: '', status: 'all', sort: 'status', dir: 'asc' }}>
                 <ArrowLeft className="size-4" />
-                Dashboard
+                Documents
               </Link>
             </Button>
             <Button onClick={refresh} disabled={refreshing} className="w-fit gap-2">
@@ -86,6 +88,20 @@ function DocumentDetail() {
               <h1 className="mt-1 break-words text-3xl font-semibold tracking-tight">
                 {document.file.title}
               </h1>
+              <p className="mt-1 text-sm">
+                Built page:{' '}
+                {document.page ? (
+                  <Link
+                    to="/page"
+                    search={{ path: document.page }}
+                    className="font-mono underline underline-offset-4"
+                  >
+                    {document.page}
+                  </Link>
+                ) : (
+                  <span className="text-muted-foreground">none</span>
+                )}
+              </p>
               <div className="mt-3 flex flex-wrap gap-2 text-xs">
                 <Badge>{document.file.status}</Badge>
                 <Badge>{document.file.words} words</Badge>
