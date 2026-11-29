@@ -1,0 +1,235 @@
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { expect, test } from 'vitest'
+
+import { run } from '../run'
+import { fakeIo } from '../run.test'
+
+async function project(pkg: object, files: Record<string, string> = {}): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'cb-init-check-'))
+  await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'site', ...pkg }), 'utf8')
+  for (const [name, content] of Object.entries(files)) {
+    await mkdir(dirname(join(dir, name)), { recursive: true })
+    await writeFile(join(dir, name), content, 'utf8')
+  }
+  return dir
+}
+
+async function init(dir: string, args: string[] = []) {
+  const io = fakeIo()
+  const code = await run(['init', '-y', '--no-install', '--no-agents', '--cwd', dir, ...args], io)
+  const config = await readFile(join(dir, 'contentbit.config.ts'), 'utf8')
+  return { code, out: io.out.join('\n'), config }
+}
+
+function page(title: string, lang = 'en'): string {
+  return `<!doctype html><html lang="${lang}"><head><title>${title}</title></head><body><main><h1>${title}</h1></main></body></html>`
+}
+
+function post(facts: Record<string, string>): string {
+  const lines = Object.entries(facts).map(([field, value]) => `${field}: ${value}`)
+  return `---\n${lines.join('\n')}\n---\n\n# ${facts.title ?? 'Post'}\n`
+}
+
+interface FrameworkCase {
+  framework: string
+  deps: Record<string, string>
+  files: Record<string, string>
+  build?: string
+  siteBuild?: string
+}
+
+test.each<FrameworkCase>([
+  {
+    framework: 'Astro before its first build',
+    deps: { astro: '^6.0.0' },
+    files: {},
+  },
+  {
+    framework: 'Astro',
+    deps: { astro: '^6.0.0' },
+    files: { 'dist/index.html': page('Home') },
+    build: 'dist',
+  },
+  {
+    framework: 'Astro with a server adapter',
+    deps: { astro: '^6.0.0' },
+    files: { 'dist/client/index.html': page('Home') },
+    build: 'dist/client',
+  },
+  {
+    framework: 'Next.js',
+    deps: { react: '^19.0.0', next: '^16.0.0' },
+    files: { 'app/page.tsx': '', 'out/index.html': page('Home') },
+    build: 'out',
+  },
+  {
+    framework: 'TanStack Start',
+    deps: { react: '^19.0.0', '@tanstack/react-start': '^1.0.0' },
+    files: { 'src/routes/index.tsx': '', 'dist/client/index.html': page('Home') },
+    build: 'dist/client',
+  },
+  {
+    framework: 'Eleventy before its first build',
+    deps: { '@11ty/eleventy': '^3.0.0' },
+    files: {},
+    siteBuild: '_site',
+  },
+  {
+    framework: 'Eleventy',
+    deps: { '@11ty/eleventy': '^3.0.0' },
+    files: { '_site/index.html': page('Home') },
+    build: '_site',
+    siteBuild: '_site',
+  },
+  {
+    framework: 'Astro with a build folder of its own name',
+    deps: { astro: '^6.0.0' },
+    files: { 'build/index.html': page('Home') },
+    build: 'build',
+  },
+  {
+    framework: 'no framework',
+    deps: {},
+    files: {},
+  },
+])(
+  'init finds the build of $framework and sets site.build only where check would not look',
+  async ({ deps, files, build, siteBuild }) => {
+    const dir = await project({ dependencies: deps }, files)
+    const { code, out, config } = await init(dir)
+
+    expect(code).toBe(0)
+    if (build) expect(out).toContain(`found build: ${build}, 1 page\n`)
+    else expect(out).not.toContain('found build')
+    if (siteBuild) {
+      expect(config).toContain(`  site: {\n    build: '${siteBuild}',\n  },`)
+      expect(out).toContain(`site.build: ${siteBuild}, a folder check does not look in by itself`)
+    } else {
+      expect(config).not.toContain('site:')
+    }
+  },
+)
+
+test('init writes the page routes that attach the Markdown already in content/ to its build', async () => {
+  const dir = await project(
+    { dependencies: { astro: '^6.0.0' }, scripts: { build: 'astro build' } },
+    {
+      'package-lock.json': '',
+      'content/salt.md': post({ slug: 'salt', title: 'Salt' }),
+      'content/pepper.md': post({ slug: 'pepper', title: 'Pepper' }),
+      'dist/index.html': page('Home'),
+      'dist/blog/index.html': page('Blog'),
+      'dist/blog/salt/index.html': page('Salt'),
+      'dist/blog/pepper/index.html': page('Pepper'),
+    },
+  )
+
+  const { code, out, config } = await init(dir)
+
+  expect(code).toBe(0)
+  expect(config).toContain(`  links: {
+    routes: {
+      'content': '/blog/{slug}',
+    },
+  },`)
+  expect(out).toContain('links.routes: 2 of 2 Markdown files attach to built pages')
+  expect(out).toContain('  content  /blog/{slug}')
+  // The examples would join the routed folder as pages the build does not have.
+  expect(out).toContain('content/ already holds 2 Markdown files, so init adds no example')
+  expect(existsSync(join(dir, 'content/example.md'))).toBe(false)
+  expect(existsSync(join(dir, 'src/pages/example.astro'))).toBe(false)
+  // The site renders its Markdown already, so the steps start at the build.
+  expect(out).toContain('Next steps:\n  1. Build the site: npm run build\n  2. Check')
+  expect(out).not.toContain('contentbit adopt')
+})
+
+test('init writes the default locale a build serves without a prefix', async () => {
+  const dir = await project(
+    { dependencies: { astro: '^6.0.0' } },
+    {
+      'content/blog/salt/en.md': post({ locale: 'en', slug: 'salt', title: 'Salt' }),
+      'content/blog/salt/fr.md': post({ locale: 'fr', slug: 'sel', title: 'Sel' }),
+      'content/blog/pepper/en.md': post({ locale: 'en', slug: 'pepper', title: 'Pepper' }),
+      'content/blog/pepper/fr.md': post({ locale: 'fr', slug: 'poivre', title: 'Poivre' }),
+      'dist/index.html': page('Home'),
+      'dist/blog/salt/index.html': page('Salt'),
+      'dist/blog/pepper/index.html': page('Pepper'),
+      'dist/fr/index.html': page('Accueil', 'fr'),
+      'dist/fr/blog/sel/index.html': page('Sel', 'fr'),
+      'dist/fr/blog/poivre/index.html': page('Poivre', 'fr'),
+    },
+  )
+
+  const { config, out } = await init(dir)
+
+  expect(config).toContain(`  links: {
+    defaultLocale: 'en',
+    prefixDefaultLocale: false,
+    routes: {
+      'content/blog': '/{locale}/blog/{slug}',
+    },
+  },`)
+  expect(out).toContain('links.defaultLocale: en, served without a locale prefix')
+})
+
+test('init writes no routes before the first build, and says to build and run adopt', async () => {
+  const dir = await project(
+    { dependencies: { astro: '^6.0.0' }, scripts: { build: 'astro build' } },
+    { 'package-lock.json': '' },
+  )
+
+  const { code, out, config } = await init(dir)
+
+  expect(code).toBe(0)
+  expect(config).not.toContain('links')
+  expect(existsSync(join(dir, 'content/example.md'))).toBe(true)
+  expect(out).toContain(
+    '  2. Build the site: npm run build\n     Then run contentbit adopt: it proposes the links.routes that attach content/ to the built pages.',
+  )
+})
+
+test('init writes no routes when no Markdown file matches a built page, and says to run adopt', async () => {
+  const dir = await project(
+    { dependencies: { astro: '^6.0.0' } },
+    {
+      'content/draft-idea.md': post({ slug: 'draft-idea', title: 'Idea' }),
+      'dist/index.html': page('Home'),
+    },
+  )
+
+  const { config, out } = await init(dir)
+
+  expect(config).not.toContain('links')
+  expect(out).toContain(
+    'links.routes: none, no route gives a Markdown file the URL of a built page',
+  )
+  expect(out).toContain('Then run contentbit adopt')
+})
+
+test('init adds a content:check script and names check, then context, after the build', async () => {
+  const dir = await project({ scripts: { build: 'vite build' } }, { 'pnpm-lock.yaml': '' })
+
+  const { out } = await init(dir)
+
+  const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'))
+  expect(pkg.scripts['content:check']).toBe('contentbit check')
+  expect(pkg.scripts.build).toBe('vite build')
+  const steps = out.slice(out.indexOf('Next steps'))
+  expect(steps).toContain(`  3. Check the built pages and the Markdown: pnpm run content:check
+     In CI, run it after the site's build.
+  4. Give an agent the built pages and their links: pnpm run content:context`)
+  expect(steps.indexOf('pnpm run build')).toBeLessThan(steps.indexOf('content:check'))
+  expect(existsSync(join(dir, '.github'))).toBe(false)
+})
+
+test('init keeps a content:check script the project already has', async () => {
+  const dir = await project({ scripts: { 'content:check': 'contentbit check --strict' } })
+
+  await init(dir)
+
+  const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'))
+  expect(pkg.scripts['content:check']).toBe('contentbit check --strict')
+})

@@ -206,8 +206,8 @@ test('init is idempotent and never overwrites existing files', async () => {
   await expect(readFile(join(dir, 'content/example.md'), 'utf8')).resolves.toBe(
     'edited by the user\n',
   )
-  expect(io.out.join('\n')).toContain('skipped: content/example.md')
-  expect(io.out.join('\n')).toContain('skipped: content/related.md')
+  expect(io.out.join('\n')).toContain('skipped: contentbit.config.ts')
+  expect(io.out.join('\n')).toContain('skipped: blocks/registry.ts')
 })
 
 test('the scaffolded content validates against the scaffolded registry', async () => {

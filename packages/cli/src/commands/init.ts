@@ -6,8 +6,10 @@ import { VERSION } from '@contentbit/core'
 
 import type { Io } from '../run.js'
 
-import { loadRegistry } from '../content-project.js'
+import { loadRegistry, resolveContentFiles } from '../content-project.js'
+import { pageRoutesConfig, siteBuildConfig } from './adopt-routes.js'
 import { installAgentIntegration } from './agents.js'
+import { setUpSite, type SiteSetup } from './init-site.js'
 import { detectTarget, TARGET_ADAPTERS, TARGETS, type Md, type Target } from './init-targets.js'
 
 const REGISTRY_TEMPLATE = `// Custom block definitions for this project. The CLI and your app share
@@ -40,13 +42,22 @@ export const quote = defineBlock({
 export default [quote] satisfies BlockDefinition<unknown>[]
 `
 
-function contentConfigTemplate(seo: boolean): string {
+const CONTENT_GLOB = 'content/**/*.md'
+
+function contentConfigTemplate(seo: boolean, { proposal, siteBuild }: SiteSetup): string {
+  const links = proposal && proposal.routes.length > 0 ? pageRoutesConfig(proposal) : []
+  const fields = [
+    `  content: '${CONTENT_GLOB}',`,
+    "  registry: './blocks/registry.ts',",
+    '  genericBlocks: true,',
+    ...(seo ? ["  seo: './contentbit.seo.config.ts',"] : []),
+    ...(links.length > 0 ? ['  links: {', ...links, '  },'] : []),
+    ...(siteBuild ? siteBuildConfig(siteBuild) : []),
+  ]
   return `import { defineContentConfig } from '@contentbit/core'
 
 export default defineContentConfig({
-  content: 'content/**/*.md',
-  registry: './blocks/registry.ts',
-  genericBlocks: true,${seo ? "\n  seo: './contentbit.seo.config.ts'," : ''}
+${fields.join('\n')}
 })
 `
 }
@@ -350,24 +361,44 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
     }
   }
 
+  // The examples are for a project with no Markdown yet. In one that has some, they would join
+  // its routed content/ folder and become pages its build never has, or posts it publishes.
+  const existing = await resolveContentFiles([CONTENT_GLOB], 'init', { cwd, allowEmpty: true })
+  const examples = existing.length === 0
   const plan = await adapter.createPlan({
     cwd,
     deps,
     md,
-    noPage: Boolean(input.noPage),
+    examples,
+    noPage: Boolean(input.noPage) || !examples,
     noStyled: Boolean(input.noStyled),
     installStyledPack: (pack) => installStyledPack(cwd, pack, Boolean(input.noInstall), io),
   })
 
+  // A new config points check at the build and attaches the Markdown already in content/ to it.
+  const newConfig = !existsSync(join(cwd, 'contentbit.config.ts'))
+  const site = newConfig ? await setUpSite(cwd, deps, existing) : {}
+  for (const line of siteSummary(site)) io.stdout(line)
+
   // Scaffold project files; never overwrite.
+  const exampleFiles: Array<[string, string]> = examples
+    ? [
+        ['content/example.md', EXAMPLE_CONTENT],
+        ['content/related.md', RELATED_CONTENT],
+      ]
+    : []
   const files: Array<[string, string]> = [
-    ['contentbit.config.ts', contentConfigTemplate(Boolean(input.seo))],
+    ['contentbit.config.ts', contentConfigTemplate(Boolean(input.seo), site)],
     ['blocks/registry.ts', REGISTRY_TEMPLATE],
-    ['content/example.md', EXAMPLE_CONTENT],
-    ['content/related.md', RELATED_CONTENT],
+    ...exampleFiles,
     ...plan.files,
   ]
   if (input.seo) files.push(['contentbit.seo.config.ts', SEO_CONFIG_TEMPLATE])
+  if (!examples) {
+    io.stdout(
+      `content/ already holds ${existing.length} Markdown ${existing.length === 1 ? 'file' : 'files'}, so init adds no example content or page`,
+    )
+  }
   for (const [rel, content] of files) {
     const result = await scaffold(join(cwd, rel), content)
     io.stdout(`${result}: ${rel}`)
@@ -418,13 +449,57 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
     io.stdout('  "write a blog post about X" or "audit my content"')
   }
 
+  const pm = detectPackageManager(cwd)
+  const build = Boolean(fresh.scripts.build)
+  const routed = !newConfig || (site.proposal?.routes.length ?? 0) > 0
+  // A site whose Markdown already has built pages renders it, so it skips the render step.
+  const rendered = (site.proposal?.attached ?? 0) > 0
+  const steps = [
+    ...(rendered ? [] : [plan.render]),
+    [
+      build ? `Build the site: ${pm} run build` : 'Build the site with its build command.',
+      ...(routed
+        ? []
+        : [
+            'Then run contentbit adopt: it proposes the links.routes that attach content/ to the built pages.',
+          ]),
+    ].join('\n'),
+    [
+      `Check the built pages and the Markdown: ${pm} run content:check`,
+      "In CI, run it after the site's build.",
+    ].join('\n'),
+    `Give an agent the built pages and their links: ${pm} run content:context`,
+    `Browse content locally: ${pm} run studio`,
+    ...plan.extras,
+  ]
   io.stdout('')
   io.stdout('Done. Next steps:')
-  const pm = detectPackageManager(cwd)
-  io.stdout(`  1. Browse content locally: ${pm} run studio`)
-  io.stdout(`     Check the content and the built site: ${pm} run content:check`)
-  io.stdout(`     Print the built pages and their links for an agent: ${pm} run content:context`)
-  for (const line of plan.nextSteps) io.stdout(line)
+  steps.forEach((step, index) => {
+    const [first, ...rest] = step.split('\n')
+    io.stdout(`  ${index + 1}. ${first}`)
+    for (const line of rest) io.stdout(`     ${line}`)
+  })
   io.stdout('  Docs: https://contentbit.dev/docs')
   return 0
+}
+
+/** What a new config takes from the build, for the lines init prints. */
+function siteSummary({ siteBuild, build, proposal }: SiteSetup): string[] {
+  const lines: string[] = []
+  if (build) {
+    lines.push(`found build: ${build.path}, ${build.pages} ${build.pages === 1 ? 'page' : 'pages'}`)
+  }
+  if (siteBuild) lines.push(`site.build: ${siteBuild}, a folder check does not look in by itself`)
+  if (proposal && proposal.routes.length > 0) {
+    if (proposal.prefixDefaultLocale === false) {
+      lines.push(`links.defaultLocale: ${proposal.defaultLocale}, served without a locale prefix`)
+    }
+    lines.push(
+      `links.routes: ${proposal.attached} of ${proposal.files} Markdown files attach to built pages`,
+      ...proposal.routes.map(({ dir, pattern }) => `  ${dir}  ${pattern}`),
+    )
+  } else if (proposal) {
+    lines.push(`links.routes: none, no route gives a Markdown file the URL of a built page`)
+  }
+  return lines
 }

@@ -10,13 +10,19 @@ type ScaffoldFile = [path: string, content: string]
 
 export interface InitTargetPlan {
   files: ScaffoldFile[]
-  nextSteps: string[]
+  /** The first next step: how to see the example rendered. A line break continues it. */
+  render: string
+  /** The optional next steps that follow the content workflow. */
+  extras: string[]
 }
 
 interface InitTargetContext {
   cwd: string
   deps: Record<string, string>
   md: Md
+  /** Whether init writes content/example.md, which a project with Markdown of its own goes without. */
+  examples: boolean
+  /** No example page: --no-page, or no example to render. */
   noPage: boolean
   noStyled: boolean
   installStyledPack: (pack: string) => Promise<boolean>
@@ -251,16 +257,16 @@ async function createReactPlan(ctx: InitTargetContext): Promise<InitTargetPlan> 
     files.push([layout.pagePath, layout.framework === 'tanstack' ? TANSTACK_PAGE : NEXT_PAGE])
   }
 
-  const nextSteps =
+  const render =
     !ctx.noPage && layout.pagePath
-      ? ['  2. Start the dev server and open /example to see the article rendered.']
-      : [
-          '  2. Render it: import { Content } from "./components/content-blocks"',
-          '     <Content source={...content/example.md as a string} />',
-        ]
-  nextSteps.push('  3. Styled components: pnpm dlx shadcn@latest add @contentbit/generic-pack')
+      ? 'Start the dev server and open /example to see the article rendered.'
+      : 'Render it: import { Content } from "./components/content-blocks"\n<Content source={...a Markdown file as a string} />'
 
-  return { files, nextSteps }
+  return {
+    files,
+    render,
+    extras: ['Styled components: pnpm dlx shadcn@latest add @contentbit/generic-pack'],
+  }
 }
 
 async function createAstroPlan(ctx: InitTargetContext): Promise<InitTargetPlan> {
@@ -273,19 +279,15 @@ async function createAstroPlan(ctx: InitTargetContext): Promise<InitTargetPlan> 
 
   if (!ctx.noPage) files.push(['src/pages/example.astro', astroPage(styled)])
 
-  const nextSteps = ctx.noPage
-    ? [
-        '  2. Wire content/ into your Astro content collection and render it with @contentbit/astro.',
-      ]
-    : ['  2. Start the dev server and open /example to see the article rendered.']
-  nextSteps.push(
-    '  3. Production Astro reference: https://github.com/agonist/astro-speedrun-seo',
-    '  4. Styled components: pnpm dlx shadcn@latest add @contentbit/astro-pack',
-  )
-
   return {
     files,
-    nextSteps,
+    render: ctx.noPage
+      ? 'Wire content/ into your Astro content collection and render it with @contentbit/astro.'
+      : 'Start the dev server and open /example to see the article rendered.',
+    extras: [
+      'Production Astro reference: https://github.com/agonist/astro-speedrun-seo',
+      'Styled components: pnpm dlx shadcn@latest add @contentbit/astro-pack',
+    ],
   }
 }
 
@@ -298,9 +300,10 @@ export const TARGET_ADAPTERS: Record<Target, InitTargetAdapter> = {
   markdown: {
     markdownChoices: ['none'],
     runtimeDependencies: () => runtimeWith(),
-    createPlan: async () => ({
+    createPlan: async ({ examples }) => ({
       files: [],
-      nextSteps: ['  2. Render it: contentbit render content/example.md'],
+      render: `Render it: contentbit render content/${examples ? 'example' : '<file>'}.md`,
+      extras: [],
     }),
   },
   astro: {
@@ -309,6 +312,18 @@ export const TARGET_ADAPTERS: Record<Target, InitTargetAdapter> = {
     runtimeDependencies: () => runtimeWith('@contentbit/astro'),
     createPlan: createAstroPlan,
   },
+}
+
+/** Where each framework contentbit names writes its build, by the dependency that names it. */
+const FRAMEWORK_BUILDS: Array<[dependency: string, folder: string]> = [
+  ['astro', 'dist'],
+  ['next', 'out'],
+  ['@tanstack/react-start', 'dist/client'],
+  ['@11ty/eleventy', '_site'],
+]
+
+export function frameworkBuildFolder(deps: Record<string, string>): string | undefined {
+  return FRAMEWORK_BUILDS.find(([dependency]) => dependency in deps)?.[1]
 }
 
 export function detectTarget(deps: Record<string, string>): Target {
