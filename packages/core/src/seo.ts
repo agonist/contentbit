@@ -659,14 +659,19 @@ function acceptanceChecks(target: SeoPage, contract: SeoPageTypeContract | undef
   for (const targetLink of contract.requiredLinksTo ?? [])
     checks.push(`Document links to ${targetLink}.`)
   if (contract.minOutgoingLinks !== undefined) {
-    checks.push(`Document links to at least ${contract.minOutgoingLinks} other pages.`)
+    checks.push(`Document links to at least ${otherPages(contract.minOutgoingLinks)}.`)
   }
   if (contract.minIncomingLinks !== undefined) {
-    checks.push(`At least ${contract.minIncomingLinks} other pages link to the document.`)
+    const verb = contract.minIncomingLinks === 1 ? 'links' : 'link'
+    checks.push(`At least ${otherPages(contract.minIncomingLinks)} ${verb} to the document.`)
   }
   if (target.source === 'planned')
     checks.push('Create the Markdown source file for this planned page.')
   return checks
+}
+
+function otherPages(count: number): string {
+  return count === 1 ? '1 other page' : `${count} other pages`
 }
 
 function addList(lines: string[], title: string, items: string[]): void {
