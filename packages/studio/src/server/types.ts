@@ -135,7 +135,6 @@ export interface StudioOptions {
   build?: string
   /** An http or https origin to use instead of site.origin or the pages' canonicals. */
   origin?: string
-  /** The site section of the contentbit config, with site.build resolved to an absolute buildPath. */
   site?: { buildPath?: string; origin?: string; draftField?: string; dateField?: string }
   previewComponents?: () => Promise<Record<string, BlockComponent> | undefined>
 }

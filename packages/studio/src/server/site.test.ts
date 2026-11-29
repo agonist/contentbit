@@ -223,6 +223,16 @@ test('scanSite reads the build folder passed instead of the detected one', async
   expect(site.kind === 'built' && site.context.pages.map(({ path }) => path)).toEqual(['/'])
 })
 
+test('scanSite reads a relative site.buildPath against cwd, not the folder Studio runs from', async () => {
+  const dir = await fixture({
+    ...withoutBuild(bakery),
+    'web/index.html': page('Elsewhere', '/', '<h1>Elsewhere</h1>'),
+  })
+
+  const site = await scanSite(options(dir, { site: { buildPath: 'web' } }))
+  expect(site.kind === 'built' && site.context.build).toBe(join(dir, 'web'))
+})
+
 test('startStudio serves the site and page context endpoints from the build folder passed, relative to cwd', async () => {
   const dir = await fixture(
     Object.fromEntries(

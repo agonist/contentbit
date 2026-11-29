@@ -95,11 +95,8 @@ export function findBuildFolder(
   build: string | undefined,
   site: SiteSettings | undefined,
 ): string | undefined {
-  return (
-    (build === undefined ? undefined : resolve(root, build)) ??
-    site?.buildPath ??
-    detectBuildFolder(root)
-  )
+  const folder = build ?? site?.buildPath
+  return folder === undefined ? detectBuildFolder(root) : resolve(root, folder)
 }
 
 const BUILD_COMMANDS: Array<[dependency: string, command: string]> = [
