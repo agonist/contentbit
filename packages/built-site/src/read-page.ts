@@ -28,8 +28,8 @@ const LANDMARK_ROLES = new Map<string, Landmark>([
   ['contentinfo', 'footer'],
 ])
 const HIDDEN_TEXT_TAGS = new Set(['head', 'title', 'script', 'style', 'template', 'noscript'])
-// Text runs on across these; every other element starts and ends a run, as a browser lays it out.
-// A link is inline too, but menus and tables of contents set links side by side as blocks.
+// Leaves out a, though it is inline: menus and tables of contents set links side by side with
+// no whitespace between them and leave the gap to CSS.
 const INLINE_TAGS = new Set([
   'abbr',
   'b',
@@ -44,6 +44,7 @@ const INLINE_TAGS = new Set([
   'i',
   'ins',
   'kbd',
+  'label',
   'mark',
   'q',
   's',
@@ -56,6 +57,7 @@ const INLINE_TAGS = new Set([
   'time',
   'u',
   'var',
+  'wbr',
 ])
 const WHITESPACE = /[\t\n\f\r ]+/
 const WHITESPACE_RUNS = /[\t\n\f\r ]+/g
@@ -67,7 +69,6 @@ interface Frame {
   landmark?: Landmark
   visible: boolean
   svg: boolean
-  /** Visible and outside the layout landmarks. */
   content: boolean
   heading: boolean
 }
@@ -75,8 +76,8 @@ interface Frame {
 interface Capture {
   depth: number
   parts: string[]
-  /** Image alts count as text, as they do in a link. */
-  alts: boolean
+  visibleOnly: boolean
+  imageAlts: boolean
   finish: (text: string) => void
 }
 
@@ -100,8 +101,8 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   let section: RenderedHeading | undefined
   let sectionParts: string[] = []
 
-  const capture = (finish: Capture['finish'], alts = false) =>
-    captures.push({ depth: stack.length - 1, parts: [], alts, finish })
+  const capture = (finish: Capture['finish'], { visibleOnly = false, imageAlts = false } = {}) =>
+    captures.push({ depth: stack.length - 1, parts: [], visibleOnly, imageAlts, finish })
   let linkEdge = false
   const breakText = () => {
     for (const open of captures) if (open.parts.at(-1) !== ' ') open.parts.push(' ')
@@ -153,10 +154,13 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
             closeSection()
             section = heading
           }
-          capture((text) => {
-            heading.text = collapseWhitespace(text)
-            heading.words = countWords(heading.text)
-          })
+          capture(
+            (text) => {
+              heading.text = collapseWhitespace(text)
+              heading.words = countWords(heading.text)
+            },
+            { visibleOnly: true },
+          )
           return
         }
 
@@ -189,12 +193,16 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
                 text: '',
               }
               facts.links.push(link)
-              capture((text) => (link.text = collapseWhitespace(text)), true)
+              const label = attribs['aria-label']
+              capture(
+                (text) => (link.text = collapseWhitespace(text) || collapseWhitespace(label ?? '')),
+                { visibleOnly: true, imageAlts: true },
+              )
             }
             break
           case 'img':
             if (attribs.alt) {
-              for (const open of captures) if (open.alts) open.parts.push(` ${attribs.alt} `)
+              for (const open of captures) if (open.imageAlts) open.parts.push(` ${attribs.alt} `)
             }
             facts.images.push({
               ...(attribs.src !== undefined && { src: attribs.src }),
@@ -205,11 +213,12 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
         }
       },
       ontext(text) {
-        for (const open of captures) append(open.parts, text)
         const frame = stack.at(-1)
+        const visible = frame?.visible ?? true
+        for (const open of captures) if (visible || !open.visibleOnly) append(open.parts, text)
         if ((frame?.content ?? true) && !frame?.heading) append(sectionParts, text)
         linkEdge = false
-        if (!(frame?.visible ?? true)) return
+        if (!visible) return
         for (let index = 0; index < text.length; index++) {
           if (isWhitespace(text.charCodeAt(index))) {
             pendingSpace = facts.textLength > 0

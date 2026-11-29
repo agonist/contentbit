@@ -29,7 +29,6 @@ function decodeSegment(segment: string): string {
 
 export type Landmark = 'header' | 'nav' | 'main' | 'aside' | 'footer'
 
-/** The landmarks a layout renders around a page's content. Text inside them is not content text. */
 export const LAYOUT_LANDMARKS: ReadonlySet<string> = new Set<Landmark>([
   'header',
   'nav',
@@ -47,7 +46,10 @@ export interface ElementContext {
 export interface RenderedLink extends ElementContext {
   href: string
   rel?: string
-  /** The visible text, with the alt of each image inside the link, whitespace collapsed. */
+  /**
+   * The link's visible text and the alt of each image inside it, whitespace collapsed, with a
+   * space at the edge of every element but inline text markup. The aria-label when that is empty.
+   */
   text: string
 }
 
@@ -61,9 +63,9 @@ export interface RenderedHeading {
   level: 1 | 2 | 3 | 4 | 5 | 6
   text: string
   id?: string
-  /** The content text from this heading to the next content heading, without the heading's own text. Empty for a heading in a layout landmark. */
+  /** The content text (see RenderedPageFacts.intro) from this heading to the next content heading of any level. Empty for a heading that is not a content heading. */
   body: string
-  /** The words of the heading and its body, counted as the Markdown outline counts them. */
+  /** countWords from @contentbit/core over the heading's text, plus the same over its body. Inline code and URLs shown as link text count, unlike in the Markdown outline. */
   words: number
 }
 
@@ -100,8 +102,10 @@ export interface RenderedPageFacts {
   /** Every <img>. */
   images: RenderedImage[]
   /**
-   * The content text before the first content heading. Content text is the visible text outside
-   * the layout landmarks, whitespace collapsed; a content heading is one outside them.
+   * The content text before the first content heading, all of it when there is none. The content
+   * region is the page outside head, title, script, style, template, noscript, pre and the layout
+   * landmarks (header, nav, aside, footer). Content text is the region's text outside headings,
+   * whitespace collapsed; a content heading is a heading in the region not nested in another.
    */
   intro: string
   /** Characters of visible text outside <head>, excluding script, style, template and noscript, whitespace collapsed. */

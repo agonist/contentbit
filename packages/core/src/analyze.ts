@@ -100,7 +100,7 @@ function headingText(markdown: string): string {
   )
 }
 
-/** Prose words in text: whitespace-separated tokens with at least one letter or digit. */
+/** The number of whitespace-separated tokens in text that hold at least one letter or digit. */
 export function countWords(text: string): number {
   return text.split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length
 }

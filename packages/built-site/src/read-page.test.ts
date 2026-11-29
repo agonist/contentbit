@@ -223,6 +223,24 @@ test('a link reads its text with the alt of the images inside it, and block elem
   ])
 })
 
+test('link and heading text is visible text, and an empty link falls back to its aria-label', () => {
+  const facts = readRenderedPageFacts(
+    '<main><h2>Run<script>var a = 1</script></h2><a href="/x">Go<script>var a = 1</script><noscript>Enable JS</noscript></a><a href="/gh" aria-label="GitHub"><svg><title>Logo</title><path d=""/></svg></a><p>un<label>believ</label>able super<wbr>califragilistic</p></main>',
+  )
+  expect(facts.links.map(({ text }) => text)).toEqual(['Go', 'GitHub'])
+  expect(facts.headings.map(({ text, body }) => ({ text, body }))).toStrictEqual([
+    { text: 'Run', body: 'Go unbelievable supercalifragilistic' },
+  ])
+})
+
+test('the intro holds all content text on a page with no content heading, without code blocks or unrendered templates', () => {
+  expect(
+    readRenderedPageFacts(
+      '<main><p>Intro.</p><pre>npm run build</pre><template><h2>Card</h2></template><p>More.</p></main>',
+    ).intro,
+  ).toBe('Intro. More.')
+})
+
 test('links set side by side keep their words apart, and code blocks are not section text', () => {
   const facts = readRenderedPageFacts(
     '<main><h2>Contents</h2><a href="#a">First part</a><a href="#b">Second part</a><p>Read <a href="/g">the guide</a>. Then run:</p><pre><code>npm run build</code></pre></main>',
