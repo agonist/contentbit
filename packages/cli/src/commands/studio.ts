@@ -1,18 +1,21 @@
 import { CliError, type Io } from '../run.js'
 
-import { resolveContentCommandConfig } from '../command-config.js'
+import {
+  resolveContentCommandConfig,
+  type ResolvedContentCommandConfig,
+} from '../command-config.js'
 import { resolve as resolveImport } from 'import-meta-resolve'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { displayPath, formatRows, section } from '../cli-format.js'
 import type { LinkOptionValues } from '../link-options.js'
-import { loadConfiguredSite, parseFlagOrigin } from '../load-site.js'
+import { loadConfiguredSite, parseFlagOrigin, type SiteFlags } from '../load-site.js'
+import { skillDriftFindings } from './skill-drift.js'
 
 export interface StudioCommandInput extends LinkOptionValues {
   globs: string[]
   build?: string
-  /** The --origin value as typed. */
   origin?: string
   registry?: string
   port?: string
@@ -40,26 +43,7 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
 
   const origin = input.origin === undefined ? undefined : parseFlagOrigin('studio', input.origin)
   const build = input.build === undefined ? undefined : resolve(input.build)
-  // Studio reads the site again on every request. Reading it once here fails where check
-  // fails, before the server starts.
-  const loaded = await loadConfiguredSite(
-    'studio',
-    config,
-    { build, origin, minSectionWords },
-    process.cwd(),
-  )
-  if (!loaded.site && !loaded.markdown) {
-    const folders = loaded.searched.map(displayPath)
-    const markdown =
-      config.globs.length === 0
-        ? 'no Markdown files from a contentbit config'
-        : `no files matched ${config.globs.join(' ')}`
-    throw new CliError(
-      2,
-      `studio: nothing to show. No build folder in ${folders.slice(0, -1).join(', ')} or ${folders.at(-1)}, and ${markdown}. Build the site first or pass its folder: contentbit studio --build <folder>`,
-    )
-  }
-  const seoConfig = await config.loadSeo()
+  await requireSiteToShow(config, { build, origin, minSectionWords })
 
   let studioUrl: string | undefined
   try {
@@ -95,8 +79,8 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
     open: !input.noOpen,
     linkOptions: config.resolveLinkOptions(),
     minSectionWords,
-    seoConfig: seoConfig.config,
-    seoConfigPath: seoConfig.path,
+    loadSeo: config.loadSeo,
+    agentGuidanceFindings: skillDriftFindings,
     build,
     origin,
     site: config.site,
@@ -129,6 +113,23 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
   process.off('SIGINT', close)
   process.off('SIGTERM', close)
   return 0
+}
+
+async function requireSiteToShow(
+  config: ResolvedContentCommandConfig,
+  flags: SiteFlags,
+): Promise<void> {
+  const loaded = await loadConfiguredSite('studio', config, flags, process.cwd())
+  if (loaded.site || loaded.markdown) return
+  const folders = loaded.searched.map(displayPath)
+  const markdown =
+    config.globs.length === 0
+      ? 'no Markdown files from a contentbit config'
+      : `no files matched ${config.globs.join(' ')}`
+  throw new CliError(
+    2,
+    `studio: nothing to show. No build folder in ${folders.slice(0, -1).join(', ')} or ${folders.at(-1)}, and ${markdown}. Build the site first or pass its folder: contentbit studio --build <folder>`,
+  )
 }
 
 function isLoopbackHost(host: string): boolean {

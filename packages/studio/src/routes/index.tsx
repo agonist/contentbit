@@ -196,7 +196,7 @@ function SiteView() {
                         </span>
                       </div>
                       <div className="bg-background px-3 py-3 text-xs">
-                        <FindingCount counts={built.pageFindings[page.path]} />
+                        <FindingCount counts={built.findingCountsByPage[page.path]} />
                       </div>
                       <div className="flex items-center justify-center bg-background px-2 py-3">
                         <ArrowRight className="size-4 text-muted-foreground" />

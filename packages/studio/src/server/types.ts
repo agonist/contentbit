@@ -1,4 +1,10 @@
-import type { DocumentStats, LinkReference, LinkResolverOptions, SeoBrief } from '@contentbit/core'
+import type {
+  ContentProjectFinding,
+  DocumentStats,
+  LinkReference,
+  LinkResolverOptions,
+  SeoBrief,
+} from '@contentbit/core'
 import type { BlockComponent } from '@contentbit/react'
 
 export type StudioSeverity = 'error' | 'warning' | 'info'
@@ -85,8 +91,8 @@ export interface StudioDocument {
   linkedFrom: string[] | LinkReference[]
   seoBrief?: SeoBrief
   previewHtml: string
-  /** The path of the built page this file is the source of. */
-  page?: string
+  /** The paths of the built pages this file is the source of. A build can serve one file at several paths. */
+  pages: string[]
 }
 
 export interface StudioGraphNode {
@@ -118,13 +124,17 @@ export interface StudioOptions {
   cwd?: string
   linkOptions?: LinkResolverOptions
   minSectionWords?: number
-  seoConfig?: unknown
-  seoConfigPath?: string
-  /** The build folder to read instead of site.buildPath or a detected one. */
+  /** Reads the SEO config. Studio calls it on every read of the site, so a refresh shows an edited config. */
+  loadSeo?: () => Promise<{ config?: unknown; path?: string }>
+  /** Finds problems in the coding-agent guidance installed beside the Markdown files, such as an outdated skill. The summary counts them, as check does. */
+  agentGuidanceFindings?: (
+    files: string[],
+  ) => Promise<Array<Omit<ContentProjectFinding, 'source'> & { source: 'agents' }>>
+  /** The build folder to read instead of site.buildPath or a detected one. A relative path resolves against cwd, as globs do. */
   build?: string
   /** An http or https origin to use instead of site.origin or the pages' canonicals. */
   origin?: string
-  /** The site section of the contentbit config, its build path resolved. */
+  /** The site section of the contentbit config, with site.build resolved to an absolute buildPath. */
   site?: { buildPath?: string; origin?: string; draftField?: string; dateField?: string }
   previewComponents?: () => Promise<Record<string, BlockComponent> | undefined>
 }

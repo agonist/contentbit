@@ -17,7 +17,7 @@ import {
   type LinkTarget,
   type SiteIndex,
 } from './checks/site-index.js'
-import type { SiteFinding } from './findings.js'
+import { findingPages, type SiteFinding } from './findings.js'
 import {
   linkPlacement,
   type BuiltPage,
@@ -238,9 +238,7 @@ export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
       placement: linkPlacement(link),
       target: linkOutTarget(index.resolveLink(link.href, page)),
     })),
-    findings: input.findings.filter(({ origin }) =>
-      origin.kind === 'template' ? origin.pages.includes(page.path) : origin.page === page.path,
-    ),
+    findings: input.findings.filter((finding) => findingPages(finding).includes(page.path)),
     contentFindings: document
       ? input.contentFindings.filter(({ file }) => file === document.file)
       : [],

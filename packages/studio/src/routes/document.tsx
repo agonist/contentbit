@@ -18,7 +18,7 @@ import {
   Target,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 
 import { StudioNav } from '../components/studio'
 import { Button } from '../components/ui/button'
@@ -89,17 +89,22 @@ function DocumentDetail() {
                 {document.file.title}
               </h1>
               <p className="mt-1 text-sm">
-                Built page:{' '}
-                {document.page ? (
-                  <Link
-                    to="/page"
-                    search={{ path: document.page }}
-                    className="font-mono underline underline-offset-4"
-                  >
-                    {document.page}
-                  </Link>
-                ) : (
+                {document.pages.length > 1 ? 'Built pages' : 'Built page'}:{' '}
+                {document.pages.length === 0 ? (
                   <span className="text-muted-foreground">none</span>
+                ) : (
+                  document.pages.map((page, index) => (
+                    <Fragment key={page}>
+                      {index > 0 && ', '}
+                      <Link
+                        to="/page"
+                        search={{ path: page }}
+                        className="font-mono underline underline-offset-4"
+                      >
+                        {page}
+                      </Link>
+                    </Fragment>
+                  ))
                 )}
               </p>
               <div className="mt-3 flex flex-wrap gap-2 text-xs">

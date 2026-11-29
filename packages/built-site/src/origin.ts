@@ -1,13 +1,19 @@
 import type { BuiltSite } from './model.js'
 
-export function httpOrigin(value: string): string | undefined {
+declare const httpOriginBrand: unique symbol
+
+export type HttpOrigin = string & { readonly [httpOriginBrand]: true }
+
+export function httpOrigin(value: string): HttpOrigin | undefined {
   let url: URL
   try {
     url = new URL(value)
   } catch {
     return undefined
   }
-  return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : undefined
+  return url.protocol === 'http:' || url.protocol === 'https:'
+    ? (url.origin as HttpOrigin)
+    : undefined
 }
 
 export function inferOrigin(site: BuiltSite): string | undefined {

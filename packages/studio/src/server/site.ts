@@ -1,12 +1,14 @@
 import {
-  createSiteCheck,
+  findingPages,
   pageContext,
   siteContext,
   type PageContext,
+  type PagePath,
   type SiteCheck,
   type SiteContext,
+  type SiteSources,
 } from '@contentbit/built-site'
-import { buildCommand, loadSite, type LoadedSite } from '@contentbit/project'
+import { buildCommand, loadSite, siteCheck, type LoadedSite } from '@contentbit/project'
 
 import type { StudioOptions } from './types.js'
 
@@ -23,18 +25,14 @@ export type StudioSite =
       root: string
       markdownFiles: number
       context: SiteContext
-      /** The built-page and Markdown findings, counted as check counts them. */
       summary: SiteCheck['summary']
-      /** By page path: the findings its page context lists, its source's Markdown findings included. */
-      pageFindings: Record<string, FindingCounts>
-      /** The Markdown files changed after the build. */
+      findingCountsByPage: Record<string, FindingCounts>
       staleSources: string[]
     }
   | {
       kind: 'unbuilt'
       root: string
       markdownFiles: number
-      /** The folders Studio looked in for a build. */
       searched: string[]
       buildCommand: string
     }
@@ -44,17 +42,13 @@ export interface StudioPage {
   context: PageContext
 }
 
-const reading = new WeakMap<StudioOptions, Promise<LoadedSite>>()
+const inFlight = new WeakMap<StudioOptions, Promise<LoadedSite>>()
 
-/**
- * Reads the site as check and context do, from the options the CLI resolved. Requests that
- * arrive while a read is under way share it, as the dashboard's parallel requests do.
- */
-export function loadStudioSite(options: StudioOptions): Promise<LoadedSite> {
-  const current = reading.get(options)
+export function loadSiteOrJoinInFlight(options: StudioOptions): Promise<LoadedSite> {
+  const current = inFlight.get(options)
   if (current) return current
-  const read = readSite(options).finally(() => reading.delete(options))
-  reading.set(options, read)
+  const read = readSite(options).finally(() => inFlight.delete(options))
+  inFlight.set(options, read)
   return read
 }
 
@@ -67,7 +61,7 @@ function readSite(options: StudioOptions): Promise<LoadedSite> {
     includeGenericBlocks: options.includeGenericBlocks,
     linkOptions: options.linkOptions ?? {},
     minSectionWords: options.minSectionWords,
-    loadSeo: async () => ({ config: options.seoConfig, path: options.seoConfigPath }),
+    loadSeo: options.loadSeo ?? (async () => ({})),
     build: options.build,
     origin: options.origin,
     site: options.site,
@@ -75,7 +69,7 @@ function readSite(options: StudioOptions): Promise<LoadedSite> {
 }
 
 export async function scanSite(options: StudioOptions): Promise<StudioSite> {
-  const loaded = await loadStudioSite(options)
+  const loaded = await loadSiteOrJoinInFlight(options)
   const { root, markdown } = loaded
   const markdownFiles = markdown?.files.length ?? 0
   if (!loaded.site) {
@@ -87,48 +81,44 @@ export async function scanSite(options: StudioOptions): Promise<StudioSite> {
       buildCommand: await buildCommand(root),
     }
   }
-  const check = createSiteCheck({
-    input: { kind: 'folder', path: loaded.site.root },
-    site: loaded.site,
-    origin: loaded.origin,
-    sources: loaded.sources,
-    findings: loaded.findings,
-    content: markdown && { files: markdownFiles, findings: loaded.contentFindings },
-  })
+  const check = await siteCheck(loaded, options.agentGuidanceFindings)
   return {
     kind: 'built',
     root,
     markdownFiles,
     context: siteContext(loaded),
     summary: check.summary,
-    pageFindings: pageFindings(loaded),
+    findingCountsByPage: findingCountsByPage(loaded),
     staleSources: check.staleSources ?? [],
   }
 }
 
 export async function scanPage(options: StudioOptions, path: string): Promise<StudioPage | null> {
-  const loaded = await loadStudioSite(options)
+  const loaded = await loadSiteOrJoinInFlight(options)
   if (!loaded.site) return null
   const page = loaded.site.pages.find((candidate) => candidate.path === path)
   return page ? { root: loaded.root, context: pageContext(loaded, page) } : null
 }
 
-function pageFindings(loaded: LoadedSite): Record<string, FindingCounts> {
+export function pagesByFile(sources: SiteSources | undefined): Map<string, PagePath[]> {
+  const pages = new Map<string, PagePath[]>()
+  for (const [page, { file }] of sources?.pages ?? []) {
+    pages.set(file, [...(pages.get(file) ?? []), page])
+  }
+  return pages
+}
+
+function findingCountsByPage(loaded: LoadedSite): Record<string, FindingCounts> {
   const counts: Record<string, FindingCounts> = {}
   const add = (page: string, severity: string) => {
     if (severity !== 'error' && severity !== 'warning') return
     counts[page] ??= { errors: 0, warnings: 0 }
     counts[page][severity === 'error' ? 'errors' : 'warnings']++
   }
-  for (const { severity, origin } of loaded.findings ?? []) {
-    for (const page of origin.kind === 'template' ? origin.pages : [origin.page]) {
-      add(page, severity)
-    }
+  for (const finding of loaded.findings ?? []) {
+    for (const page of findingPages(finding)) add(page, finding.severity)
   }
-  const pagesOfFile = new Map<string, string[]>()
-  for (const [page, { file }] of loaded.sources?.pages ?? []) {
-    pagesOfFile.set(file, [...(pagesOfFile.get(file) ?? []), page])
-  }
+  const pagesOfFile = pagesByFile(loaded.sources)
   for (const { file, severity } of loaded.contentFindings) {
     for (const page of pagesOfFile.get(file) ?? []) add(page, severity)
   }

@@ -66,6 +66,10 @@ export interface SiteFinding extends SiteFindingSubject {
   occurrences?: SiteFindingOccurrence[]
 }
 
+export function findingPages({ origin }: SiteFinding): PagePath[] {
+  return origin.kind === 'template' ? origin.pages : [origin.page]
+}
+
 export function siteFinding(
   code: SiteFindingCode,
   origin: SiteFindingOrigin,

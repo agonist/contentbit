@@ -278,7 +278,7 @@ Useful overview body.
     globs: ['content/*.md'],
     cwd: dir,
     minSectionWords: 0,
-    seoConfig,
+    loadSeo: async () => ({ config: seoConfig }),
   })
   expect(project.seo).toMatchObject({
     schemaVersion: 'contentbit.seo.v1',
@@ -295,7 +295,12 @@ Useful overview body.
   expect(project.findings.map((finding) => finding.code)).toContain('CB_SEO_SECTION_MISSING')
 
   const document = await scanDocument(
-    { globs: ['content/*.md'], cwd: dir, minSectionWords: 0, seoConfig },
+    {
+      globs: ['content/*.md'],
+      cwd: dir,
+      minSectionWords: 0,
+      loadSeo: async () => ({ config: seoConfig }),
+    },
     'content/a.md',
   )
   expect(document?.seoBrief).toMatchObject({
@@ -315,7 +320,7 @@ test('scanProject and scanDocument cover a Cookwise-style multilingual SEO fixtu
     cwd: dir,
     minSectionWords: 0,
     linkOptions: { resolve: 'same-locale-key' as const },
-    seoConfig,
+    loadSeo: async () => ({ config: seoConfig }),
   }
 
   const project = await scanProject(options)

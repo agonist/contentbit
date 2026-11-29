@@ -67,7 +67,7 @@ function options(cwd: string, extra: Partial<StudioOptions> = {}): StudioOptions
     cwd,
     minSectionWords: 0,
     linkOptions: { routes: { [join(cwd, 'content/blog')]: '/blog/{path}/' } },
-    seoConfig,
+    loadSeo: async () => ({ config: seoConfig }),
     ...extra,
   }
 }
@@ -101,9 +101,9 @@ test('scanSite lists every built page with its source, findings and the template
   })
   // /about/ has only the template finding. Sourdough adds its lost loaf link and the Method
   // section its Markdown lacks. Spelt adds a duplicate title and a duplicate description.
-  expect(site.pageFindings['/about/']).toEqual({ errors: 1, warnings: 0 })
-  expect(site.pageFindings['/blog/sourdough/']).toEqual({ errors: 2, warnings: 1 })
-  expect(site.pageFindings['/blog/spelt/']).toEqual({ errors: 1, warnings: 2 })
+  expect(site.findingCountsByPage['/about/']).toEqual({ errors: 1, warnings: 0 })
+  expect(site.findingCountsByPage['/blog/sourdough/']).toEqual({ errors: 2, warnings: 1 })
+  expect(site.findingCountsByPage['/blog/spelt/']).toEqual({ errors: 1, warnings: 2 })
   expect(site.summary).toEqual({ pages: 5, errors: 2, warnings: 5 })
   expect(site.staleSources).toEqual([])
 })

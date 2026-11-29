@@ -220,13 +220,13 @@ test('studio forwards an explicit SEO config when project defaults disable SEO',
     'content/a.md': 'Prose.\n',
   })
 
+  const seoConfig = () => studioMock.startStudio.mock.lastCall![0].loadSeo()
+
   await withCwd(dir, async () => {
     expect(await run(['studio', '--seo-config', './explicit-seo.mjs', '--no-open'], fakeIo())).toBe(
       0,
     )
-    expect(studioMock.startStudio).toHaveBeenLastCalledWith(
-      expect.objectContaining({ seoConfig: { pageTypes: {} } }),
-    )
+    expect(await seoConfig()).toMatchObject({ config: { pageTypes: {} } })
 
     expect(
       await run(
@@ -234,8 +234,6 @@ test('studio forwards an explicit SEO config when project defaults disable SEO',
         fakeIo(),
       ),
     ).toBe(0)
-    expect(studioMock.startStudio).toHaveBeenLastCalledWith(
-      expect.objectContaining({ seoConfig: undefined }),
-    )
+    expect(await seoConfig()).toEqual({})
   })
 })

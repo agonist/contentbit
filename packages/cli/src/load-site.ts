@@ -1,4 +1,4 @@
-import { httpOrigin, type SiteOrigin } from '@contentbit/built-site'
+import { httpOrigin, type HttpOrigin, type SiteOrigin } from '@contentbit/built-site'
 import { loadSite as loadProjectSite, type LoadedSite } from '@contentbit/project'
 
 import { resolveContentCommandConfig, type ResolvedContentCommandConfig } from './command-config.js'
@@ -10,13 +10,18 @@ export type SiteCommand = 'check' | 'context' | 'studio'
 
 export interface LoadSiteInput extends LinkOptionValues {
   build?: string
-  /** The --origin value as typed. */
   origin?: string
   minSectionWords?: number
   registry?: string
   noGenericBlocks?: boolean
   seoConfig?: string
   noSeo?: boolean
+}
+
+export interface SiteFlags {
+  build?: string
+  origin?: HttpOrigin
+  minSectionWords?: number
 }
 
 export const ORIGIN_SOURCES: Record<SiteOrigin['source'], string> = {
@@ -35,11 +40,10 @@ export async function loadSite(
   return loadConfiguredSite(command, config, { ...input, origin }, startDir)
 }
 
-/** Reads the site from a resolved contentbit config. origin is the --origin value, parsed. */
 export function loadConfiguredSite(
   command: SiteCommand,
   config: ResolvedContentCommandConfig,
-  input: Pick<LoadSiteInput, 'build' | 'origin' | 'minSectionWords'>,
+  flags: SiteFlags,
   startDir: string,
 ): Promise<LoadedSite> {
   return withCliErrors(() =>
@@ -50,16 +54,16 @@ export function loadConfiguredSite(
       registry: config.registry,
       includeGenericBlocks: config.includeGenericBlocks,
       linkOptions: config.resolveLinkOptions(),
-      minSectionWords: input.minSectionWords,
+      minSectionWords: flags.minSectionWords,
       loadSeo: config.loadSeo,
-      build: input.build,
-      origin: input.origin,
+      build: flags.build,
+      origin: flags.origin,
       site: config.site,
     }),
   )
 }
 
-export function parseFlagOrigin(command: SiteCommand, value: string): string {
+export function parseFlagOrigin(command: SiteCommand, value: string): HttpOrigin {
   const origin = httpOrigin(value)
   if (!origin) {
     throw new CliError(

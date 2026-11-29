@@ -83,9 +83,10 @@ export function Metric({
   )
 }
 
-/** A file shown relative to the project root when it is inside it. */
 export function relativeTo(root: string, file: string): string {
-  return file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file
+  const separator = file[root.length]
+  const inside = file.startsWith(root) && (separator === '/' || separator === '\\')
+  return inside ? file.slice(root.length + 1) : file
 }
 
 export function plural(count: number, noun: string): string {
@@ -100,7 +101,6 @@ export function severityTone(severity: string): string {
       : 'text-blue-700'
 }
 
-/** A built-page finding, with where it comes from: a template, a source line or the page. */
 export function SiteFindingItem({ finding, root }: { finding: SiteFinding; root: string }) {
   const { origin } = finding
   return (
@@ -138,7 +138,6 @@ export function ContentFindingItem({ finding }: { finding: ContentProjectFinding
   )
 }
 
-/** What Studio shows in place of the built-page views when it found no build. */
 export function NoBuild({
   root,
   searched,
