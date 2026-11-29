@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
 import { scanDocument, scanGraph, scanProject } from './scan.js'
+import { scanPage, scanSite } from './site.js'
 import type { StudioOptions } from './types.js'
 
 export async function handleStudioApiRequest(
@@ -25,6 +26,26 @@ export async function handleStudioApiRequest(
 
     if (url.pathname === '/api/graph') {
       sendJson(res, 200, await scanGraph(options))
+      return true
+    }
+
+    if (url.pathname === '/api/site') {
+      sendJson(res, 200, await scanSite(options))
+      return true
+    }
+
+    if (url.pathname === '/api/page') {
+      const path = url.searchParams.get('path')
+      if (!path) {
+        sendJson(res, 400, { error: 'Missing ?path=' })
+        return true
+      }
+      const page = await scanPage(options, path)
+      if (!page) {
+        sendJson(res, 404, { error: `The build has no page ${path}.` })
+        return true
+      }
+      sendJson(res, 200, page)
       return true
     }
 

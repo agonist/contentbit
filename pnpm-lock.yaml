@@ -139,6 +139,9 @@ importers:
       '@contentbit/blocks':
         specifier: workspace:*
         version: link:../blocks
+      '@contentbit/built-site':
+        specifier: workspace:*
+        version: link:../built-site
       '@contentbit/core':
         specifier: workspace:*
         version: link:../core

@@ -1,4 +1,13 @@
+import type { StudioPage, StudioSite } from '../server/site'
 import type { StudioDocument, StudioGraph, StudioProject } from '../server/types'
+
+export async function fetchSite(): Promise<StudioSite> {
+  return json<StudioSite>('/api/site')
+}
+
+export async function fetchPage(path: string): Promise<StudioPage> {
+  return json<StudioPage>(`/api/page?path=${encodeURIComponent(path)}`)
+}
 
 export async function fetchProject(): Promise<StudioProject> {
   return json<StudioProject>('/api/project')

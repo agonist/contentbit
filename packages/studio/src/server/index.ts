@@ -51,6 +51,9 @@ export async function startStudio(options: StartStudioOptions): Promise<StudioSe
     minSectionWords: options.minSectionWords,
     seoConfig: options.seoConfig,
     seoConfigPath: options.seoConfigPath,
+    build: options.build,
+    origin: options.origin,
+    site: options.site,
   }
 
   const vite = await createServer({

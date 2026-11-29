@@ -11,13 +11,19 @@ import {
   type LinkResolveMode,
 } from '@contentbit/core'
 import type { BuiltSite } from '@contentbit/built-site'
+import {
+  buildCommand,
+  buildFolders,
+  detectBuildFolder,
+  findBuildFolder,
+  readBuild,
+} from '@contentbit/project'
 
 import { CliError, type Io } from '../run.js'
 
 import { color, displayPath, formatRows, section } from '../cli-format.js'
 import { resolveContentCommandConfig } from '../command-config.js'
-import { loadContentProject } from '../content-project.js'
-import { buildCommand, buildFolders, detectBuildFolder, readBuild } from '../load-site.js'
+import { loadContentProject, withCliErrors } from '../content-project.js'
 import {
   pageRoutesConfig,
   proposePageRoutes,
@@ -97,14 +103,16 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
     includeGenericBlocks: config.includeGenericBlocks,
     allowEmpty: true,
   })
-  const buildPath =
-    input.build === undefined
-      ? (config.site?.buildPath ?? detectBuildFolder(root))
-      : resolve(startDir, input.build)
+  const buildPath = findBuildFolder(
+    root,
+    input.build === undefined ? undefined : resolve(startDir, input.build),
+    config.site,
+  )
   if (project.files.length === 0 && buildPath === undefined) {
     throw new CliError(2, `adopt: no files matched ${globs.join(' ')}`)
   }
-  const site = buildPath === undefined ? undefined : await readBuild('adopt', buildPath)
+  const site =
+    buildPath === undefined ? undefined : await withCliErrors(() => readBuild('adopt', buildPath))
   const frontmatters = project.scan.files.map((file) => file.frontmatter)
   const linkResolve = inferLinkResolution(frontmatters)
   // Re-run the shared scan with the strategy we just inferred. This avoids

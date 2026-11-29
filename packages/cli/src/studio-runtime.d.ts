@@ -11,6 +11,9 @@ declare module '@contentbit/studio' {
     open?: boolean
     linkOptions?: LinkResolverOptions
     minSectionWords?: number
+    build?: string
+    origin?: string
+    site?: { buildPath?: string; origin?: string; draftField?: string; dateField?: string }
   }
 
   export interface StudioServer {

@@ -43,7 +43,7 @@ contentbit <command> [options]
 | `check` | Check the built pages and the Markdown content of a site. |
 | `context` | Print what a built page or the site serves, says, and links. |
 | `validate` | Check block syntax, block schemas, and internal links. |
-| `studio` | Open the local read-only content dashboard. |
+| `studio` | Open the local read-only dashboard of the built pages and the Markdown. |
 | `render` | Render one file to plain Markdown. |
 | `instructions` | Print generated LLM or human authoring instructions. |
 | `docs` | Print generated human block docs. |
@@ -237,17 +237,20 @@ baseline before enforcing it. See [Adopt an existing content library](/docs/guid
 
 ## studio
 
-Open the local read-only dashboard for previews, diagnostics, links, backlinks,
-keywords, and stats.
+Open the local read-only dashboard of the site as `check` and `context` read
+it: the built pages, each page's context, the template findings, and the
+Markdown documents with their previews and findings.
 
 ```bash
-contentbit studio [globs...] [--registry <module.ts>] [--no-open]
+contentbit studio [globs...] [--build <folder>] [--origin <url>] [--registry <module.ts>] [--no-open]
 ```
 
 Options:
 
 | Option | Meaning |
 | --- | --- |
+| `--build <folder>` | Read this build folder instead of `site.build` or a detected one. |
+| `--origin <url>` | Site origin; defaults to `site.origin` or the pages' canonicals. |
 | `--registry <module>` | Load custom blocks and preview components. |
 | `--port <n>` | Listen on this port; `0` picks any free port. |
 | `--host <host>` | Bind to a custom host. A non-loopback host such as `0.0.0.0` makes Studio reachable from your network, and the CLI warns. |
@@ -258,7 +261,10 @@ Options:
 | `--no-seo` | Ignore SEO config even when one exists. |
 | Link resolver options | See [Shared link options](#shared-link-options). |
 
-Use [Content Studio](/docs/guides/studio) for workflow guidance. When an SEO
+Studio starts on a build with no Markdown, and on Markdown with no build. It
+reads the site once before it starts, so it stops where `check` would, with
+the same message, and exits 2 when it finds neither. Use
+[Content Studio](/docs/guides/studio) for workflow guidance. When an SEO
 config is loaded, document pages also include a read-only Brief view with
 copy/download actions for Markdown and JSON.
 

@@ -9,8 +9,8 @@ pnpm add -D @contentbit/studio
 contentbit studio
 ```
 
-`contentbit.config.ts` supplies the content glob and registry. Explicit globs
-and flags still override it for one invocation.
+`contentbit.config.ts` supplies the content glob, registry, and build folder.
+Explicit globs and flags still override it for one invocation.
 
 New projects created with `contentbit init` get a shorter script:
 
@@ -18,15 +18,21 @@ New projects created with `contentbit init` get a shorter script:
 pnpm studio
 ```
 
-The app scans matched content files and opens a localhost TanStack Start +
-shadcn dashboard with:
+Studio reads the site the way `contentbit check` and `contentbit context` do:
+the build folder, the Markdown attached to its pages, and the findings of both.
+It opens a localhost TanStack Start + shadcn dashboard with:
 
-- health counters and ranked findings
+- every built page with its source file, words, links in, and findings
+- each page's context: what it serves, its outline with words, its links in
+  and out with placement, its findings, and its contract
+- the template findings, each with the pages it affects
 - document search, filters, and sortable file table
 - block usage and keyword coverage
-- internal-link graph summary
 - document previews, source, stats, outgoing links, backlinks, keywords, and
   findings
+
+A site with no Markdown gets every built-page view, and a project with no build
+gets the document views and the command that builds the site.
 
 Studio automatically loads React block components from the registry folder when
 it finds `components.tsx`, `components.ts`, `preview.tsx`, `preview.ts`,
@@ -40,6 +46,8 @@ CLI options:
 
 ```bash
 contentbit studio <globs...> \
+  --build ./dist \
+  --origin https://example.com \
   --registry ./blocks/registry.ts \
   --port 4377 \
   --host 127.0.0.1 \

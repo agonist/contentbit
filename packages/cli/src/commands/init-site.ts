@@ -3,8 +3,9 @@ import { readFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 
 import { extractFrontmatter, readContentPageFacts } from '@contentbit/core'
+import { buildFolders, detectBuildFolder, readBuild } from '@contentbit/project'
 
-import { buildFolders, detectBuildFolder, readBuild } from '../load-site.js'
+import { withCliErrors } from '../content-project.js'
 import { proposePageRoutes, type PageRouteProposal, type RouteFile } from './adopt-routes.js'
 import { frameworkBuildFolder } from './init-targets.js'
 
@@ -37,7 +38,7 @@ export async function setUpSite(
   const siteBuild = found ? undefined : fromRoot(root, folder)
   if (!built) return { siteBuild }
 
-  const site = await readBuild('init', folder)
+  const site = await withCliErrors(() => readBuild('init', folder))
   const files = await routeFiles(markdown)
   return {
     siteBuild,

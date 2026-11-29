@@ -107,6 +107,13 @@ concept earns a name, add it here.
   `check`, `context`, and Studio read paths cross to obtain their input,
   so the glob → registry-load → read → scan plumbing lives in exactly one place
   without publishing another runtime package.
+- **Loaded site** — the bundle `loadSite()` in `@contentbit/project` returns:
+  the build folder read, the loaded content project, the source documents its
+  page routes attach to built pages, and the findings of both, with the
+  Markdown findings a built-page check owns removed. `check`, `context` and
+  Studio all read the site through it; with a build it is the input of the
+  page context and site context. The CLI resolves the contentbit config into
+  its input.
 - **CliError** — a typed error (`exitCode` + user-facing `message`) thrown by
   CLI input resolution (e.g. no positionals, no files matched) from
   `resolveContentFiles` / `loadContentProject`. `run.ts` special-cases it: print
