@@ -5,7 +5,6 @@ import { Tab, Tabs } from 'fumadocs-ui/components/tabs'
 
 import { AgentSession } from './agent-session'
 import { Live } from './live'
-import { StatsLive } from './stats-live'
 import { TerminalDemo } from './terminal-demo'
 
 export function getMDXComponents(components?: MDXComponents) {
@@ -13,7 +12,6 @@ export function getMDXComponents(components?: MDXComponents) {
     ...defaultMdxComponents,
     AgentSession,
     Live,
-    StatsLive,
     Tab,
     Tabs,
     TerminalDemo,
