@@ -29,6 +29,14 @@ function decodeSegment(segment: string): string {
 
 export type Landmark = 'header' | 'nav' | 'main' | 'aside' | 'footer'
 
+/** The landmarks a layout renders around a page's content. Text inside them is not content text. */
+export const LAYOUT_LANDMARKS: ReadonlySet<string> = new Set<Landmark>([
+  'header',
+  'nav',
+  'aside',
+  'footer',
+])
+
 export interface ElementContext {
   /** The tag plus its classes in document order, e.g. 'a.content-toc-link'. */
   selector: string
@@ -39,6 +47,8 @@ export interface ElementContext {
 export interface RenderedLink extends ElementContext {
   href: string
   rel?: string
+  /** The visible text, with the alt of each image inside the link, whitespace collapsed. */
+  text: string
 }
 
 /** alt undefined = no alt attribute; '' = decorative image. */
@@ -51,6 +61,10 @@ export interface RenderedHeading {
   level: 1 | 2 | 3 | 4 | 5 | 6
   text: string
   id?: string
+  /** The content text from this heading to the next content heading, without the heading's own text. Empty for a heading in a layout landmark. */
+  body: string
+  /** The words of the heading and its body, counted as the Markdown outline counts them. */
+  words: number
 }
 
 export interface HreflangAlternate {
@@ -85,6 +99,11 @@ export interface RenderedPageFacts {
   links: RenderedLink[]
   /** Every <img>. */
   images: RenderedImage[]
+  /**
+   * The content text before the first content heading. Content text is the visible text outside
+   * the layout landmarks, whitespace collapsed; a content heading is one outside them.
+   */
+  intro: string
   /** Characters of visible text outside <head>, excluding script, style, template and noscript, whitespace collapsed. */
   textLength: number
 }

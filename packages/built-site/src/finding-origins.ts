@@ -5,7 +5,7 @@ import {
   type SiteFinding,
   type SiteFindingCode,
 } from './findings.js'
-import type { PagePath } from './model.js'
+import { LAYOUT_LANDMARKS, type PagePath } from './model.js'
 import type { SourceDocument } from './sources.js'
 
 const FRONTMATTER_FACTS: Partial<Record<SiteFindingCode, 'title' | 'description'>> = {
@@ -24,8 +24,6 @@ const NEVER_GROUPED = new Set<SiteFindingCode>([
   'CB_PAGE_TITLE_DUPLICATE',
   'CB_PAGE_DESCRIPTION_DUPLICATE',
 ])
-
-const LAYOUT_LANDMARKS = new Set(['header', 'nav', 'footer', 'aside'])
 
 const VALUE_EDGE = /[\s"'`()<>[\]{},]/
 

@@ -12,6 +12,7 @@ export { parseDocument, type ParseResult } from './parser.js'
 export { stripFrontmatter, extractFrontmatter, type Frontmatter } from './frontmatter.js'
 export {
   analyzeDocument,
+  countWords,
   type AnalyzeOptions,
   type DocumentStats,
   type OutlineEntry,
