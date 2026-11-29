@@ -4,14 +4,17 @@ import type { ContentProjectFinding } from '@contentbit/core'
 import {
   findContextPage,
   pageContext,
+  plannedPageContext,
   siteContext,
-  type BuiltPage,
   type ContextInput,
+  type ContextTarget,
   type LinkOutTarget,
   type PageContext,
+  type PlannedPageContext,
   type SiteContext,
   type SiteFinding,
 } from '@contentbit/built-site'
+import type { SeoBrief } from '@contentbit/core'
 
 import { displayPath } from '../cli-format.js'
 import { buildCommand, loadSite, ORIGIN_SOURCES } from '../load-site.js'
@@ -69,16 +72,27 @@ export async function contextCommand(input: ContextCommandInput, io: Io): Promis
     )
     return 0
   }
-  const result = pageContext(context, targetPage(context, input.target, startDir))
+  const found = targetPage(context, input.target, startDir)
+  if (found.kind === 'planned') {
+    const result = plannedPageContext(found.seo, found.page)
+    io.stdout(input.json ? JSON.stringify(result, null, 2) : formatPlannedPageContext(result))
+    return 0
+  }
+  const result = pageContext(context, found.page)
   io.stdout(input.json ? JSON.stringify(result, null, 2) : formatPageContext(result))
   return 0
 }
 
-function targetPage(context: ContextInput, target: string, cwd: string): BuiltPage {
+function targetPage(
+  context: ContextInput,
+  target: string,
+  cwd: string,
+): Extract<ContextTarget, { kind: 'page' | 'planned' }> {
   const found = findContextPage(context, target, cwd)
   switch (found.kind) {
     case 'page':
-      return found.page
+    case 'planned':
+      return found
     case 'ambiguous':
       throw new CliError(
         2,
@@ -120,21 +134,7 @@ function formatPageContext(context: PageContext): string {
     `- Hreflang: ${list(served.alternates.map(({ hreflang, href }) => `${hreflang} ${href}`))}`,
     `- Structured data: ${list(served.structuredData)}`,
   )
-  if (declared) {
-    const { keywords } = declared
-    lines.push(
-      '',
-      '## Declared',
-      '',
-      `- Title: ${declared.title ?? 'none'}`,
-      `- Description: ${declared.description ?? 'none'}`,
-      `- Type: ${declared.type ?? 'none'}`,
-      `- Intent: ${declared.intent ?? 'none'}`,
-      `- Primary keyword: ${keywords?.primary ?? 'none'}`,
-    )
-    if (keywords?.secondary) lines.push(`- Secondary keywords: ${list(keywords.secondary)}`)
-    if (keywords?.lsi) lines.push(`- LSI keywords: ${list(keywords.lsi)}`)
-  }
+  if (declared) lines.push(...formatDeclared(declared))
 
   lines.push('', `## Outline, ${plural(context.words, 'word')}`, '')
   if (context.intro) lines.push(`Intro: ${context.intro}`, '')
@@ -196,20 +196,63 @@ function formatPageContext(context: PageContext): string {
   if (source) {
     lines.push('', '## Markdown findings', '', ...formatContentFindings(context.contentFindings))
   }
-  const { contract } = context
-  if (contract) {
-    lines.push('', '## Contract', '')
-    lines.push(`Page type: ${contract.target.type}. Acceptance checks:`, '')
-    for (const check of contract.acceptanceChecks) lines.push(`- ${check}`)
-    if (contract.recommendedBlocks.length > 0) {
-      lines.push('', `Recommended blocks: ${list(contract.recommendedBlocks)}.`)
-    }
-    if (contract.relatedPages.length > 0) {
-      const related = contract.relatedPages.map(({ id, title }) => title ?? id)
-      lines.push('', `Related pages: ${list(related)}.`)
-    }
-  }
+  if (context.contract) lines.push(...formatContract(context.contract))
   return lines.join('\n')
+}
+
+function formatPlannedPageContext(context: PlannedPageContext): string {
+  const { key, slug, locale } = context.planned
+  return [
+    `# Planned page: ${key ?? slug}`,
+    '',
+    `The SEO config plans this page${locale ? ` in ${locale}` : ''}, and no Markdown file has its ${key === undefined ? 'slug' : 'key'} yet. Write it to this contract, then build the site and run contentbit check.`,
+    ...formatDeclared(context.declared),
+    ...formatContract(context.contract),
+  ].join('\n')
+}
+
+function formatDeclared({
+  title,
+  description,
+  type,
+  intent,
+  keywords,
+}: NonNullable<PageContext['declared']>): string[] {
+  return [
+    '',
+    '## Declared',
+    '',
+    `- Title: ${title ?? 'none'}`,
+    `- Description: ${description ?? 'none'}`,
+    `- Type: ${type ?? 'none'}`,
+    `- Intent: ${intent ?? 'none'}`,
+    `- Primary keyword: ${keywords?.primary ?? 'none'}`,
+    ...(keywords?.secondary ? [`- Secondary keywords: ${list(keywords.secondary)}`] : []),
+    ...(keywords?.lsi ? [`- LSI keywords: ${list(keywords.lsi)}`] : []),
+  ]
+}
+
+function formatContract(contract: SeoBrief): string[] {
+  const lines = ['', '## Contract', '']
+  lines.push(
+    contract.target.type === undefined
+      ? 'No page type. Acceptance checks:'
+      : `Page type: ${contract.target.type}. Acceptance checks:`,
+    '',
+  )
+  for (const check of contract.acceptanceChecks) lines.push(`- ${check}`)
+  if (contract.acceptanceChecks.length === 0) lines.push('- None.')
+  const typeLinks = contract.contract?.requiredLinksTo ?? []
+  const plannedLinks = contract.requiredLinksTo.filter((link) => !typeLinks.includes(link))
+  if (plannedLinks.length > 0) lines.push('', `Planned links: ${list(plannedLinks)}.`)
+  if (contract.recommendedBlocks.length > 0) {
+    lines.push('', `Recommended blocks: ${list(contract.recommendedBlocks)}.`)
+  }
+  if (contract.relatedPages.length > 0) {
+    const related = contract.relatedPages.map(({ id, title }) => title ?? id)
+    lines.push('', `Related pages: ${list(related)}.`)
+  }
+  return lines
 }
 
 function formatSiteContext(context: SiteContext, markdownFiles: number): string {

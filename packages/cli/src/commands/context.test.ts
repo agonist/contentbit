@@ -284,3 +284,41 @@ test('--origin sets the origin, as for check', async () => {
     err: 'context: --origin must be an absolute http or https URL, not "bakery".',
   })
 })
+
+test('a key that only the SEO config plans gives the contract of the page before its file exists', async () => {
+  const root = await project({
+    ...bakery,
+    'contentbit.seo.config.ts': `export default {
+      pageTypes: { recipe: { requiredFrontmatter: ['title'], minOutgoingLinks: 1 } },
+      pages: {
+        'bread/focaccia': {
+          type: 'recipe',
+          slug: 'focaccia',
+          title: 'Focaccia',
+          keywords: { primary: 'focaccia' },
+          linksTo: ['sourdough'],
+        },
+      },
+    }`,
+  })
+
+  const byKey = await context(root, ['bread/focaccia'])
+  expect(byKey.code).toBe(0)
+  expect(byKey.out).toContain('# Planned page: bread/focaccia')
+  expect(byKey.out).toContain('- Primary keyword: focaccia')
+  expect(byKey.out).toContain('Page type: recipe. Acceptance checks:')
+  expect(byKey.out).toContain('- Create the Markdown source file for this planned page.')
+  expect(byKey.out).toContain('Planned links: sourdough.')
+
+  const json = JSON.parse((await context(root, ['--json', 'focaccia'])).out)
+  expect(json).toMatchObject({
+    schemaVersion: 'contentbit.page-context.v1',
+    planned: { key: 'bread/focaccia', slug: 'focaccia' },
+    declared: { title: 'Focaccia', type: 'recipe' },
+    contract: { target: { source: 'planned' }, requiredLinksTo: ['sourdough'] },
+  })
+  expect(json.page).toBeUndefined()
+
+  const written = JSON.parse((await context(root, ['--json', 'sourdough'])).out)
+  expect(written.page).toBe('/blog/sourdough/')
+})

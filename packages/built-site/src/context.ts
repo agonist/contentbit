@@ -122,8 +122,17 @@ type DeclaredFacts = Pick<
   'title' | 'description' | 'type' | 'intent' | 'keywords'
 >
 
+/** A page the SEO config plans, with no Markdown file yet: what it should be before it is written. */
+export interface PlannedPageContext {
+  schemaVersion: typeof PAGE_CONTEXT_SCHEMA_VERSION
+  planned: { key?: string; slug?: string; locale?: string }
+  declared: DeclaredFacts
+  contract: SeoBrief
+}
+
 export type ContextTarget =
   | { kind: 'page'; page: BuiltPage }
+  | { kind: 'planned'; page: SeoPage; seo: SeoProjectEvaluation }
   | { kind: 'ambiguous'; pages: PagePath[] }
   | { kind: 'unbuilt'; document: SourceDocument }
   | { kind: 'missing'; suggestion?: string }
@@ -169,6 +178,10 @@ export function findContextPage(input: ContextInput, target: string, cwd: string
       ? byKey
       : input.documents.filter((document) => names(document, 'slug').includes(target))
   if (named.length > 0) return attached(named)
+  const planned = input.seo?.pages.filter(({ source }) => source === 'planned') ?? []
+  const plannedPage =
+    planned.find(({ key }) => key === target) ?? planned.find(({ slug }) => slug === target)
+  if (input.seo && plannedPage) return { kind: 'planned', page: plannedPage, seo: input.seo }
 
   const candidates = [
     ...input.site.pages.map(({ path }) => path),
@@ -177,6 +190,7 @@ export function findContextPage(input: ContextInput, target: string, cwd: string
       ...names(document, 'key'),
       ...names(document, 'slug'),
     ]),
+    ...planned.flatMap(({ key, slug }) => [key, slug].flatMap((name) => name ?? [])),
   ]
   const suggestion = closest(target, candidates)
   return suggestion === undefined ? { kind: 'missing' } : { kind: 'missing', suggestion }
@@ -231,6 +245,20 @@ export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
       ? input.contentFindings.filter(({ file }) => file === document.file)
       : [],
     ...(input.seo && seoPage?.type && { contract: createSeoBrief(input.seo, seoPage) }),
+  }
+}
+
+export function plannedPageContext(seo: SeoProjectEvaluation, page: SeoPage): PlannedPageContext {
+  const { key, slug, locale } = page
+  return {
+    schemaVersion: PAGE_CONTEXT_SCHEMA_VERSION,
+    planned: {
+      ...(key !== undefined && { key }),
+      ...(slug !== undefined && { slug }),
+      ...(locale !== undefined && { locale }),
+    },
+    declared: declaredFacts(page),
+    contract: createSeoBrief(seo, page),
   }
 }
 

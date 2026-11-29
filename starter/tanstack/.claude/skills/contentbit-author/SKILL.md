@@ -5,7 +5,7 @@ description: |
   Use when asked to create or modify content documents in a project that uses
   contentbit — blog posts, docs pages, changelogs, any Markdown covered by
   `contentbit validate`.
-version: 8
+version: 9
 ---
 
 # Writing contentbit content
@@ -55,8 +55,10 @@ the site first, or pass the folder with `--build <folder>`.
 
    Pick link targets from its pages. Check its primary keywords: if another
    page of the same locale already declares the primary keyword you plan to
-   target, edit that page or choose another keyword. The SEO config gives the
-   contract of the new page's type.
+   target, edit that page or choose another keyword. When the SEO config plans
+   the new page, run `contentbit context <key>` with its key or slug: it
+   prints the page's declared facts, its planned links and the contract of its
+   type before the Markdown file exists.
 
 3. **Write the document.** Plain Markdown everywhere; blocks only where the
    guide's use-when guidance fits. Keep frontmatter consistent with sibling

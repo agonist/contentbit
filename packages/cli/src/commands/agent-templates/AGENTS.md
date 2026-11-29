@@ -18,9 +18,11 @@ When writing or editing content:
 2. Read the context before writing. For an existing page, run
    `contentbit context <page>` with its path, URL, Markdown file, key or slug:
    it prints what the page serves, its outline, its links in and out, its
-   findings, and the contract of its SEO page type. For a new page, run
-   `contentbit context` for the site: pick link targets from its pages, and
-   check that no other page of the same locale declares your primary keyword.
+   findings, and the contract of its SEO page type. For a new page that the
+   SEO config plans, `contentbit context <key>` prints its contract before the
+   file exists. For any new page, run `contentbit context` for the site: pick
+   link targets from its pages, and check that no other page of the same
+   locale declares your primary keyword.
 3. Write plain Markdown; use blocks where the guide's use-when guidance fits,
    and treat the contract as the structure brief: satisfy its acceptance checks.
 4. Link to related pages from the content. The SEO config's link minimums
