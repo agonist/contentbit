@@ -1,8 +1,18 @@
 import { expect, test } from 'vitest'
 
 import { createLinkGraphView } from './link-graph.js'
-import { buildLinkIndex, parseLinkFrontmatter, serializeLinkIndex, validateLinks } from './links.js'
+import {
+  analyzeLinks,
+  parseLinkFrontmatter,
+  type LinkInput,
+  type LinkResolverOptions,
+} from './links.js'
 import { readContentPageFacts } from './page-facts.js'
+
+const linkIndex = (inputs: LinkInput[], options?: LinkResolverOptions) =>
+  analyzeLinks(inputs, options).index
+const linkDiagnostics = (inputs: LinkInput[], options?: LinkResolverOptions) =>
+  analyzeLinks(inputs, options).diagnostics
 
 test('parses a full authored link frontmatter', () => {
   const r = parseLinkFrontmatter({
@@ -35,7 +45,7 @@ test('rejects a non-array linksTo', () => {
 })
 
 test('derives linkedFrom and resolves aliases in linksTo', () => {
-  const index = buildLinkIndex([
+  const index = linkIndex([
     { path: 'a.md', data: { slug: 'a', linksTo: ['old-b'] } },
     { path: 'b.md', data: { slug: 'b', aliases: ['old-b'], linksTo: ['a'] } },
   ])
@@ -44,11 +54,10 @@ test('derives linkedFrom and resolves aliases in linksTo', () => {
   expect(a?.linksTo).toEqual(['b']) // old-b resolved to current slug b
   expect(b?.linkedFrom).toEqual(['a'])
   expect(a?.linkedFrom).toEqual(['b'])
-  expect(index.aliases.get('old-b')).toBe('b')
 })
 
 test('skips files without a slug', () => {
-  const index = buildLinkIndex([{ path: 'x.md', data: { title: 'no slug' } }])
+  const index = linkIndex([{ path: 'x.md', data: { title: 'no slug' } }])
   expect(index.pages.size).toBe(0)
 })
 
@@ -57,7 +66,7 @@ function codes(rows: { diagnostic: { code: string } }[]): string[] {
 }
 
 test('errors on a dangling linksTo with a did-you-mean hint', () => {
-  const rows = validateLinks([
+  const rows = linkDiagnostics([
     { path: 'a.md', data: { slug: 'a', linksTo: ['beginer'] } },
     { path: 'b.md', data: { slug: 'beginner' } },
   ])
@@ -68,7 +77,7 @@ test('errors on a dangling linksTo with a did-you-mean hint', () => {
 })
 
 test('errors on duplicate slugs', () => {
-  const rows = validateLinks([
+  const rows = linkDiagnostics([
     { path: 'a.md', data: { slug: 'dup' } },
     { path: 'b.md', data: { slug: 'dup' } },
   ])
@@ -76,14 +85,14 @@ test('errors on duplicate slugs', () => {
 })
 
 test('warns on orphan and self-link', () => {
-  const rows = validateLinks([{ path: 'a.md', data: { slug: 'a', linksTo: ['a'] } }])
+  const rows = linkDiagnostics([{ path: 'a.md', data: { slug: 'a', linksTo: ['a'] } }])
   expect(codes(rows)).toContain('CB_LINK_SELF')
   // 'a' links only to itself; nobody else links to it => orphan
   expect(codes(rows)).toContain('CB_LINK_ORPHAN')
 })
 
 test('reports shape errors as CB_LINK_SHAPE', () => {
-  const rows = validateLinks([{ path: 'a.md', data: { slug: 'a', linksTo: 'b' } }])
+  const rows = linkDiagnostics([{ path: 'a.md', data: { slug: 'a', linksTo: 'b' } }])
   expect(codes(rows)).toContain('CB_LINK_SHAPE')
 })
 
@@ -94,8 +103,8 @@ test('reads title and keywords as page facts do, so other shapes keep the page l
   ]
   const facts = readContentPageFacts(inputs[0].data)
 
-  expect(validateLinks(inputs)).toEqual([])
-  const a = buildLinkIndex(inputs).pages.get('a')
+  expect(linkDiagnostics(inputs)).toEqual([])
+  const a = linkIndex(inputs).pages.get('a')
   expect(a?.linkedFrom).toEqual(['b'])
   expect(a?.title).toEqual(facts.title)
   expect(a?.keywords).toEqual(facts.keywords)
@@ -108,13 +117,13 @@ test('a malformed linksTo is reported on its page, which stays a link target', (
     { path: 'c.md', data: { slug: 'c', locale: 3 } },
   ]
 
-  expect(validateLinks(inputs).map((r) => [r.file, r.diagnostic.code])).toEqual([
+  expect(linkDiagnostics(inputs).map((r) => [r.file, r.diagnostic.code])).toEqual([
     ['a.md', 'CB_LINK_SHAPE'],
     ['c.md', 'CB_LINK_SHAPE'],
     ['b.md', 'CB_LINK_UNRESOLVED'],
     ['b.md', 'CB_LINK_ORPHAN'],
   ])
-  const index = buildLinkIndex(inputs)
+  const index = linkIndex(inputs)
   expect(index.pages.get('a')?.linkedFrom).toEqual(['b'])
   expect(index.pages.get('a')?.linksTo).toEqual([])
   // A malformed identity leaves nothing to link to.
@@ -122,7 +131,7 @@ test('a malformed linksTo is reported on its page, which stays a link target', (
 })
 
 test('a valid symmetric graph produces no errors', () => {
-  const rows = validateLinks([
+  const rows = linkDiagnostics([
     { path: 'a.md', data: { slug: 'a', linksTo: ['b'] } },
     { path: 'b.md', data: { slug: 'b', linksTo: ['a'] } },
   ])
@@ -137,8 +146,8 @@ test('indexes and validates thousands of pages in linear time', () => {
   }))
 
   const started = performance.now()
-  const index = buildLinkIndex(inputs)
-  const rows = validateLinks(inputs)
+  const index = linkIndex(inputs)
+  const rows = linkDiagnostics(inputs)
   const elapsed = performance.now() - started
 
   expect(index.pages.get('p0')?.linkedFrom).toEqual([`p${size - 1}`])
@@ -157,7 +166,7 @@ test('indexes a page linked from every other page in linear time', () => {
   inputs.push({ path: 'hub.md', data: { slug: 'hub', linksTo: [] } })
 
   const started = performance.now()
-  const hub = buildLinkIndex(inputs).pages.get('hub')
+  const hub = linkIndex(inputs).pages.get('hub')
   const elapsed = performance.now() - started
 
   expect(hub?.linkedFrom).toHaveLength(size)
@@ -250,7 +259,7 @@ test.each(['global-slug', 'same-locale-slug', 'same-locale-key'] as const)(
       }
       return best && `Did you mean "${best}"?`
     }
-    const unresolved = validateLinks(inputs, { resolve }).filter(
+    const unresolved = linkDiagnostics(inputs, { resolve }).filter(
       (r) => r.diagnostic.code === 'CB_LINK_UNRESOLVED',
     )
     const hints = unresolved.map((r) => r.diagnostic.hint)
@@ -272,7 +281,7 @@ test('hints for a broken link on every one of a thousand pages', () => {
   }))
 
   const started = performance.now()
-  const rows = validateLinks(inputs)
+  const rows = linkDiagnostics(inputs)
   const elapsed = performance.now() - started
 
   const unresolved = rows.filter((r) => r.diagnostic.code === 'CB_LINK_UNRESOLVED')
@@ -283,16 +292,6 @@ test('hints for a broken link on every one of a thousand pages', () => {
   expect(elapsed).toBeLessThan(1000)
 })
 
-test('serializes to a stable sorted plain object', () => {
-  const index = buildLinkIndex([
-    { path: 'b.md', data: { slug: 'b', linksTo: ['a'] } },
-    { path: 'a.md', data: { slug: 'a' } },
-  ])
-  const json = serializeLinkIndex(index)
-  expect(json.pages.map((p) => p.slug)).toEqual(['a', 'b']) // sorted
-  expect(json.pages[0].linkedFrom).toEqual(['b'])
-})
-
 test('same-locale-slug resolves duplicate localized slugs independently', () => {
   const inputs = [
     { path: 'en-a.md', data: { locale: 'en', slug: 'pizza', linksTo: ['cold'] } },
@@ -300,15 +299,14 @@ test('same-locale-slug resolves duplicate localized slugs independently', () => 
     { path: 'fr-a.md', data: { locale: 'fr', slug: 'pizza', linksTo: ['froid'] } },
     { path: 'fr-b.md', data: { locale: 'fr', slug: 'froid', linksTo: ['pizza'] } },
   ]
-  const rows = validateLinks(inputs, { resolve: 'same-locale-slug' })
-  expect(rows.filter((r) => r.diagnostic.severity === 'error')).toEqual([])
-  const json = serializeLinkIndex(buildLinkIndex(inputs, { resolve: 'same-locale-slug' }))
-  const fr = json.pages.find((p) => p.locale === 'fr' && p.slug === 'pizza')
-  expect(fr?.linksTo).toEqual([{ target: 'froid', locale: 'fr', slug: 'froid' }])
+  const { index, diagnostics } = analyzeLinks(inputs, { resolve: 'same-locale-slug' })
+  expect(diagnostics.filter((r) => r.diagnostic.severity === 'error')).toEqual([])
+  const fr = [...index.pages.values()].find((p) => p.locale === 'fr' && p.slug === 'pizza')
+  expect(fr?.linkRefs).toEqual([{ target: 'froid', locale: 'fr', slug: 'froid' }])
 })
 
 test('same-locale-slug reports targets that only exist in another locale', () => {
-  const rows = validateLinks(
+  const rows = linkDiagnostics(
     [
       { path: 'fr-a.md', data: { locale: 'fr', slug: 'pizza', linksTo: ['cold'] } },
       { path: 'en-b.md', data: { locale: 'en', slug: 'cold' } },
@@ -339,11 +337,10 @@ test('same-locale-key resolves stable keys to localized slugs', () => {
       },
     },
   ]
-  const rows = validateLinks(inputs, { resolve: 'same-locale-key' })
-  expect(rows.filter((r) => r.diagnostic.severity === 'error')).toEqual([])
-  const json = serializeLinkIndex(buildLinkIndex(inputs, { resolve: 'same-locale-key' }))
-  const fr = json.pages.find((p) => p.slug === 'pate-a-pizza')
-  expect(fr?.linksTo).toEqual([
+  const { index, diagnostics } = analyzeLinks(inputs, { resolve: 'same-locale-key' })
+  expect(diagnostics.filter((r) => r.diagnostic.severity === 'error')).toEqual([])
+  const fr = [...index.pages.values()].find((p) => p.slug === 'pate-a-pizza')
+  expect(fr?.linkRefs).toEqual([
     {
       target: 'cold-fermentation',
       locale: 'fr',
@@ -392,12 +389,13 @@ test('same-locale-key resolves prefixed stable keys in the same locale', () => {
     },
   ]
 
-  const rows = validateLinks(inputs, { resolve: 'same-locale-key' })
-  expect(rows.filter((r) => r.diagnostic.severity === 'error')).toEqual([])
+  const { index, diagnostics } = analyzeLinks(inputs, { resolve: 'same-locale-key' })
+  expect(diagnostics.filter((r) => r.diagnostic.severity === 'error')).toEqual([])
 
-  const json = serializeLinkIndex(buildLinkIndex(inputs, { resolve: 'same-locale-key' }))
-  const fr = json.pages.find((p) => p.locale === 'fr' && p.slug === 'how-to-season-cast-iron')
-  expect(fr?.linksTo).toEqual([
+  const fr = [...index.pages.values()].find(
+    (p) => p.locale === 'fr' && p.slug === 'how-to-season-cast-iron',
+  )
+  expect(fr?.linkRefs).toEqual([
     {
       target: 'blog/cooking-oil-smoke-points',
       locale: 'fr',
@@ -414,23 +412,21 @@ test('same-locale-key resolves prefixed stable keys in the same locale', () => {
 })
 
 test('normalizes seoKeywords into link index keyword data', () => {
-  const json = serializeLinkIndex(
-    buildLinkIndex([
-      {
-        path: 'oil.md',
-        data: {
-          slug: 'cooking-oil-smoke-points',
-          seoKeywords: {
-            primary: 'cooking oil smoke points',
-            secondary: ['oil smoke point chart'],
-            lsi: ['avocado oil smoke point'],
-          },
+  const page = linkIndex([
+    {
+      path: 'oil.md',
+      data: {
+        slug: 'cooking-oil-smoke-points',
+        seoKeywords: {
+          primary: 'cooking oil smoke points',
+          secondary: ['oil smoke point chart'],
+          lsi: ['avocado oil smoke point'],
         },
       },
-    ]),
-  )
+    },
+  ]).pages.get('cooking-oil-smoke-points')
 
-  expect(json.pages[0].keywords).toEqual({
+  expect(page?.keywords).toEqual({
     primary: 'cooking oil smoke points',
     secondary: ['oil smoke point chart'],
     lsi: ['avocado oil smoke point'],
@@ -438,7 +434,7 @@ test('normalizes seoKeywords into link index keyword data', () => {
 })
 
 test('duplicate global identities do not cascade unresolved diagnostics', () => {
-  const rows = validateLinks([
+  const rows = linkDiagnostics([
     {
       path: 'content/blog/how-to-season-cast-iron/en.md',
       data: {
@@ -475,7 +471,7 @@ test('duplicate global identities do not cascade unresolved diagnostics', () => 
 })
 
 test('explicit object targets can resolve cross-locale links', () => {
-  const rows = validateLinks(
+  const rows = linkDiagnostics(
     [
       {
         path: 'fr-a.md',
@@ -497,8 +493,8 @@ test('link graph view exposes summary and unresolved edges from structured diagn
     { path: 'a.md', data: { slug: 'alpha', linksTo: ['beta', 'missing'] } },
     { path: 'b.md', data: { slug: 'beta', linksTo: ['alpha'] } },
   ]
-  const diagnostics = validateLinks(inputs)
-  const view = createLinkGraphView(buildLinkIndex(inputs), diagnostics)
+  const { index, diagnostics } = analyzeLinks(inputs)
+  const view = createLinkGraphView(index, diagnostics)
 
   expect(view.summary).toEqual({ pages: 2, links: 3, orphans: 0 })
   expect(view.edges).toContainEqual({

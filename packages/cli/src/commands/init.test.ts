@@ -56,7 +56,7 @@ test('init scaffolds a react project non-interactively', async () => {
 
   const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'))
   expect(pkg.scripts['content:check']).toBe('contentbit check')
-  expect(pkg.scripts['content:links']).toBe('contentbit links')
+  expect(pkg.scripts['content:context']).toBe('contentbit context')
   expect(pkg.scripts['content:doctor']).toBeUndefined()
   expect(pkg.scripts.studio).toBe('contentbit studio')
   expect(io.out.join('\n')).toContain('Next steps')
@@ -225,14 +225,11 @@ test('the scaffolded content validates against the scaffolded registry', async (
     [bin, 'validate', join(dir, 'content/*.md'), '--registry', join(dir, 'blocks/registry.ts')],
     { encoding: 'utf8' },
   )
+  // The scaffolded pages' blocks and frontmatter links validate cleanly.
   expect(out).toMatch(/Errors\s+0/)
+  expect(out).toMatch(/Warnings\s+0/)
   // With modules resolvable, the generated guide covers the custom block too.
   await expect(readFile(join(dir, 'contentbit-guide.md'), 'utf8')).resolves.toContain(':::quote')
-  const linkOut = execFileSync('node', [bin, 'links', join(dir, 'content/*.md')], {
-    encoding: 'utf8',
-  })
-  expect(linkOut).toMatch(/Errors\s+0/)
-  expect(linkOut).toMatch(/Warnings\s+0/)
 })
 
 test('init installs the agent integration by default', async () => {

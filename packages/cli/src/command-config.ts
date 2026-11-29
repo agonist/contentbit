@@ -28,15 +28,7 @@ interface ContentCommandDefaults extends LinkOptionValues {
   source?: string
 }
 
-type ContentCommand =
-  | 'validate'
-  | 'studio'
-  | 'links'
-  | 'stats'
-  | 'brief'
-  | 'snapshot'
-  | 'check'
-  | 'context'
+type ContentCommand = 'validate' | 'studio' | 'check' | 'context'
 
 export interface ContentCommandOptions extends LinkOptionValues {
   globs: string[]
@@ -97,10 +89,6 @@ export async function resolveContentCommandConfig(
 const SCRIPT_CANDIDATES: Record<ContentCommand, string[]> = {
   validate: ['content:check', 'content:validate'],
   studio: ['studio', 'content:studio', 'content:check'],
-  links: ['content:links', 'content:check'],
-  stats: ['content:stats', 'content:check'],
-  brief: ['content:brief', 'content:check'],
-  snapshot: ['content:snapshot', 'content:check'],
   check: [],
   context: [],
 }

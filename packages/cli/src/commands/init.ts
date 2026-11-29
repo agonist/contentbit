@@ -101,13 +101,12 @@ keywords:
 # Related contentbit workflows
 
 This supporting page exists to show internal links in frontmatter. The link
-graph is authored once with \`slug\` and \`linksTo\`, then contentbit derives
-\`linkedFrom\` in \`.contentbit/link-index.json\`.
+graph is authored once with \`slug\` and \`linksTo\`, and \`contentbit validate\`
+reports any target that no page has.
 
 :::callout{type="note"}
-Run \`contentbit links --fix\` after renaming a page. Alias
-references in \`linksTo\` are rewritten to the current slug, while \`aliases\`
-stays as the rename record.
+After you build the site, \`contentbit context\` lists every page's links in
+and out, as the built pages render them.
 :::
 `
 
@@ -383,15 +382,19 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
     fresh.scripts['content:check'] = 'contentbit check'
     io.stdout('added script: content:check')
   }
-  if (!fresh.scripts['content:links']) {
-    fresh.scripts['content:links'] = 'contentbit links'
-    io.stdout('added script: content:links')
+  if (!fresh.scripts['content:context']) {
+    fresh.scripts['content:context'] = 'contentbit context'
+    io.stdout('added script: content:context')
   }
   if (!fresh.scripts.studio) {
     fresh.scripts.studio = 'contentbit studio'
     io.stdout('added script: studio')
   }
-  if (!pkg.scripts?.['content:check'] || !pkg.scripts?.['content:links'] || !pkg.scripts?.studio) {
+  if (
+    !pkg.scripts?.['content:check'] ||
+    !pkg.scripts?.['content:context'] ||
+    !pkg.scripts?.studio
+  ) {
     await writeFile(pkgPath, `${JSON.stringify(fresh, null, 2)}\n`, 'utf8')
   }
 
@@ -420,7 +423,7 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
   const pm = detectPackageManager(cwd)
   io.stdout(`  1. Browse content locally: ${pm} run studio`)
   io.stdout(`     Check the content and the built site: ${pm} run content:check`)
-  io.stdout(`     Build the link index: ${pm} run content:links`)
+  io.stdout(`     Print the built pages and their links for an agent: ${pm} run content:context`)
   for (const line of plan.nextSteps) io.stdout(line)
   io.stdout('  Docs: https://contentbit.dev/docs')
   return 0
