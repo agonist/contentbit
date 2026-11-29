@@ -7,9 +7,14 @@ import { VERSION } from '@contentbit/core'
 import type { Io } from '../run.js'
 
 import { loadRegistry, resolveContentFiles } from '../content-project.js'
-import { pageRoutesConfig, siteBuildConfig } from './adopt-routes.js'
+import { linksConfig, siteBuildConfig } from './adopt-routes.js'
 import { installAgentIntegration } from './agents.js'
-import { writeGithubWorkflow, WORKFLOW_PATH, type PackageManager } from './init-ci.js'
+import {
+  writeGithubWorkflow,
+  WORKFLOW_PATH,
+  type PackageJson,
+  type PackageManager,
+} from './init-ci.js'
 import { setUpSite, type SiteSetup } from './init-site.js'
 import { detectTarget, TARGET_ADAPTERS, TARGETS, type Md, type Target } from './init-targets.js'
 
@@ -43,16 +48,15 @@ export const quote = defineBlock({
 export default [quote] satisfies BlockDefinition<unknown>[]
 `
 
-const CONTENT_GLOB = 'content/**/*.md'
+const CONTENT_GLOB = 'content/**/*.{md,mdx}'
 
 function contentConfigTemplate(seo: boolean, { proposal, siteBuild }: SiteSetup): string {
-  const links = proposal && proposal.routes.length > 0 ? pageRoutesConfig(proposal) : []
   const fields = [
     `  content: '${CONTENT_GLOB}',`,
     "  registry: './blocks/registry.ts',",
     '  genericBlocks: true,',
     ...(seo ? ["  seo: './contentbit.seo.config.ts',"] : []),
-    ...(links.length > 0 ? ['  links: {', ...links, '  },'] : []),
+    ...(proposal ? linksConfig(proposal) : []),
     ...(siteBuild ? siteBuildConfig(siteBuild) : []),
   ]
   return `import { defineContentConfig } from '@contentbit/core'
@@ -274,11 +278,10 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
   const cwd = input.cwd ?? process.cwd()
 
   // A project to init into is required.
-  let pkg: {
+  let pkg: PackageJson & {
     scripts?: Record<string, string>
     dependencies?: Record<string, string>
     devDependencies?: Record<string, string>
-    packageManager?: string
   }
   const pkgPath = join(cwd, 'package.json')
   try {
@@ -364,8 +367,6 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
     }
   }
 
-  // The examples are for a project with no Markdown yet. In one that has some, they would join
-  // its routed content/ folder and become pages its build never has, or posts it publishes.
   const existing = await resolveContentFiles([CONTENT_GLOB], 'init', { cwd, allowEmpty: true })
   const examples = existing.length === 0
   const plan = await adapter.createPlan({
@@ -378,7 +379,6 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
     installStyledPack: (pack) => installStyledPack(cwd, pack, Boolean(input.noInstall), io),
   })
 
-  // A new config points check at the build and attaches the Markdown already in content/ to it.
   const newConfig = !existsSync(join(cwd, 'contentbit.config.ts'))
   const site = newConfig ? await setUpSite(cwd, deps, existing) : {}
   for (const line of siteSummary(site)) io.stdout(line)
@@ -453,24 +453,28 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
   }
 
   const pm = detectPackageManager(cwd)
-  const build = Boolean(fresh.scripts.build)
+  const hasBuildScript = Boolean(fresh.scripts.build)
   const workflow =
     input.ci === 'github' &&
-    (await writeGithubWorkflow(cwd, { pm, packageManagerField: pkg.packageManager, build }, io))
+    (await writeGithubWorkflow(cwd, { pm, packageJson: pkg, hasBuildScript }, io))
 
   const routed = !newConfig || (site.proposal?.routes.length ?? 0) > 0
-  // A site whose Markdown already has built pages renders it, so it skips the render step.
-  const rendered = (site.proposal?.attached ?? 0) > 0
-  const steps = [
-    ...(rendered ? [] : [plan.render]),
+  const siteRendersMarkdown = (site.proposal?.attached ?? 0) > 0
+  const steps: string[][] = [
+    ...(siteRendersMarkdown ? [] : [plan.render]),
     [
-      build ? `Build the site: ${pm} run build` : 'Build the site with its build command.',
+      hasBuildScript ? `Build the site: ${pm} run build` : 'Build the site with its build command.',
+      ...(site.siteBuild && !site.foundBuild
+        ? [
+            `check, context and studio read the built pages from ${site.siteBuild}, so run them after the build.`,
+          ]
+        : []),
       ...(routed
         ? []
         : [
             'Then run contentbit adopt: it proposes the links.routes that attach content/ to the built pages.',
           ]),
-    ].join('\n'),
+    ],
     [
       `Check the built pages and the Markdown: ${pm} run content:check`,
       workflow
@@ -478,15 +482,14 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
         : input.ci
           ? "In CI, run it after the site's build, as the steps above do."
           : "In CI, run it after the site's build. contentbit init --ci github writes a GitHub Actions workflow for it.",
-    ].join('\n'),
-    `Give an agent the built pages and their links: ${pm} run content:context`,
-    `Browse content locally: ${pm} run studio`,
-    ...plan.extras,
+    ],
+    [`Give an agent the built pages and their links: ${pm} run content:context`],
+    [`Browse content locally: ${pm} run studio`],
+    ...plan.extras.map((extra) => [extra]),
   ]
   io.stdout('')
   io.stdout('Done. Next steps:')
-  steps.forEach((step, index) => {
-    const [first, ...rest] = step.split('\n')
+  steps.forEach(([first, ...rest], index) => {
     io.stdout(`  ${index + 1}. ${first}`)
     for (const line of rest) io.stdout(`     ${line}`)
   })
@@ -494,11 +497,11 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
   return 0
 }
 
-/** What a new config takes from the build, for the lines init prints. */
-function siteSummary({ siteBuild, build, proposal }: SiteSetup): string[] {
+function siteSummary({ siteBuild, foundBuild, proposal }: SiteSetup): string[] {
   const lines: string[] = []
-  if (build) {
-    lines.push(`found build: ${build.path}, ${build.pages} ${build.pages === 1 ? 'page' : 'pages'}`)
+  if (foundBuild) {
+    const { path, pages } = foundBuild
+    lines.push(`found build: ${path}, ${pages} ${pages === 1 ? 'page' : 'pages'}`)
   }
   if (siteBuild) lines.push(`site.build: ${siteBuild}, a folder check does not look in by itself`)
   if (proposal && proposal.routes.length > 0) {

@@ -25,7 +25,7 @@ import { color, displayPath, formatRows, section } from '../cli-format.js'
 import { resolveContentCommandConfig } from '../command-config.js'
 import { loadContentProject, withCliErrors } from '../content-project.js'
 import {
-  pageRoutesConfig,
+  linksConfig,
   proposePageRoutes,
   siteBuildConfig,
   singleQuoted,
@@ -331,16 +331,16 @@ function contentbitConfigProposal(
 ): string {
   const content =
     globs.length === 1 ? singleQuoted(globs[0]) : `[${globs.map(singleQuoted).join(', ')}]`
-  const links = [`    resolve: '${resolve}',`, ...pageRoutesConfig(pageRoutes)]
-  const site = build === undefined ? [] : siteBuildConfig(build)
+  const fields = [
+    `  content: ${content},`,
+    ...linksConfig({ resolve, ...pageRoutes }),
+    ...(build === undefined ? [] : siteBuildConfig(build)),
+  ]
   return `import { defineContentConfig } from '@contentbit/core'
 
 export default defineContentConfig({
-  content: ${content},
-  links: {
-${links.join('\n')}
-  },
-${site.map((line) => `${line}\n`).join('')}})
+${fields.join('\n')}
+})
 `
 }
 

@@ -4,6 +4,7 @@ import {
   contentPageUrlResolver,
   normalizeRoute,
   type ContentPageFacts,
+  type LinkResolveMode,
   type LinkResolverOptions,
 } from '@contentbit/core'
 import { siteSources, type BuiltSite, type PagePath } from '@contentbit/built-site'
@@ -106,30 +107,33 @@ function localeOptions(
   ]
 }
 
-/** The `links` fields of a proposal, as lines inside a contentbit config's `links: {`. */
-export function pageRoutesConfig({
+export function linksConfig({
+  resolve,
   defaultLocale,
   prefixDefaultLocale,
   routes,
-}: Pick<PageRouteProposal, 'defaultLocale' | 'prefixDefaultLocale' | 'routes'>): string[] {
-  const lines: string[] = []
+}: { resolve?: LinkResolveMode } & Pick<
+  PageRouteProposal,
+  'defaultLocale' | 'prefixDefaultLocale' | 'routes'
+>): string[] {
+  const fields: string[] = []
+  if (resolve !== undefined) fields.push(`    resolve: ${singleQuoted(resolve)},`)
   if (prefixDefaultLocale === false && defaultLocale !== undefined) {
-    lines.push(
+    fields.push(
       `    defaultLocale: ${singleQuoted(defaultLocale)},`,
       '    prefixDefaultLocale: false,',
     )
   }
   if (routes.length > 0) {
-    lines.push(
+    fields.push(
       '    routes: {',
       ...routes.map(({ dir, pattern }) => `      ${singleQuoted(dir)}: ${singleQuoted(pattern)},`),
       '    },',
     )
   }
-  return lines
+  return fields.length === 0 ? [] : ['  links: {', ...fields, '  },']
 }
 
-/** A `site.build` folder, as lines inside `defineContentConfig({`. */
 export function siteBuildConfig(build: string): string[] {
   return ['  site: {', `    build: ${singleQuoted(build)},`, '  },']
 }

@@ -10,9 +10,7 @@ type ScaffoldFile = [path: string, content: string]
 
 export interface InitTargetPlan {
   files: ScaffoldFile[]
-  /** The first next step: how to see the example rendered. A line break continues it. */
-  render: string
-  /** The optional next steps that follow the content workflow. */
+  render: string[]
   extras: string[]
 }
 
@@ -20,9 +18,7 @@ interface InitTargetContext {
   cwd: string
   deps: Record<string, string>
   md: Md
-  /** Whether init writes content/example.md, which a project with Markdown of its own goes without. */
   examples: boolean
-  /** No example page: --no-page, or no example to render. */
   noPage: boolean
   noStyled: boolean
   installStyledPack: (pack: string) => Promise<boolean>
@@ -269,8 +265,11 @@ async function createReactPlan(ctx: InitTargetContext): Promise<InitTargetPlan> 
 
   const render =
     !ctx.noPage && layout.pagePath
-      ? 'Start the dev server and open /example to see the article rendered.'
-      : 'Render it: import { Content } from "./components/content-blocks"\n<Content source={...a Markdown file as a string} />'
+      ? ['Start the dev server and open /example to see the article rendered.']
+      : [
+          'Render it: import { Content } from "./components/content-blocks"',
+          '<Content source={...a Markdown file as a string} />',
+        ]
 
   return {
     files,
@@ -291,9 +290,11 @@ async function createAstroPlan(ctx: InitTargetContext): Promise<InitTargetPlan> 
 
   return {
     files,
-    render: ctx.noPage
-      ? 'Wire content/ into your Astro content collection and render it with @contentbit/astro.'
-      : 'Start the dev server and open /example to see the article rendered.',
+    render: [
+      ctx.noPage
+        ? 'Wire content/ into your Astro content collection and render it with @contentbit/astro.'
+        : 'Start the dev server and open /example to see the article rendered.',
+    ],
     extras: [
       'Production Astro reference: https://github.com/agonist/astro-speedrun-seo',
       'Styled components: pnpm dlx shadcn@latest add @contentbit/astro-pack',
@@ -312,7 +313,7 @@ export const TARGET_ADAPTERS: Record<Target, InitTargetAdapter> = {
     runtimeDependencies: () => runtimeWith(),
     createPlan: async ({ examples }) => ({
       files: [],
-      render: `Render it: contentbit render content/${examples ? 'example' : '<file>'}.md`,
+      render: [`Render it: contentbit render content/${examples ? 'example' : '<file>'}.md`],
       extras: [],
     }),
   },
@@ -324,7 +325,7 @@ export const TARGET_ADAPTERS: Record<Target, InitTargetAdapter> = {
   },
 }
 
-/** Where each framework contentbit names writes its build, by the dependency that names it. */
+/** Each framework's default static output folder. Next writes `out` only with `output: 'export'`. */
 const FRAMEWORK_BUILDS: Array<[dependency: string, folder: string]> = [
   ['astro', 'dist'],
   ['next', 'out'],

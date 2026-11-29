@@ -50,7 +50,7 @@ test('init scaffolds a react project non-interactively', async () => {
   expect(blockComponents).toContain('defineBlockComponent(quote')
   expect(blockComponents).not.toContain(' as ')
   await expect(readFile(join(dir, 'contentbit.config.ts'), 'utf8')).resolves.toContain(
-    "content: 'content/**/*.md'",
+    "content: 'content/**/*.{md,mdx}'",
   )
   await expect(readFile(join(dir, 'contentbit-guide.md'), 'utf8')).resolves.toContain(':::callout')
 

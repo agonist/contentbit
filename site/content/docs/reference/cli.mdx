@@ -73,8 +73,10 @@ contentbit init [-t react|markdown|astro] [--md <library>] [-y] [--seo] [--ci gi
   the site's build in CI. `--ci github` writes that job to
   `.github/workflows/contentbit.yml`.
 
-When `content/` already holds Markdown, `init` adds no example content and no
-example page.
+When `content/` already holds Markdown or MDX, `init` adds no example content
+and no example page. Among a site's own content they would become pages its
+build does not have, or posts it publishes. The new config reads
+`content/**/*.{md,mdx}`.
 
 Options:
 

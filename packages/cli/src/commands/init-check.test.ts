@@ -107,6 +107,12 @@ test.each<FrameworkCase>([
     if (siteBuild) {
       expect(config).toContain(`  site: {\n    build: '${siteBuild}',\n  },`)
       expect(out).toContain(`site.build: ${siteBuild}, a folder check does not look in by itself`)
+      // check, context and studio stop on a site.build folder that does not exist yet.
+      if (!build) {
+        expect(out).toContain(
+          `     check, context and studio read the built pages from ${siteBuild}, so run them after the build.`,
+        )
+      }
     } else {
       expect(config).not.toContain('site:')
     }
@@ -144,6 +150,26 @@ test('init writes the page routes that attach the Markdown already in content/ t
   // The site renders its Markdown already, so the steps start at the build.
   expect(out).toContain('Next steps:\n  1. Build the site: npm run build\n  2. Check')
   expect(out).not.toContain('contentbit adopt')
+})
+
+test('init reads MDX in content/ as Markdown of the site, and routes it', async () => {
+  const dir = await project(
+    { dependencies: { astro: '^6.0.0' } },
+    {
+      'content/blog/hello.mdx': post({ slug: 'hello', title: 'Hello' }),
+      'dist/index.html': page('Home'),
+      'dist/blog/hello/index.html': page('Hello'),
+    },
+  )
+
+  const { config, out } = await init(dir)
+
+  expect(existsSync(join(dir, 'content/example.md'))).toBe(false)
+  expect(existsSync(join(dir, 'content/related.md'))).toBe(false)
+  expect(existsSync(join(dir, 'src/pages/example.astro'))).toBe(false)
+  expect(out).toContain('links.routes: 1 of 1 Markdown files attach to built pages')
+  expect(config).toContain(`'content/blog': '/blog/{slug}',`)
+  expect(config).toContain(`  content: 'content/**/*.{md,mdx}',`)
 })
 
 test('init writes the default locale a build serves without a prefix', async () => {
@@ -315,6 +341,23 @@ test('--ci github pins the local pnpm major when package.json names no packageMa
   expect(workflow).toMatch(/- uses: pnpm\/action-setup@v6\n {8}with:\n {10}version: \d+\n/)
 })
 
+test('--ci github leaves the pnpm version to devEngines.packageManager', async () => {
+  const dir = await project(
+    {
+      devEngines: { packageManager: { name: 'pnpm', version: '^11.0.0' } },
+      scripts: { build: 'astro build' },
+    },
+    { 'pnpm-lock.yaml': '' },
+  )
+
+  await init(dir, ['--ci', 'github'])
+
+  const workflow = await readFile(join(dir, '.github/workflows/contentbit.yml'), 'utf8')
+  expect(workflow).toContain(
+    '      - uses: pnpm/action-setup@v6\n      - uses: actions/setup-node@v7',
+  )
+})
+
 test('--ci github without a build script checks the Markdown alone and says so', async () => {
   const dir = await project({}, { 'package-lock.json': '' })
 
@@ -350,12 +393,18 @@ test('--ci github never overwrites a workflow, and prints its steps instead', as
   expect(out).toContain("In CI, run it after the site's build, as the steps above do.")
 })
 
-test('--ci github prints the steps in a folder below the repository root', async () => {
+async function repoFolder(pkg: object, files: Record<string, string> = {}) {
   const repo = await mkdtemp(join(tmpdir(), 'cb-init-repo-'))
   await mkdir(join(repo, '.git'))
   const dir = join(repo, 'apps/web')
   await mkdir(dir, { recursive: true })
-  await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'web' }), 'utf8')
+  await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'web', ...pkg }), 'utf8')
+  for (const [name, content] of Object.entries(files)) await writeFile(join(dir, name), content)
+  return { repo, dir }
+}
+
+test('--ci github prints the steps in a folder below the repository root', async () => {
+  const { repo, dir } = await repoFolder({})
 
   const { out } = await init(dir, ['--ci', 'github'])
 
@@ -365,6 +414,30 @@ test('--ci github prints the steps in a folder below the repository root', async
     'GitHub reads workflows only at the repository root. Add these steps to a job there, with working-directory: apps/web',
   )
   expect(out).toContain('  - uses: actions/checkout@v7')
+  // With no lockfile in the folder, the lockfile setup-node caches from is the repository's.
+  expect(out).not.toContain('cache-dependency-path')
+})
+
+test('--ci github points the printed steps at the lockfile in a folder below the repository root', async () => {
+  const { dir } = await repoFolder({}, { 'package-lock.json': '' })
+
+  const { out } = await init(dir, ['--ci', 'github'])
+
+  expect(out).toContain(
+    '      cache: npm\n      cache-dependency-path: apps/web/package-lock.json\n',
+  )
+})
+
+test('--ci github points pnpm/action-setup at the package.json that pins pnpm below the repository root', async () => {
+  const { dir } = await repoFolder({ packageManager: 'pnpm@11.5.0' }, { 'pnpm-lock.yaml': '' })
+
+  const { out } = await init(dir, ['--ci', 'github'])
+
+  expect(out).toContain(`  - uses: pnpm/action-setup@v6
+    with:
+      package_json_file: apps/web/package.json
+  - uses: actions/setup-node@v7`)
+  expect(out).toContain('      cache-dependency-path: apps/web/pnpm-lock.yaml\n')
 })
 
 test('init rejects an unknown CI provider', async () => {
