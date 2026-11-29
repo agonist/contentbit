@@ -6,6 +6,7 @@ import {
   type ContentPageFacts,
   type ContentProjectFinding,
   type SeoBrief,
+  type SeoPage,
   type SeoProjectEvaluation,
 } from '@contentbit/core'
 
@@ -82,8 +83,8 @@ export interface PageContext {
     /** Every @type in the page's valid JSON-LD blocks, first occurrence first. */
     structuredData: string[]
   }
-  /** The source document's page facts. */
-  declared?: Pick<ContentPageFacts, 'title' | 'description' | 'type' | 'intent' | 'keywords'>
+  /** The source document's page facts, as the SEO config completes them when it has the page. */
+  declared?: DeclaredFacts
   words: number
   intro: string
   outline: RenderedHeading[]
@@ -118,6 +119,11 @@ export interface SiteContext {
   unlinked: PagePath[]
   templateFindings: SiteFinding[]
 }
+
+type DeclaredFacts = Pick<
+  ContentPageFacts,
+  'title' | 'description' | 'type' | 'intent' | 'keywords'
+>
 
 export type ContextTarget =
   | { kind: 'page'; page: BuiltPage }
@@ -182,7 +188,7 @@ export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
   const index = siteIndex(input)
   const { facts } = page
   const document = input.sources.pages.get(page.path)
-  const seoPage = document && input.seo?.pages.find(({ path }) => path === document.file)
+  const seoPage = document && seoPageOf(input, document)
   const linksIn: LinkIn[] = []
   forEachLinkBetweenPages(index, (from, link, to, anchor) => {
     if (to !== page) return
@@ -209,7 +215,7 @@ export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
         ...new Set(facts.structuredData.flatMap((block) => (block.valid ? block.types : []))),
       ],
     },
-    ...(document && { declared: declaredFacts(document.facts) }),
+    ...(document && { declared: declaredFacts(seoPage ?? document.facts) }),
     words: facts.words,
     intro: facts.intro,
     outline: facts.headings,
@@ -241,12 +247,13 @@ export function siteContext(input: ContextInput): SiteContext {
 
   const pages = input.site.pages.map((page): SiteContextPage => {
     const document = input.sources.pages.get(page.path)
+    const declared = document && (seoPageOf(input, document) ?? document.facts)
     return {
       path: page.path,
       ...(document && { source: document.file }),
       title: page.facts.title,
-      type: document?.facts.type,
-      primaryKeyword: document?.facts.keywords?.primary,
+      type: declared?.type,
+      primaryKeyword: declared?.keywords?.primary,
       words: page.facts.words,
       linksIn: linksIn.get(page)!,
     }
@@ -305,21 +312,26 @@ function pageUrl(path: PagePath, origin: string): string {
   return new URL(path.split('/').map(encodeURIComponent).join('/'), origin).href
 }
 
+function seoPageOf({ seo }: ContextInput, { file }: SourceDocument): SeoPage | undefined {
+  return seo?.pages.find(({ path }) => path === file)
+}
+
 function declaredFacts({
   title,
   description,
   type,
   intent,
   keywords,
-}: ContentPageFacts): PageContext['declared'] {
+}: DeclaredFacts): DeclaredFacts {
   return { title, description, type, intent, keywords }
 }
 
 /** Pages in different locales answer different searches, so they never compete for a keyword. */
-function declaredKeywords({ site, sources }: ContextInput): SiteContext['keywords'] {
+function declaredKeywords(input: ContextInput): SiteContext['keywords'] {
   const byKeyword = new Map<string, SiteContext['keywords'][number]>()
-  for (const { path } of site.pages) {
-    const facts = sources.pages.get(path)?.facts
+  for (const { path } of input.site.pages) {
+    const document = input.sources.pages.get(path)
+    const facts = document && (seoPageOf(input, document) ?? document.facts)
     const primary = facts?.keywords?.primary
     if (!facts || primary === undefined) continue
     const keyword = primary.trim().replace(/\s+/g, ' ')

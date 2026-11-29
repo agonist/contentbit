@@ -56,7 +56,7 @@ A page context has these parts:
 | Part | What it holds |
 | --- | --- |
 | Served | The title, meta description, canonical URL, language, robots directives, hreflang alternates, and structured data types of the built page. |
-| Declared | The frontmatter title, description, type, intent, and keywords of the page's Markdown file, when [`links.routes`](/docs/reference/configuration#page-routes) gives the file this page. |
+| Declared | The title, description, type, intent, and keywords of the page's Markdown file, when [`links.routes`](/docs/reference/configuration#page-routes) gives the file this page. The frontmatter gives them, and `contentbit.seo.config.ts` fills in what it leaves out, such as a type from `pageDefaults`. |
 | Outline | The text before the first heading, then every heading with its level, id, word count, and section text. The total counts the words of the page content. |
 | Links in | Every link on another page that points to this one, with its text and anchor. Content links are listed one by one. Links in the header, nav, aside, and footer are grouped by their text. |
 | Links out | The page's content links to other pages and what each one points to. |

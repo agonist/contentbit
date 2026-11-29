@@ -275,6 +275,33 @@ test('a page context carries the SEO brief of a source document whose SEO page h
   expect(pageContext(contextInput(), sourdough).contract).toBeUndefined()
 })
 
+test('the SEO config completes the declared facts and the site table, and frontmatter wins', () => {
+  const seo = evaluateSeoProject({
+    config: {
+      pageTypes: { guide: {}, recipe: {} },
+      pageDefaults: [{ pathPrefix: '/site/content/blog/', type: 'recipe', intent: 'cook' }],
+    },
+    files: documents.map(({ file, text }) => ({
+      path: file,
+      frontmatter: extractFrontmatter(text)?.data ?? {},
+      stats: analyzeDocument(text),
+    })),
+  })
+  const rye = site.pages.find(({ path }) => path === '/blog/rye/')!
+
+  expect(pageContext(contextInput({ seo }), rye).declared).toMatchObject({
+    type: 'recipe',
+    intent: 'cook',
+  })
+  expect(pageContext(contextInput({ seo }), sourdough).declared).toMatchObject({
+    type: 'guide',
+    intent: 'learn',
+  })
+  expect(
+    siteContext(contextInput({ seo })).pages.map(({ path, type }) => [path, type]),
+  ).toContainEqual(['/blog/rye/', 'recipe'])
+})
+
 test('a site context lists every page with its source, keyword, words and links in by placement', () => {
   const context = siteContext(contextInput())
 
