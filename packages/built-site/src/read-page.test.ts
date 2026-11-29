@@ -223,6 +223,20 @@ test('a link reads its text with the alt of the images inside it, and block elem
   ])
 })
 
+test('links set side by side keep their words apart, and code blocks are not section text', () => {
+  const facts = readRenderedPageFacts(
+    '<main><h2>Contents</h2><a href="#a">First part</a><a href="#b">Second part</a><p>Read <a href="/g">the guide</a>. Then run:</p><pre><code>npm run build</code></pre></main>',
+  )
+  expect(facts.headings).toStrictEqual([
+    {
+      level: 2,
+      text: 'Contents',
+      body: 'First part Second part Read the guide. Then run:',
+      words: 10,
+    },
+  ])
+})
+
 test('a heading inside a layout landmark does not end the section around it', () => {
   const facts = readRenderedPageFacts(
     '<header><h1>Site</h1></header><main><p>Before the title.</p><h1>Title</h1><p>One two</p><aside><h2>Related</h2><p>Skipped</p></aside><p>three.</p><script>var x = "not text"</script></main><footer><p>Footer</p></footer>',

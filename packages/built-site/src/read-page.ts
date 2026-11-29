@@ -29,8 +29,8 @@ const LANDMARK_ROLES = new Map<string, Landmark>([
 ])
 const HIDDEN_TEXT_TAGS = new Set(['head', 'title', 'script', 'style', 'template', 'noscript'])
 // Text runs on across these; every other element starts and ends a run, as a browser lays it out.
+// A link is inline too, but menus and tables of contents set links side by side as blocks.
 const INLINE_TAGS = new Set([
-  'a',
   'abbr',
   'b',
   'bdi',
@@ -59,6 +59,8 @@ const INLINE_TAGS = new Set([
 ])
 const WHITESPACE = /[\t\n\f\r ]+/
 const WHITESPACE_RUNS = /[\t\n\f\r ]+/g
+const WORD_START = /^[\p{L}\p{N}]/u
+const WORD_END = /[\p{L}\p{N}]$/u
 
 interface Frame {
   name: string
@@ -100,9 +102,14 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
 
   const capture = (finish: Capture['finish'], alts = false) =>
     captures.push({ depth: stack.length - 1, parts: [], alts, finish })
+  let linkEdge = false
   const breakText = () => {
     for (const open of captures) if (open.parts.at(-1) !== ' ') open.parts.push(' ')
     if (sectionParts.at(-1) !== ' ') sectionParts.push(' ')
+  }
+  const append = (parts: string[], text: string) => {
+    if (linkEdge && WORD_START.test(text) && WORD_END.test(parts.at(-1) ?? '')) parts.push(' ')
+    parts.push(text)
   }
   const closeSection = () => {
     const body = collapseWhitespace(sectionParts.join(''))
@@ -126,10 +133,15 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
           landmark,
           visible,
           svg: name === 'svg' || (parent?.svg ?? false),
-          content: visible && !(landmark && LAYOUT_LANDMARKS.has(landmark)),
+          content:
+            visible &&
+            name !== 'pre' &&
+            (parent?.content ?? true) &&
+            !(landmark && LAYOUT_LANDMARKS.has(landmark)),
           heading: level !== undefined || (parent?.heading ?? false),
         }
-        if (!INLINE_TAGS.has(name)) breakText()
+        if (name === 'a') linkEdge = true
+        else if (!INLINE_TAGS.has(name)) breakText()
         stack.push(frame)
         if (attribs.id) ids.add(attribs.id)
 
@@ -193,10 +205,11 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
         }
       },
       ontext(text) {
-        for (const open of captures) open.parts.push(text)
+        for (const open of captures) append(open.parts, text)
         const frame = stack.at(-1)
+        if ((frame?.content ?? true) && !frame?.heading) append(sectionParts, text)
+        linkEdge = false
         if (!(frame?.visible ?? true)) return
-        if ((frame?.content ?? true) && !frame?.heading) sectionParts.push(text)
         for (let index = 0; index < text.length; index++) {
           if (isWhitespace(text.charCodeAt(index))) {
             pendingSpace = facts.textLength > 0
@@ -208,7 +221,8 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
       },
       onclosetag(name) {
         stack.pop()
-        if (!INLINE_TAGS.has(name)) breakText()
+        if (name === 'a') linkEdge = true
+        else if (!INLINE_TAGS.has(name)) breakText()
         const open = captures.at(-1)
         if (open?.depth === stack.length) {
           captures.pop()
