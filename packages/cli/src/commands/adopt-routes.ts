@@ -106,6 +106,38 @@ function localeOptions(
   ]
 }
 
+/** The `links` fields of a proposal, as lines inside a contentbit config's `links: {`. */
+export function pageRoutesConfig({
+  defaultLocale,
+  prefixDefaultLocale,
+  routes,
+}: Pick<PageRouteProposal, 'defaultLocale' | 'prefixDefaultLocale' | 'routes'>): string[] {
+  const lines: string[] = []
+  if (prefixDefaultLocale === false && defaultLocale !== undefined) {
+    lines.push(
+      `    defaultLocale: ${singleQuoted(defaultLocale)},`,
+      '    prefixDefaultLocale: false,',
+    )
+  }
+  if (routes.length > 0) {
+    lines.push(
+      '    routes: {',
+      ...routes.map(({ dir, pattern }) => `      ${singleQuoted(dir)}: ${singleQuoted(pattern)},`),
+      '    },',
+    )
+  }
+  return lines
+}
+
+/** A `site.build` folder, as lines inside `defineContentConfig({`. */
+export function siteBuildConfig(build: string): string[] {
+  return ['  site: {', `    build: ${singleQuoted(build)},`, '  },']
+}
+
+export function singleQuoted(value: string): string {
+  return `'${value.replaceAll("'", "\\'")}'`
+}
+
 function planRoutes(dir: ContentDir, inference: Inference): Plan {
   const single = bestRoute(dir.path, dir.allFiles, inference)
   if (dir.children.length === 0 || single.attached === dir.allFiles.length) return single

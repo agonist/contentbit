@@ -18,7 +18,14 @@ import { color, displayPath, formatRows, section } from '../cli-format.js'
 import { resolveContentCommandConfig } from '../command-config.js'
 import { loadContentProject } from '../content-project.js'
 import { buildCommand, buildFolders, detectBuildFolder, readBuild } from '../load-site.js'
-import { proposePageRoutes, type PageRouteProposal, type RouteFile } from './adopt-routes.js'
+import {
+  pageRoutesConfig,
+  proposePageRoutes,
+  siteBuildConfig,
+  singleQuoted,
+  type PageRouteProposal,
+  type RouteFile,
+} from './adopt-routes.js'
 
 const DEFAULT_ADOPT_GLOBS = ['content/**/*.{md,mdx}']
 const ADOPTION_SCHEMA_VERSION = 'contentbit.adoption.v1'
@@ -311,27 +318,13 @@ function stringValue(value: unknown): string | undefined {
 function contentbitConfigProposal(
   globs: string[],
   resolve: LinkResolveMode,
-  { routes, defaultLocale, prefixDefaultLocale }: PageRoutesReport,
+  pageRoutes: PageRoutesReport,
   build: string | undefined,
 ): string {
   const content =
     globs.length === 1 ? singleQuoted(globs[0]) : `[${globs.map(singleQuoted).join(', ')}]`
-  const links = [`    resolve: '${resolve}',`]
-  if (prefixDefaultLocale === false && defaultLocale !== undefined) {
-    links.push(
-      `    defaultLocale: ${singleQuoted(defaultLocale)},`,
-      '    prefixDefaultLocale: false,',
-    )
-  }
-  if (routes.length > 0) {
-    links.push(
-      '    routes: {',
-      ...routes.map(({ dir, pattern }) => `      ${singleQuoted(dir)}: ${singleQuoted(pattern)},`),
-      '    },',
-    )
-  }
-  const site =
-    build === undefined ? [] : ['  site: {', `    build: ${singleQuoted(build)},`, '  },']
+  const links = [`    resolve: '${resolve}',`, ...pageRoutesConfig(pageRoutes)]
+  const site = build === undefined ? [] : siteBuildConfig(build)
   return `import { defineContentConfig } from '@contentbit/core'
 
 export default defineContentConfig({
@@ -370,10 +363,6 @@ ${pageTypes}
   pages: {},
 })
 `
-}
-
-function singleQuoted(value: string): string {
-  return `'${value.replaceAll("'", "\\'")}'`
 }
 
 function formatAdoptionReport(report: AdoptionReport): string {
