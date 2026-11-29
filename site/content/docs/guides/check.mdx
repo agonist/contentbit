@@ -209,6 +209,30 @@ page facts of a page are in
 build. Without a build, `input` has `kind` `none` and the folders `check`
 searched, and `pages` is empty.
 
+## Run it in CI
+
+Run `check` after the site's build, so it reads the pages you ship. The
+`content:check` script that `contentbit init` adds runs it.
+`contentbit init --ci github` writes `.github/workflows/contentbit.yml`, a job
+that installs with the project's package manager, runs the `build` script, and
+runs `content:check`:
+
+```yaml
+- uses: actions/checkout@v7
+- uses: actions/setup-node@v7
+  with:
+    node-version: 24
+    cache: npm
+- run: npm ci
+- name: Build the site
+  run: npm run build
+- name: Check the built pages and the Markdown
+  run: npm run content:check
+```
+
+`init` never overwrites a workflow file. When one exists, or when the project is
+not at the root of its git repository, it prints these steps for you to add.
+
 ## Exit codes
 
 - `0` when there are no errors.

@@ -4,6 +4,7 @@ import {
   contentPageUrlResolver,
   normalizeRoute,
   type ContentPageFacts,
+  type LinkResolveMode,
   type LinkResolverOptions,
 } from '@contentbit/core'
 import { siteSources, type BuiltSite, type PagePath } from '@contentbit/built-site'
@@ -104,6 +105,41 @@ function localeOptions(
     { defaultLocale },
     ...unprefixed.map((locale) => ({ defaultLocale: locale, prefixDefaultLocale: false })),
   ]
+}
+
+export function linksConfig({
+  resolve,
+  defaultLocale,
+  prefixDefaultLocale,
+  routes,
+}: { resolve?: LinkResolveMode } & Pick<
+  PageRouteProposal,
+  'defaultLocale' | 'prefixDefaultLocale' | 'routes'
+>): string[] {
+  const fields: string[] = []
+  if (resolve !== undefined) fields.push(`    resolve: ${singleQuoted(resolve)},`)
+  if (prefixDefaultLocale === false && defaultLocale !== undefined) {
+    fields.push(
+      `    defaultLocale: ${singleQuoted(defaultLocale)},`,
+      '    prefixDefaultLocale: false,',
+    )
+  }
+  if (routes.length > 0) {
+    fields.push(
+      '    routes: {',
+      ...routes.map(({ dir, pattern }) => `      ${singleQuoted(dir)}: ${singleQuoted(pattern)},`),
+      '    },',
+    )
+  }
+  return fields.length === 0 ? [] : ['  links: {', ...fields, '  },']
+}
+
+export function siteBuildConfig(build: string): string[] {
+  return ['  site: {', `    build: ${singleQuoted(build)},`, '  },']
+}
+
+export function singleQuoted(value: string): string {
+  return `'${value.replaceAll("'", "\\'")}'`
 }
 
 function planRoutes(dir: ContentDir, inference: Inference): Plan {

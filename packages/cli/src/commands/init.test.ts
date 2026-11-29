@@ -50,7 +50,7 @@ test('init scaffolds a react project non-interactively', async () => {
   expect(blockComponents).toContain('defineBlockComponent(quote')
   expect(blockComponents).not.toContain(' as ')
   await expect(readFile(join(dir, 'contentbit.config.ts'), 'utf8')).resolves.toContain(
-    "content: 'content/**/*.md'",
+    "content: 'content/**/*.{md,mdx}'",
   )
   await expect(readFile(join(dir, 'contentbit-guide.md'), 'utf8')).resolves.toContain(':::callout')
 
@@ -206,8 +206,8 @@ test('init is idempotent and never overwrites existing files', async () => {
   await expect(readFile(join(dir, 'content/example.md'), 'utf8')).resolves.toBe(
     'edited by the user\n',
   )
-  expect(io.out.join('\n')).toContain('skipped: content/example.md')
-  expect(io.out.join('\n')).toContain('skipped: content/related.md')
+  expect(io.out.join('\n')).toContain('skipped: contentbit.config.ts')
+  expect(io.out.join('\n')).toContain('skipped: blocks/registry.ts')
 })
 
 test('the scaffolded content validates against the scaffolded registry', async () => {

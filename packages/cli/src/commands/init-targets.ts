@@ -10,13 +10,15 @@ type ScaffoldFile = [path: string, content: string]
 
 export interface InitTargetPlan {
   files: ScaffoldFile[]
-  nextSteps: string[]
+  render: string[]
+  extras: string[]
 }
 
 interface InitTargetContext {
   cwd: string
   deps: Record<string, string>
   md: Md
+  examples: boolean
   noPage: boolean
   noStyled: boolean
   installStyledPack: (pack: string) => Promise<boolean>
@@ -217,9 +219,19 @@ const registry = createBlockRegistry().use(genericBlocks()).use(customBlocks)
 const document = assertValidDocument(compileDocument(source, registry), 'content/example.md')
 ---
 
-<main style="max-width: 42rem; margin: 0 auto; padding: 3rem 1.5rem;">
-  <${renderer} document={document} components={{ quote: QuoteBlock }} />
-</main>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Hello, Content Blocks</title>
+    <meta name="description" content="An example page that renders validated Markdown blocks." />
+  </head>
+  <body>
+    <main style="max-width: 42rem; margin: 0 auto; padding: 3rem 1.5rem;">
+      <${renderer} document={document} components={{ quote: QuoteBlock }} />
+    </main>
+  </body>
+</html>
 `
 }
 
@@ -251,16 +263,19 @@ async function createReactPlan(ctx: InitTargetContext): Promise<InitTargetPlan> 
     files.push([layout.pagePath, layout.framework === 'tanstack' ? TANSTACK_PAGE : NEXT_PAGE])
   }
 
-  const nextSteps =
+  const render =
     !ctx.noPage && layout.pagePath
-      ? ['  2. Start the dev server and open /example to see the article rendered.']
+      ? ['Start the dev server and open /example to see the article rendered.']
       : [
-          '  2. Render it: import { Content } from "./components/content-blocks"',
-          '     <Content source={...content/example.md as a string} />',
+          'Render it: import { Content } from "./components/content-blocks"',
+          '<Content source={...a Markdown file as a string} />',
         ]
-  nextSteps.push('  3. Styled components: pnpm dlx shadcn@latest add @contentbit/generic-pack')
 
-  return { files, nextSteps }
+  return {
+    files,
+    render,
+    extras: ['Styled components: pnpm dlx shadcn@latest add @contentbit/generic-pack'],
+  }
 }
 
 async function createAstroPlan(ctx: InitTargetContext): Promise<InitTargetPlan> {
@@ -273,19 +288,17 @@ async function createAstroPlan(ctx: InitTargetContext): Promise<InitTargetPlan> 
 
   if (!ctx.noPage) files.push(['src/pages/example.astro', astroPage(styled)])
 
-  const nextSteps = ctx.noPage
-    ? [
-        '  2. Wire content/ into your Astro content collection and render it with @contentbit/astro.',
-      ]
-    : ['  2. Start the dev server and open /example to see the article rendered.']
-  nextSteps.push(
-    '  3. Production Astro reference: https://github.com/agonist/astro-speedrun-seo',
-    '  4. Styled components: pnpm dlx shadcn@latest add @contentbit/astro-pack',
-  )
-
   return {
     files,
-    nextSteps,
+    render: [
+      ctx.noPage
+        ? 'Wire content/ into your Astro content collection and render it with @contentbit/astro.'
+        : 'Start the dev server and open /example to see the article rendered.',
+    ],
+    extras: [
+      'Production Astro reference: https://github.com/agonist/astro-speedrun-seo',
+      'Styled components: pnpm dlx shadcn@latest add @contentbit/astro-pack',
+    ],
   }
 }
 
@@ -298,9 +311,10 @@ export const TARGET_ADAPTERS: Record<Target, InitTargetAdapter> = {
   markdown: {
     markdownChoices: ['none'],
     runtimeDependencies: () => runtimeWith(),
-    createPlan: async () => ({
+    createPlan: async ({ examples }) => ({
       files: [],
-      nextSteps: ['  2. Render it: contentbit render content/example.md'],
+      render: [`Render it: contentbit render content/${examples ? 'example' : '<file>'}.md`],
+      extras: [],
     }),
   },
   astro: {
@@ -309,6 +323,18 @@ export const TARGET_ADAPTERS: Record<Target, InitTargetAdapter> = {
     runtimeDependencies: () => runtimeWith('@contentbit/astro'),
     createPlan: createAstroPlan,
   },
+}
+
+/** Each framework's default static output folder. Next writes `out` only with `output: 'export'`. */
+const FRAMEWORK_BUILDS: Array<[dependency: string, folder: string]> = [
+  ['astro', 'dist'],
+  ['next', 'out'],
+  ['@tanstack/react-start', 'dist/client'],
+  ['@11ty/eleventy', '_site'],
+]
+
+export function frameworkBuildFolder(deps: Record<string, string>): string | undefined {
+  return FRAMEWORK_BUILDS.find(([dependency]) => dependency in deps)?.[1]
 }
 
 export function detectTarget(deps: Record<string, string>): Target {

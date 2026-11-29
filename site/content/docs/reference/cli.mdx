@@ -55,8 +55,28 @@ Scaffold packages, starter content, a block registry, renderer files, scripts,
 and agent instructions.
 
 ```bash
-contentbit init [-t react|markdown|astro] [--md <library>] [-y] [--seo]
+contentbit init [-t react|markdown|astro] [--md <library>] [-y] [--seo] [--ci github]
 ```
+
+`init` sets the new `contentbit.config.ts` up for `check`:
+
+- It finds the build folder where the framework writes it, or the folder that
+  `check` detects. Astro writes `dist`, a Next.js static export writes `out`,
+  TanStack Start writes `dist/client`, and Eleventy writes `_site`. It writes
+  `site.build` only when `check` would not find that folder by itself.
+- When a build already exists, it writes the `links.routes`, and the
+  `defaultLocale` and `prefixDefaultLocale` fields, that
+  [`adopt`](#adopt) proposes for the Markdown in `content/`. With no build, the
+  config gets no routes, and the next steps say to build the site and run
+  `contentbit adopt`.
+- It adds a `content:check` script that runs `contentbit check`. Run it after
+  the site's build in CI. `--ci github` writes that job to
+  `.github/workflows/contentbit.yml`.
+
+When `content/` already holds Markdown or MDX, `init` adds no example content
+and no example page. Among a site's own content they would become pages its
+build does not have, or posts it publishes. The new config reads
+`content/**/*.{md,mdx}`.
 
 Options:
 
@@ -71,6 +91,7 @@ Options:
 | `--no-styled` | Skip styled component pack setup. |
 | `--no-agents` | Skip `AGENTS.md` and Claude Code skills. |
 | `--seo` | Scaffold `contentbit.seo.config.ts`. |
+| `--ci github` | Write a GitHub Actions workflow that installs, builds the site with its `build` script and runs `content:check`. `init` never overwrites an existing workflow file. It prints the steps to add instead. |
 
 ## check
 
