@@ -32,7 +32,7 @@ validate content structure and internal links before publishing. Content stays
 portable Markdown and renders in React, Astro, or plain Markdown.
 
 - **Model page families** with required frontmatter, sections, blocks, and links.
-- **Brief every page** before its Markdown file exists.
+- **Give agents each page's context**: what it serves, its links, and its contract.
 - **Give agents live rules** from the same contracts and block registry the CLI checks.
 - **Check the built site** and its Markdown with one command and strict CI exit codes.
 - **Publish anywhere** through React, Astro, or plain Markdown adapters.
@@ -49,10 +49,11 @@ creates the project and SEO configs, wires starter content and a rendered
 guide, and installs agent instructions. In Astro projects the example is
 self-contained and leaves existing content collections untouched.
 
-Plan a page, give the brief to a writer or agent, and run the publishing gate:
+Build the site, give a page's context to a writer or agent, and run the
+publishing gate:
 
 ```bash
-contentbit brief <key-or-slug>       # agent-ready writing contract
+contentbit context <page>            # the built page, its links, and its contract
 contentbit check --strict-seo        # built pages, content, structure, and link gate
 pnpm run studio                      # preview briefs, pages, links, and findings
 ```
@@ -60,7 +61,7 @@ pnpm run studio                      # preview briefs, pages, links, and finding
 Or ask the installed coding-agent integration to run the loop:
 
 ```text
-write the planned <page-key> page from its contentbit brief
+rewrite the <page> page to meet its contentbit contract
 ```
 
 Only need structured Markdown and rendering? Run `contentbit init` without
@@ -108,8 +109,8 @@ export default defineSeoConfig({
 })
 ```
 
-The page can be briefed before it exists. Once written, `contentbit check`
-checks the live file against the plan and reports exactly what needs repair.
+Once the page is written and built, `contentbit check` checks it against the
+plan and reports exactly what needs repair.
 
 ## Structured Markdown underneath
 
@@ -140,7 +141,8 @@ validation, docs, and prompts stay together.
 After `init --seo`, your agent has a short, repeatable writing loop:
 
 1. Read `contentbit.config.ts` for the content glob, registry, links, and SEO setup.
-2. Run `contentbit brief <key-or-slug>` for the target page contract.
+2. Run `contentbit context <page>` for an existing page and its contract, or
+   `contentbit context` for the site to pick link targets.
 3. Run `contentbit instructions --audience llm` for the live block guide.
 4. Write plain Markdown, using blocks only when the guide says they fit.
 5. Run `contentbit check --strict-seo` and repair findings until it exits 0.
@@ -167,8 +169,7 @@ custom blocks are picked up automatically. See the
 | `AGENTS.md`           | Compact instructions for Codex, Cursor, Copilot, and other agents  |
 | `.claude/skills/*`    | Claude Code author/audit skills when `.claude` is present          |
 | `content:check`       | Checks the built pages and the content with `contentbit check`     |
-| `contentbit brief`    | Prints an agent-ready SEO brief for an existing or planned page    |
-| `contentbit snapshot` | Prints a portable, JSON-safe project read model for remote adapters |
+| `content:context`     | Prints the built pages, their links, and contracts for an agent    |
 | `studio`              | Read-only browser for previews, stats, links, keywords, and health |
 | `/example`            | Rendered route when the detected framework supports it             |
 
@@ -203,9 +204,9 @@ aliases:
 ---
 ```
 
-`contentbit links "content/**/*.md"` builds `.contentbit/link-index.json` with
-resolved links and backlinks. `contentbit validate` runs link checks when files
-declare slugs, and `contentbit links --fix` can rewrite stale alias references.
+`contentbit validate` checks every `linksTo` target when files declare slugs,
+and aliases keep old slugs resolving. After a build, `contentbit context` lists
+every page's links in and out, as the built pages render them.
 Read the [internal linking guide](https://contentbit.dev/docs/guides/internal-linking).
 
 ## Programmatic SEO Contracts
@@ -213,13 +214,15 @@ Read the [internal linking guide](https://contentbit.dev/docs/guides/internal-li
 Create `contentbit.seo.config.ts` with reusable page-type contracts and planned
 pages, or let `contentbit init --seo` scaffold a starter. When that file exists,
 `contentbit check` reports SEO contract findings with the other findings,
-Studio shows a read-only Brief view for each planned or existing page, and
-`contentbit brief <key-or-slug>` prints the structure, links, required blocks,
-and acceptance checks an agent should satisfy before publishing. See the
+Studio shows a read-only Brief view for each page, and
+`contentbit context <page>` prints its contract: the structure, links, required
+blocks, and acceptance checks an agent should satisfy before publishing. The
+link minimums count content links on the built pages. See the
 [programmatic SEO workflow](https://contentbit.dev/docs/guides/programmatic-seo).
 
 Without an agent, the same loop is ordinary CLI-assisted writing: print the
-brief, write the Markdown, run `check`, inspect the page in Studio, and publish.
+page's context, write the Markdown, build, run `check`, inspect the page in
+Studio, and publish.
 
 ## Packages
 
@@ -230,7 +233,7 @@ brief, write the Markdown, run `check`, inspect the page in Studio, and publish.
 | [`@contentbit/react`](https://www.npmjs.com/package/@contentbit/react)          | React renderer                                                 |
 | [`@contentbit/astro`](https://www.npmjs.com/package/@contentbit/astro)          | Astro renderer                                                 |
 | [`@contentbit/studio`](https://www.npmjs.com/package/@contentbit/studio)        | Local read-only content studio                                 |
-| [`contentbit`](https://www.npmjs.com/package/contentbit)                        | CLI: init, check, validate, studio, stats, links, render        |
+| [`contentbit`](https://www.npmjs.com/package/contentbit)                        | CLI: init, check, context, validate, studio, render             |
 
 ## Explore
 

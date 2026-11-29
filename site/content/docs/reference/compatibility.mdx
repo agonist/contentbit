@@ -27,7 +27,7 @@ implementation details, even when included in a package. `@contentbit/project`
 is internal and is not a published dependency for consumers.
 
 Studio's local HTTP routes support its own dashboard. They are not a stable
-integration interface; use `contentbit snapshot` for portable project data.
+integration interface; use `contentbit context --json` for portable site data.
 Renderer HTML structure and styling can evolve while documented props and
 rendering behavior remain compatible. Styled packs copied from the registry
 become your project's source files; package updates do not update those copies.
@@ -63,6 +63,14 @@ same release version.
   `CB_MARKDOWN_ANCHOR_UNRESOLVED`. `check` reports these problems from the
   built pages as `CB_PAGE_H1_MISSING`, `CB_LINK_PAGE_MISSING`, and
   `CB_LINK_ANCHOR_MISSING`.
+- `contentbit context` replaces `contentbit links`, `stats`, `snapshot`, and
+  `brief`, which now exit 2 and name it. `@contentbit/core` no longer exports
+  `buildLinkIndex`, `validateLinks`, `serializeLinkIndex`,
+  `aliasReplacementsForPage`, or `linkGraphSummary`.
+- For a Markdown file with a built page, the SEO config's link minimums count
+  content links on the built pages and report `CB_PAGE_LINK_REQUIRED`,
+  `CB_PAGE_OUTGOING_LINKS_MIN`, and `CB_PAGE_INCOMING_LINKS_MIN` in place of the
+  `CB_SEO_` codes.
 - `content` is optional in the Contentbit config, which gains a `site` section.
 
 The [v2 upgrade notes](/docs/maintainers/v2-upgrade) explain the migration.
@@ -89,9 +97,8 @@ Path rules are part of the contract:
 - An explicit `--seo-config` overrides a configured `seo: false`.
   An explicit `--no-seo`, where supported, takes precedence over both.
 
-Command-specific behavior remains distinct: Brief can describe a planned page
-before content files exist; commands that require existing files report empty
-matches as an input error. Stats with `--no-validate` does not load a registry.
+Command-specific behavior remains distinct: commands that require existing
+files report empty matches as an input error.
 
 ## Diagnostics and JSON
 
@@ -105,9 +112,10 @@ These outputs carry an explicit format identifier:
 | Output | `schemaVersion` |
 | --- | --- |
 | `contentbit check --json` | `contentbit.site-check.v1` |
-| `contentbit snapshot` | `contentbit.project-snapshot.v1` |
+| `contentbit context <target> --json` | `contentbit.page-context.v1` |
+| `contentbit context --json` | `contentbit.site-context.v1` |
 | `contentbit adopt --json` | `contentbit.adoption.v1` |
-| `contentbit brief <target> --json` | `contentbit.seo.brief.v1` |
+| Core SEO brief, the `contract` of a page context | `contentbit.seo.brief.v1` |
 | Core SEO evaluation | `contentbit.seo.v1` |
 
 Consumers should check `schemaVersion`, tolerate unknown fields, and handle new
@@ -115,15 +123,10 @@ diagnostic codes. An incompatible format requires a new identifier and a major
 package release unless the new format is separately opt-in and the old one
 remains available.
 
-Stats and the serialized link index do not currently have a `schemaVersion`
-field. Their documented fields still follow package semantic
-versioning. Stats returns an object for one file and an array for multiple files;
-do not assume one shape for both cases. See the [CLI reference](/docs/reference/cli)
-for command-specific outputs and exit behavior.
+See the [CLI reference](/docs/reference/cli) for command-specific outputs and
+exit behavior.
 
-A content project snapshot excludes raw Markdown, processed documents, registries,
-and absolute source paths. Its content hashes reflect source bytes. Discovered
-page facts carry provenance and confidence: exact authored facts take precedence,
+Discovered page facts carry provenance and confidence: exact authored facts take precedence,
 while inferred facts are suggestions whose heuristics can improve in compatible
 releases. Files outside the configured project root keep authored family and
 locale facts; Contentbit does not guess those facts from machine directories.

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "pnpm lint && pnpm format:check && pnpm content:check && pnpm content:links && pnpm typecheck && pnpm build && pnpm smoke",
+    "check": "pnpm lint && pnpm format:check && pnpm content:check && pnpm typecheck && pnpm build && pnpm smoke",
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
@@ -14,7 +14,7 @@
     "format:check": "oxfmt --check .",
     "typecheck": "astro check",
     "content:check": "contentbit validate \"content/**/*.md\" --registry ./blocks/registry.ts",
-    "content:links": "contentbit links \"content/**/*.md\"",
+    "content:context": "contentbit context",
     "studio": "contentbit studio \"content/**/*.md\" --registry ./blocks/registry.ts",
     "smoke": "node ../../scripts/starter-smoke.mjs astro"
   },

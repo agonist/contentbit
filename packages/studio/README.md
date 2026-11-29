@@ -34,8 +34,7 @@ it finds `components.tsx`, `components.ts`, `preview.tsx`, `preview.ts`,
 also looks for copied `components/content-blocks/content-renderer.tsx` files and
 uses their exported `styledComponents`.
 
-Studio is intentionally read-only in v1. It does not edit source files, write
-`.contentbit/link-index.json`, or run `contentbit links --fix`.
+Studio is intentionally read-only. It does not edit source files.
 
 CLI options:
 

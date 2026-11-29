@@ -3,8 +3,8 @@ title: CLI reference
 description: Commands, options, shared flags, and exit behavior for the contentbit CLI.
 ---
 
-Use `contentbit` for project setup, site checks, validation, rendering,
-internal-link indexes, generated authoring docs, and LLM-agent integration.
+Use `contentbit` for project setup, site checks, page context for agents,
+validation, rendering, generated authoring docs, and LLM-agent integration.
 
 Put shared project settings in `contentbit.config.ts`:
 
@@ -26,8 +26,8 @@ globs so your shell does not expand them before contentbit receives them:
 contentbit validate "content/**/*.md" --registry ./blocks/registry.ts
 ```
 
-Without a config, `validate`, `studio`, and `links` retain backward
-compatibility by reading the matching script in the nearest `package.json`.
+Without a config, `validate` and `studio` retain backward compatibility by
+reading the matching script in the nearest `package.json`.
 `check` reads Markdown only from the config's `content`.
 
 ## Commands
@@ -43,14 +43,11 @@ contentbit <command> [options]
 | `check` | Check the built pages and the Markdown content of a site. |
 | `context` | Print what a built page or the site serves, says, and links. |
 | `validate` | Check block syntax, block schemas, and internal links. |
-| `brief` | Print an agent-ready SEO brief. |
 | `studio` | Open the local read-only content dashboard. |
-| `stats` | Print document stats as JSON. |
 | `render` | Render one file to plain Markdown. |
 | `instructions` | Print generated LLM or human authoring instructions. |
 | `docs` | Print generated human block docs. |
 | `agents` | Install or refresh coding-agent guidance. |
-| `links` | Build or fix the internal-link index. |
 
 ## init
 
@@ -87,6 +84,13 @@ contentbit check [folder] [--origin <url>] [--strict] [--json] [--watch]
 first of `dist/client`, `dist`, `out`, `build`, and `public` that has an
 `index.html`. When the config lists `content`, it also runs the Markdown
 checks on those files. It needs a build folder, Markdown files, or both.
+
+With an SEO config, `check` holds each page to its page type. For a Markdown
+file with a built page, `requiredLinksTo`, `minOutgoingLinks`, and
+`minIncomingLinks` count content links between built pages, not links in the
+header, nav, aside, or footer, and report `CB_PAGE_LINK_REQUIRED`,
+`CB_PAGE_OUTGOING_LINKS_MIN`, and `CB_PAGE_INCOMING_LINKS_MIN`. A file with no
+built page keeps the Markdown findings, which count frontmatter `linksTo`.
 
 Options:
 
@@ -149,6 +153,16 @@ Exit codes:
 Use [Give an agent a page's context](/docs/guides/context) for workflow
 guidance.
 
+`context` replaces four commands that 2.0 removed. Each now exits 2 and names
+its replacement:
+
+| Removed | Use |
+| --- | --- |
+| `contentbit links` | `contentbit context`, which lists every page's links in and out. |
+| `contentbit stats` | `contentbit context`, which gives each page's outline and words. |
+| `contentbit snapshot` | `contentbit context --json`. |
+| `contentbit brief <key-or-slug>` | `contentbit context <page>`, which carries the brief as its contract. |
+
 ## validate
 
 Check content and print `file:line:col` diagnostics.
@@ -198,29 +212,6 @@ baseline before enforcing it. See [Adopt an existing content library](/docs/guid
 | `--dry-run` | Explicitly confirm the report-only workflow; adoption is always read-only. |
 | `--json` | Print stable machine-readable JSON. |
 
-## brief
-
-Print a page brief from `contentbit.seo.config.ts`, existing content, or both.
-
-```bash
-contentbit brief <key-or-slug> [globs...] [--json]
-```
-
-Options:
-
-| Option | Meaning |
-| --- | --- |
-| `--registry <module>` | Load custom blocks before checking required blocks. |
-| `--no-generic-blocks` | Do not load the generic block pack first. |
-| `--seo-config <module>` | Use a non-default SEO config file. |
-| `--json` | Print machine-readable JSON. |
-| Link resolver options | See [Shared link options](#shared-link-options). |
-
-Targets resolve by page `key` first, then by `slug`, then by internal page id.
-Use [SEO briefs and contracts](/docs/guides/seo-briefs) for config details and
-[Programmatic SEO workflows](/docs/guides/programmatic-seo) for the full
-writing loop.
-
 ## studio
 
 Open the local read-only dashboard for previews, diagnostics, links, backlinks,
@@ -247,25 +238,6 @@ Options:
 Use [Content Studio](/docs/guides/studio) for workflow guidance. When an SEO
 config is loaded, document pages also include a read-only Brief view with
 copy/download actions for Markdown and JSON.
-
-## stats
-
-Print raw document stats as JSON.
-
-```bash
-contentbit stats <globs...> [--registry <module.ts>]
-```
-
-Options:
-
-| Option | Meaning |
-| --- | --- |
-| `--registry <module>` | Include validation summaries from this registry. |
-| `--no-generic-blocks` | Do not load the generic block pack first. |
-| `--no-validate` | Analyze Markdown only, without loading a registry. |
-
-One matched file prints one JSON object. Multiple files print an array. No
-matched files is a command input error.
 
 ## render
 
@@ -342,25 +314,6 @@ Options:
 `AGENTS.md` is updated between `<!-- contentbit:start -->` and
 `<!-- contentbit:end -->` markers. Content outside those markers is left alone.
 
-## links
-
-Build `.contentbit/link-index.json` from frontmatter slugs, aliases, and
-`linksTo` values.
-
-```bash
-contentbit links [globs...] [--fix] [--out <file>]
-```
-
-Options:
-
-| Option | Meaning |
-| --- | --- |
-| `--fix` | Rewrite stale alias references inside `linksTo`. |
-| `--out <file>` | Write the index somewhere other than `.contentbit/link-index.json`. |
-| Link resolver options | See [Shared link options](#shared-link-options). |
-
-`--fix` is narrow. It only rewrites `linksTo` values that point at known aliases.
-
 ## Shared registry options
 
 Commands that validate or render blocks load the generic block pack by default.
@@ -375,8 +328,8 @@ block set, including generic names such as `callout` or `comparison`.
 
 ## Shared link options
 
-`check`, `validate`, `brief`, `studio`, and `links` accept the same internal
-link resolver options:
+`check`, `validate`, and `studio` accept the same internal link resolver
+options:
 
 | Option | Meaning |
 | --- | --- |

@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "content:check": "contentbit check",
-    "content:brief": "contentbit brief",
+    "content:context": "contentbit context",
     "studio": "contentbit studio"
   },
   "dependencies": {

@@ -9,7 +9,6 @@ LLM-agent instructions.
 ```bash
 pnpm install
 pnpm run content:check
-pnpm run content:links
 pnpm run studio
 ```
 

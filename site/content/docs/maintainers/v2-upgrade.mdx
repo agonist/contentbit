@@ -1,12 +1,13 @@
 ---
 title: v2 upgrade notes
-description: What changes from Contentbit 1.x to 2.0, and how to move a project from doctor to check.
+description: What changes from Contentbit 1.x to 2.0, and how to move a project from doctor to check and onto context.
 ---
 
 Contentbit 2.0 makes `contentbit check` the one command that checks a site. It
 reads the pages your build wrote, with the titles, canonical URLs, ids, and
 links that a reader receives, and runs the Markdown checks on the content your
-config lists. These notes cover the changes since 1.0.0.
+config lists. `contentbit context` gives an agent a page's or the site's context
+from the same built pages. These notes cover the changes since 1.0.0.
 
 ## Replace doctor with check
 
@@ -33,12 +34,62 @@ Then review these differences:
 - `--json` prints a `contentbit.site-check.v1` report. The Markdown findings
   that `doctor --json` printed in `findings` are in `content.findings`, with
   the same fields. The report has no `linkGraph`, `seo`, or `suggestions`
-  count. Use `contentbit links` or Studio for the link graph.
+  count. Use `contentbit context` or Studio for the link graph.
 - The text report has no repair plan heading and no list of next commands.
 - `contentbit init` writes a `content:check` script that runs
   `contentbit check`, and no `content:doctor` script.
 - Run `contentbit agents` to refresh installed agent guidance. `check` warns
   with `CB_SKILL_DRIFT` when an installed skill is older than the CLI's.
+
+## Replace links, stats, snapshot and brief with context
+
+`contentbit context` replaces four commands. Running one of them exits 2 and
+names its replacement:
+
+| 1.x | 2.0 |
+| --- | --- |
+| `contentbit links` | `contentbit context`, which lists every page's links in and out |
+| `contentbit stats` | `contentbit context`, which gives each page's outline and words |
+| `contentbit snapshot` | `contentbit context --json` |
+| `contentbit brief <key-or-slug>` | `contentbit context <page>`, which carries the brief as its contract |
+
+Then review these differences:
+
+- `context` reads the build folder, as `check` does, so build the site first.
+- Nothing writes `.contentbit/link-index.json` any more. `links --fix` has no
+  replacement: an alias in `linksTo` still resolves to its page, and
+  `validate` still reports a target that no page has.
+- `context <page>` takes a built page's path or URL, a Markdown file, or a page
+  key or slug. A page the SEO config plans but no Markdown file holds yet has
+  no context; read its entry in the SEO config.
+- `contentbit init` writes a `content:context` script, and no
+  `content:links` script. Remove `content:links`, `content:stats`,
+  `content:snapshot` and `content:brief` scripts.
+- Run `contentbit agents` to install the agent skills that use `context`.
+- `@contentbit/core` no longer exports `buildLinkIndex`, `validateLinks`,
+  `serializeLinkIndex`, `aliasReplacementsForPage`, `linkGraphSummary`, or the
+  `SerializedLinkIndex` and `LinkAliasEntry` types, and a `LinkIndex` has no
+  `aliases` or `aliasEntries`. `scanContentProject` still returns the link
+  index and its diagnostics.
+
+## SEO link minimums count built-page links
+
+`requiredLinksTo`, `minOutgoingLinks`, and `minIncomingLinks` in the SEO
+config's page types count the links on the built pages for a Markdown file
+that has one. They count content links between built pages, so a link in the
+header, nav, aside, or footer, such as a related-posts list in an aside, does
+not count, and neither does a frontmatter `linksTo` the page does not render:
+
+| Markdown finding | Built-page finding |
+| --- | --- |
+| `CB_SEO_LINK_REQUIRED` | `CB_PAGE_LINK_REQUIRED` |
+| `CB_SEO_OUTGOING_LINKS_MIN` | `CB_PAGE_OUTGOING_LINKS_MIN` |
+| `CB_SEO_INCOMING_LINKS_MIN` | `CB_PAGE_INCOMING_LINKS_MIN` |
+
+A required link names a page by key, then by slug, in the page's own locale
+when it has one. A file with no built page, and a run without a build, keep
+the Markdown findings, which count frontmatter `linksTo`. `--strict-seo` fails
+on both.
 
 ## Removed Markdown findings
 
@@ -54,8 +105,8 @@ page. `check` reports the same problems from the built pages:
 The two link findings are errors, where the Markdown codes were warnings. A
 Markdown-only run, with no build, no longer checks internal URLs or `#anchor`
 links in Markdown. `CB_MARKDOWN_LINK_UNRESOLVED` still reports a relative `.md`
-or `.mdx` link to a file that does not exist. Studio and `contentbit snapshot`
-no longer report the three codes either.
+or `.mdx` link to a file that does not exist. Studio no longer reports the
+three codes either.
 
 ## Configuration
 
@@ -72,9 +123,11 @@ no longer report the three codes either.
 ## Known limitations
 
 - `check` reads a build folder. Checking a running server comes later.
-- The repository starters install the published CLI, which has no `check`
-  command, so their `check` script runs `validate` and `links` without
-  `check`. The packed checks run the candidate's `check` on their build. After
-  2.0 is published, run `pnpm starter:sync <version>`, then add
-  `contentbit check` after the build to both starters and to
-  `scripts/starter-smoke.mjs`.
+- The repository starters install the published CLI, which has no `check` or
+  `context` command, so their `check` script runs `validate` without `check`,
+  and the Astro starter's `content:context` script waits for 2.0. The packed
+  checks run the candidate's `check` on their build. After 2.0 is published,
+  run `pnpm starter:sync <version>`, then add `contentbit check` after the
+  build to both starters and to `scripts/starter-smoke.mjs`. The TanStack
+  starter renders on the server, so its build has no HTML pages for `check`
+  or `context` to read.

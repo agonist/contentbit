@@ -1,9 +1,8 @@
 # contentbit
 
 CLI for [contentbit](https://contentbit.dev): initialize projects, validate
-structured Markdown blocks, print ranked health reports, build internal-link
-indexes, render content, and give LLMs live authoring instructions from your
-registry.
+structured Markdown blocks, check built sites, give agents each page's context,
+render content, and give LLMs live authoring instructions from your registry.
 
 Fast path:
 
@@ -17,7 +16,7 @@ pnpm run content:check
 # open the local read-only Studio dashboard
 pnpm run studio
 
-# optionally scaffold SEO contracts for brief + check
+# optionally scaffold SEO contracts for context + check
 contentbit init --seo
 
 # refresh AGENTS.md and Claude Code skills for LLM agents
@@ -35,10 +34,9 @@ Everyday commands:
 ```bash
 # contentbit.config.ts supplies the content glob, registry, links, and SEO config
 contentbit check
+contentbit context
 contentbit validate
 contentbit studio
-contentbit stats
-contentbit links
 contentbit instructions --audience llm
 
 # explicit files and flags override config for one invocation
@@ -54,22 +52,16 @@ contentbit check dist --strict
 contentbit check --seo-config ./contentbit.seo.config.ts --strict-seo
 contentbit check --no-seo
 
-# agent-ready SEO structure brief for an existing or planned page
-contentbit brief ahrefs-alternatives "content/**/*.md"
-contentbit brief ahrefs-alternatives --json
+# what a built page serves, its outline, links in and out, findings, and SEO
+# contract; the site's pages, keywords, and unlinked pages without a target
+contentbit context ahrefs-alternatives
+contentbit context /alternatives/ahrefs/ --json
+contentbit context
 
 # local read-only web app for previews, stats, diagnostics, links, and keywords
 contentbit studio "content/**/*.md" --registry ./blocks/registry.ts
 contentbit studio "content/**/*.md" --registry ./blocks/registry.ts --no-open
 contentbit studio "content/**/*.md" --registry ./blocks/registry.ts --no-generic-blocks
-
-# structured JSON stats for one document: outline, word counts,
-# block census, links, validation summary — quick context for LLMs
-contentbit stats article.md
-
-# internal-link graph from frontmatter slugs, aliases, and linksTo
-contentbit links "content/**/*.md"
-contentbit links "content/**/*.md" --fix
 
 # compact LLM context generated from the registry
 contentbit instructions --audience llm --out guide.md
@@ -82,9 +74,9 @@ Point `--registry ./blocks/registry.ts` at a module to add custom blocks.
 Pass `--no-generic-blocks` when that registry owns the full block set, including
 names that overlap the generic pack.
 Add `contentbit.seo.config.ts` with `defineSeoConfig(...)` to let `check`
-include SEO contract findings and `contentbit brief <key-or-slug>` print an
-agent-ready page brief. Use `--no-seo` to keep `check` to the built pages,
-validation, links, and stats.
+include SEO contract findings and `contentbit context <page>` print a page's
+contract. Use `--no-seo` to keep `check` to the built pages, validation, links,
+and stats.
 LLM agents should read the same registry with `contentbit instructions`, write
 plain Markdown with registered blocks, then run `contentbit validate` until it
 exits 0.
