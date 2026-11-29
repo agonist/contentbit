@@ -12,8 +12,9 @@ review. It never writes source files or configuration.
 contentbit adopt "content/**/*.{md,mdx}" --dry-run
 ```
 
-With no glob, adoption looks for `content/**/*.{md,mdx}` from the current
-directory. Pass explicit globs when content lives elsewhere:
+With no glob, adoption reads `content` from your `contentbit.config.ts`, or
+looks for `content/**/*.{md,mdx}` from the current directory. Pass explicit
+globs when content lives elsewhere:
 
 ```bash
 contentbit adopt "docs/**/*.md" "blog/**/*.mdx" --json
@@ -27,12 +28,34 @@ contentbit adopt "docs/**/*.md" "blog/**/*.mdx" --json
 - locale coverage for every key that has localized pages
 - observed `type` values, common sections, and consistently present frontmatter
   as baseline SEO contract proposals
+- page routes from the build folder, one URL pattern for each content directory
 
-The terminal report includes a suggested `contentbit.config.ts`, high-confidence
-per-file frontmatter additions (a slug and title only when absent), and a
-reviewable `contentbit.seo.config.ts` baseline when pages use `type`. The
-baseline only includes observed common requirements; decide stricter section
-and block requirements with the people who own the content.
+## Propose page routes from the build
+
+`check` points the findings of a built page at the Markdown lines that wrote
+it when [page routes](/docs/reference/configuration#page-routes) give each file
+its URL. Build the site, then run adoption. It reads the same build folder as
+`check`: `site.build`, or the first of `dist/client`, `dist`, `out`, `build`,
+and `public` that has an `index.html`. Pass another folder with `--build`:
+
+```bash
+contentbit adopt --build _site
+```
+
+Adoption matches the `slug`, the path, and the `key` of each file against the
+built URLs. Each match suggests a pattern, such as `/blog/{slug}` or
+`/docs/{path}`. For each content directory, adoption keeps the pattern that
+gives the most files the URL of a built page. A file never counts as attached
+to a page whose `lang` is another language. When the build serves one locale
+without a prefix and the other locales under one, adoption also proposes
+`defaultLocale` and `prefixDefaultLocale: false`. Otherwise it leaves both out,
+even when your config sets `defaultLocale`.
+
+The report lists each route with the number of files it attaches and a few of
+the files it does not attach, out of the files in its directory that no deeper
+route covers. It also names the content directories that no built page matches.
+The suggested config carries the routes, and `site.build` when detection would
+not find the build folder.
 
 ## Review the integrity report
 
