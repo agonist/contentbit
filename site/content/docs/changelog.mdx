@@ -14,9 +14,19 @@ Terse by design - each release links its announcement post when there is one.
   the Markdown content, and replaces `contentbit doctor`. Three Markdown codes
   that guessed at the rendered page are removed. See the
   [v2 upgrade notes](/docs/maintainers/v2-upgrade).
+- **Page context for agents.** `contentbit context` prints what a built page
+  serves, says, and links, or the whole site, for an agent to read before it
+  writes. It replaces `links`, `stats`, `snapshot`, and `brief`. See
+  [Give an agent a page's context](/docs/guides/context).
+- **Set up from the build.** `contentbit adopt` and `contentbit init` propose
+  the page routes that attach Markdown files to built pages, and
+  `init --ci github` writes a workflow that runs `check` after the build. See
+  [Run check in CI](/docs/guides/ci).
+- **Link contracts on the built pages.** The SEO config's link minimums count
+  content links between built pages. See [SEO contracts](/docs/guides/seo-contracts).
 - **First-run proof.** Standalone Astro and TanStack starters track the current
-  contentbit package version and exercise validate, links, build, and smoke
-  gates. Their first-run docs also include Studio as the human inspection step.
+  contentbit package version and exercise validate, build, and smoke gates.
+  Their first-run docs also include Studio as the human inspection step.
 
 ## 0.7.0
 

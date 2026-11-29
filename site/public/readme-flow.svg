@@ -27,7 +27,7 @@
   <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace">
     <text x="72" y="86" fill="#ffffff" font-size="31" font-weight="760" letter-spacing="-1.5">contentbit</text>
     <rect x="72" y="106" width="118" height="4" fill="url(#emerald)"/>
-    <text x="748" y="84" fill="#f6fff9" fill-opacity="0.56" font-size="16" letter-spacing="2.2">PLAN -&gt; BRIEF -&gt; VALIDATE</text>
+    <text x="748" y="84" fill="#f6fff9" fill-opacity="0.56" font-size="16" letter-spacing="2.2">PLAN -&gt; CONTEXT -&gt; CHECK</text>
   </g>
 
   <g font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
@@ -51,7 +51,7 @@
   <g filter="url(#soft-shadow)">
     <rect x="443" y="262" width="314" height="228" rx="10" fill="#0c1712" stroke="#ffffff" stroke-opacity="0.14"/>
     <rect x="443" y="262" width="314" height="48" rx="10" fill="#111d17"/>
-    <text x="470" y="292" fill="#f6fff9" fill-opacity="0.58" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16">contentbit brief</text>
+    <text x="470" y="292" fill="#f6fff9" fill-opacity="0.58" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16">contentbit context</text>
     <rect x="476" y="332" width="126" height="29" rx="6" fill="#10b981" fill-opacity="0.15"/>
     <text x="492" y="353" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="700">agent-ready</text>
     <text x="476" y="393" fill="#f6fff9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">target + intent</text>

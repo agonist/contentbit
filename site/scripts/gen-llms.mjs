@@ -67,18 +67,23 @@ const guide = createBlockRegistry()
 
 // ── llms.txt: the index ──
 const docLine = (d) => `- [${d.meta.title}](${docUrl(d.file)}): ${d.meta.description ?? ''}`
-const llms = `# contentbit (Content Blocks)
+const llms = `# contentbit
 
-> Structured Markdown components for LLM-written content. LLMs write plain
-> Markdown with directive blocks (:::callout, :::comparison, ...). The library
-> parses to a source-mapped AST, validates against per-block schemas with
-> file:line:col diagnostics, and renders through React, Astro, or a
-> plain-Markdown fallback. npm scope: @contentbit. CLI:
+> An SEO content check for agents. \`contentbit check\` reads a site's built
+> pages and its Markdown, and reports SEO and link problems before deploy,
+> each pointed at a Markdown line, a shared template element, or a page.
+> \`contentbit context\` prints a page's context, or the whole site's, for an
+> agent to read before it writes. \`contentbit init\` and \`contentbit adopt\`
+> set a project up from its build, page routes included. Typed Markdown blocks
+> (:::callout, :::comparison, ...) validate against per-block schemas and
+> render through React, Astro, or plain Markdown. npm scope: @contentbit. CLI:
 > \`npx contentbit@latest init\`.
 
 ## Start here
 
-- [Authoring rules](${SITE_URL}/contentbit-guide.md): the generated block-authoring instructions — paste these into a system prompt before writing Content Blocks documents
+- [Get started](${SITE_URL}/docs): init, build, check, and context on a site that already builds
+- [Finding codes](${SITE_URL}/docs/reference/finding-codes): every code check reports, with its severity
+- [Authoring rules](${SITE_URL}/contentbit-guide.md): the generated block-authoring instructions; paste them into a system prompt before writing contentbit Markdown
 - [Full documentation as one file](${SITE_URL}/llms-full.txt)
 
 ## Docs
@@ -94,7 +99,9 @@ ${posts.map((p) => `- [${p.meta.title}](${SITE_URL}/blog/${p.file.replace(/\.md$
 - @contentbit/core: parser, validator, registry, authoring-guide generation
 - @contentbit/blocks: the generic block pack
 - @contentbit/react: headless React renderer
-- contentbit: CLI — init, check, context, validate, render, instructions, agents
+- @contentbit/astro: Astro renderer
+- @contentbit/studio: local read-only Studio for built pages and Markdown
+- contentbit: CLI with init, adopt, check, context, validate, studio, render, instructions, docs, agents
 `
 
 // ── llms-full.txt: everything inlined ──

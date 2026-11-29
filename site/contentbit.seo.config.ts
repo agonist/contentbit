@@ -29,9 +29,6 @@ export default defineSeoConfig({
       type: 'docs-page',
       key: 'seo-contracts',
       slug: 'docs/guides/seo-contracts',
-      title: 'SEO contracts',
-      description:
-        'Hold every page of a family to one contract, checked on the built pages and handed to agents by contentbit context.',
       intent: 'programmatic SEO structure',
       keywords: {
         primary: 'programmatic SEO contracts',

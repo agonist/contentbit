@@ -207,7 +207,7 @@ aliases:
 `contentbit validate` checks every `linksTo` target when files declare slugs,
 and aliases keep old slugs resolving. After a build, `contentbit context` lists
 every page's links in and out, as the built pages render them.
-Read the [internal linking guide](https://contentbit.dev/docs/guides/internal-linking).
+Read [Declare links in frontmatter](https://contentbit.dev/docs/guides/seo-contracts#declare-links-in-frontmatter).
 
 ## Programmatic SEO Contracts
 
@@ -218,7 +218,7 @@ Studio shows a read-only Brief view for each page, and
 `contentbit context <page>` prints its contract: the structure, links, required
 blocks, and acceptance checks an agent should satisfy before publishing. The
 link minimums count content links on the built pages. See the
-[programmatic SEO workflow](https://contentbit.dev/docs/guides/programmatic-seo).
+[SEO contracts guide](https://contentbit.dev/docs/guides/seo-contracts).
 
 Without an agent, the same loop is ordinary CLI-assisted writing: print the
 page's context, write the Markdown, build, run `check`, inspect the page in
