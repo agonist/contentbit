@@ -2,7 +2,12 @@ import { existsSync, watch, type FSWatcher } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { dirname, join, resolve, sep } from 'node:path'
 
-import { contentPageUrlResolver, readContentPageFacts } from '@contentbit/core'
+import {
+  contentPageUrlResolver,
+  readContentPageFacts,
+  type ContentIntegrityFinding,
+  type ContentProjectFinding,
+} from '@contentbit/core'
 import {
   attributeToSources,
   checkSite,
@@ -22,6 +27,7 @@ import {
   type SiteFindingCode,
   type SiteFindingOrigin,
   type SiteOrigin,
+  type SiteSources,
   type SourceDocument,
 } from '@contentbit/built-site'
 
@@ -77,6 +83,14 @@ const BUILD_COMMANDS: Array<[dependency: string, command: string]> = [
   ['@11ty/eleventy', 'eleventy'],
 ]
 
+/** Markdown checks whose problem the built-page checks report on the document's own built page. */
+const BUILT_PAGE_TWINS: ReadonlySet<string> = new Set<ContentIntegrityFinding['code']>([
+  'CB_TITLE_DUPLICATE',
+  'CB_DESCRIPTION_DUPLICATE',
+  'CB_H1_MULTIPLE',
+  'CB_MARKDOWN_LINK_UNRESOLVED',
+])
+
 const MAX_EXAMPLES = 5
 const MAX_TEMPLATE_EXAMPLES = 3
 
@@ -128,11 +142,7 @@ async function checkOnce(
     buildPath === undefined ? undefined : readBuild(buildPath),
     loadMarkdown(config, settings.minSectionWords),
   ])
-  const content = markdown && {
-    files: markdown.files.length,
-    findings: [...markdown.scan.findings, ...(await skillDriftFindings(markdown.files))],
-  }
-  if (!site && !content) {
+  if (!site && !markdown) {
     const folders = searched.map(displayPath)
     throw new CliError(
       2,
@@ -148,6 +158,13 @@ async function checkOnce(
       dateField: config.site?.dateField,
       now: new Date(),
     })
+  const content = markdown && {
+    files: markdown.files.length,
+    findings: [
+      ...withoutBuiltPageTwins(markdown.scan.findings, sources),
+      ...(await skillDriftFindings(markdown.files)),
+    ],
+  }
   const findings =
     site && sources
       ? attributeToSources(
@@ -297,6 +314,15 @@ async function readBuild(path: string): Promise<BuiltSite> {
     if (code === 'ENOTDIR') throw new CliError(2, `check: ${displayPath(path)} is not a folder.`)
     throw error
   }
+}
+
+function withoutBuiltPageTwins(
+  findings: ContentProjectFinding[],
+  sources: SiteSources | undefined,
+): ContentProjectFinding[] {
+  if (!sources) return findings
+  const built = new Set([...sources.pages.values()].map(({ file }) => file))
+  return findings.filter(({ code, file }) => !(BUILT_PAGE_TWINS.has(code) && built.has(file)))
 }
 
 async function loadMarkdown(

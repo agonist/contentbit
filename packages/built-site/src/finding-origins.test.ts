@@ -102,6 +102,28 @@ test('a finding whose target the source document writes points at the first plac
   ])
 })
 
+test('a second h1 points at the line of its # heading, and one the layout renders stays on the page', () => {
+  const h1s = (...texts: string[]) => texts.map((text) => ({ level: 1 as const, text }))
+  const site = builtSite([
+    builtPage('/written/', { headings: h1s('Bread & salt', 'Bread & salt', 'Another') }),
+    builtPage('/layout/', { headings: h1s('Fond', 'Proofing') }),
+  ])
+
+  expect(
+    origins(site, {
+      '/written/': '---\ntitle: Bread & salt\n---\n\n# Bread & salt #\n\nText.\n\n# Another\n',
+      '/layout/': '---\ntitle: Proofing\n---\n\nText about Proofing.\n',
+    }),
+  ).toEqual([
+    { code: 'CB_PAGE_H1_MULTIPLE', target: 'Proofing', origin: { kind: 'page', page: '/layout/' } },
+    {
+      code: 'CB_PAGE_H1_MULTIPLE',
+      target: 'Bread & salt',
+      origin: { kind: 'source', file: '/site/content/written.md', line: 5, page: '/written/' },
+    },
+  ])
+})
+
 test('a duplicated title written in the frontmatter points at its line', () => {
   const site = builtSite([
     builtPage('/a/', { title: 'Recipes' }),

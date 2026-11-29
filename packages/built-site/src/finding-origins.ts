@@ -49,10 +49,24 @@ function sourceLocation(
 ): { line: number; column?: number } | undefined {
   const fact = FRONTMATTER_FACTS[code]
   if (fact) return facts[fact] ? undefined : { line: 1 }
+  if (code === 'CB_PAGE_H1_MULTIPLE') return target ? headingLocation(text, target) : undefined
   const index = target ? indexOfWholeValue(text, target) : -1
   if (index === -1) return WRITTEN_IN_FRONTMATTER.has(code) ? { line: 1 } : undefined
   const before = text.slice(0, index)
   return { line: before.split('\n').length, column: index - before.lastIndexOf('\n') }
+}
+
+/** The line of a `# heading` with this text: an h1 that the layout renders is not one. */
+function headingLocation(text: string, heading: string): { line: number } | undefined {
+  const index = text.split('\n').findIndex(
+    (line) =>
+      /^#[ \t]/.test(line) &&
+      line
+        .slice(2)
+        .replace(/[ \t]+#+[ \t]*$/, '')
+        .trim() === heading,
+  )
+  return index === -1 ? undefined : { line: index + 1 }
 }
 
 function indexOfWholeValue(text: string, value: string): number {

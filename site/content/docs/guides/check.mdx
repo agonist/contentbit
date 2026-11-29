@@ -120,6 +120,12 @@ to missing files, multilingual keys, SEO contracts when
 CLI's. Use `--min-section-words <n>` to change the thin-section threshold of
 25 words.
 
+Each problem is reported once. When a Markdown file has a built page, its
+built page reports duplicate titles and descriptions, several h1 headings and
+links to missing `.md` files, and the Markdown checks for those four stay
+silent on that file. A Markdown file with no built page, such as one that
+`links.routes` does not cover, keeps them.
+
 ## Notices
 
 `check` writes a notice to stderr in two cases:
