@@ -36,8 +36,8 @@ describe('an Astro-like blog post', async () => {
   })
 
   test('decodes heading text and keeps heading ids exactly as the template wrote them', () => {
-    expect(facts.headings).toStrictEqual([
-      { level: 1, text: 'Shipping a static site' },
+    expect(facts.headings.map(({ level, text, id }) => ({ level, text, id }))).toStrictEqual([
+      { level: 1, text: 'Shipping a static site', id: undefined },
       { level: 2, text: 'Why static', id: 'why-static' },
       { level: 2, text: 'Choosing a host', id: 'choosing-a-host' },
       { level: 3, text: 'Cache headers', id: 'cache-headers' },
@@ -51,22 +51,66 @@ describe('an Astro-like blog post', async () => {
     ])
   })
 
-  test('gives each link its selector and landmark', () => {
+  test('gives each link its text, selector and landmark', () => {
     expect(facts.links).toStrictEqual([
-      { href: '/', selector: 'a.brand', landmark: 'nav' },
-      { href: '/blog/first-post/', selector: 'a.nav-link.active', landmark: 'nav' },
-      { href: '#why-static', selector: 'a.toc-link', landmark: 'nav' },
-      { href: '#choosing-a-host', selector: 'a.toc-link', landmark: 'nav' },
-      { href: '#what-doesnt-work', selector: 'a.toc-link', landmark: 'nav' },
+      { href: '/', selector: 'a.brand', landmark: 'nav', text: 'Harbor Notes' },
+      { href: '/blog/first-post/', selector: 'a.nav-link.active', landmark: 'nav', text: 'Blog' },
+      { href: '#why-static', selector: 'a.toc-link', landmark: 'nav', text: 'Why static' },
+      {
+        href: '#choosing-a-host',
+        selector: 'a.toc-link',
+        landmark: 'nav',
+        text: 'Choosing a host',
+      },
+      {
+        href: '#what-doesnt-work',
+        selector: 'a.toc-link',
+        landmark: 'nav',
+        text: "What doesn't work",
+      },
       {
         href: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Caching',
         rel: 'noopener noreferrer',
         selector: 'a',
         landmark: 'main',
+        text: 'cache',
       },
-      { href: '/fr/blog/first-post/#ce-qui-ne-marche-pas', selector: 'a', landmark: 'main' },
-      { href: '/', selector: 'a.related-link', landmark: 'aside' },
-      { href: '/fr/blog/first-post/', selector: 'a.lang-link', landmark: 'footer' },
+      {
+        href: '/fr/blog/first-post/#ce-qui-ne-marche-pas',
+        selector: 'a',
+        landmark: 'main',
+        text: 'French version',
+      },
+      { href: '/', selector: 'a.related-link', landmark: 'aside', text: 'Home' },
+      {
+        href: '/fr/blog/first-post/',
+        selector: 'a.lang-link',
+        landmark: 'footer',
+        text: 'Français',
+      },
+    ])
+  })
+
+  test('splits the content text at each content heading, leaving out the layout landmarks', () => {
+    expect(facts.intro).toBe('')
+    expect(facts.headings.map(({ text, body, words }) => ({ text, body, words }))).toStrictEqual([
+      { text: 'Shipping a static site', body: '', words: 4 },
+      {
+        text: 'Why static',
+        body: 'A static build is a folder of files. Any host can serve it, and a cache can keep it close to readers.',
+        words: 24,
+      },
+      { text: 'Choosing a host', body: '', words: 3 },
+      {
+        text: 'Cache headers',
+        body: 'Hashed assets can be cached for a year; pages should be revalidated.',
+        words: 14,
+      },
+      {
+        text: "What doesn't work",
+        body: 'Search forms and comments need a server. See the French version.',
+        words: 14,
+      },
     ])
   })
 
@@ -89,9 +133,9 @@ test('a landmark ends where its element closes, even when the close is implied',
     '<body><nav><ul><li><a href="/a">A</nav><div role="contentinfo"><a href="/b">B</a></div><a href="/c">C</a></body>',
   )
   expect(facts.links).toStrictEqual([
-    { href: '/a', selector: 'a', landmark: 'nav' },
-    { href: '/b', selector: 'a', landmark: 'footer' },
-    { href: '/c', selector: 'a' },
+    { href: '/a', selector: 'a', landmark: 'nav', text: 'A' },
+    { href: '/b', selector: 'a', landmark: 'footer', text: 'B' },
+    { href: '/c', selector: 'a', text: 'C' },
   ])
 })
 
@@ -168,16 +212,75 @@ test('ids are listed once each, in document order', () => {
   expect(facts.ids).toEqual(['a', 'b'])
 })
 
+test('a link reads its text with the alt of the images inside it, and block elements split words', () => {
+  const facts = readRenderedPageFacts(
+    '<a href="/logo"><img src="/l.svg" alt="Harbor"></a><a href="/card"><img alt="Boats"><div>Moorings</div><div>Prices</div></a><a href="/word">un<em>believ</em>able</a>',
+  )
+  expect(facts.links.map(({ text }) => text)).toEqual([
+    'Harbor',
+    'Boats Moorings Prices',
+    'unbelievable',
+  ])
+})
+
+test('link and heading text is visible text, and an empty link falls back to its aria-label', () => {
+  const facts = readRenderedPageFacts(
+    '<main><h2>Run<script>var a = 1</script></h2><a href="/x">Go<script>var a = 1</script><noscript>Enable JS</noscript></a><a href="/gh" aria-label="GitHub"><svg><title>Logo</title><path d=""/></svg></a><p>un<label>believ</label>able super<wbr>califragilistic</p></main>',
+  )
+  expect(facts.links.map(({ text }) => text)).toEqual(['Go', 'GitHub'])
+  expect(facts.headings.map(({ text, body }) => ({ text, body }))).toStrictEqual([
+    { text: 'Run', body: 'Go unbelievable supercalifragilistic' },
+  ])
+})
+
+test('the intro holds all content text on a page with no content heading, without code blocks or unrendered templates', () => {
+  expect(
+    readRenderedPageFacts(
+      '<main><p>Intro.</p><pre>npm run build</pre><template><h2>Card</h2></template><p>More.</p></main>',
+    ).intro,
+  ).toBe('Intro. More.')
+})
+
+test('links set side by side keep their words apart, and code blocks are not section text', () => {
+  const facts = readRenderedPageFacts(
+    '<main><h2>Contents</h2><a href="#a">First part</a><a href="#b">Second part</a><p>Read <a href="/g">the guide</a>. Then run:</p><pre><code>npm run build</code></pre></main>',
+  )
+  expect(facts.headings).toStrictEqual([
+    {
+      level: 2,
+      text: 'Contents',
+      body: 'First part Second part Read the guide. Then run:',
+      words: 10,
+    },
+  ])
+})
+
+test('a heading inside a layout landmark does not end the section around it', () => {
+  const facts = readRenderedPageFacts(
+    '<header><h1>Site</h1></header><main><p>Before the title.</p><h1>Title</h1><p>One two</p><aside><h2>Related</h2><p>Skipped</p></aside><p>three.</p><script>var x = "not text"</script></main><footer><p>Footer</p></footer>',
+  )
+  expect(facts.intro).toBe('Before the title.')
+  expect(facts.headings.map(({ text, body, words }) => ({ text, body, words }))).toStrictEqual([
+    { text: 'Site', body: '', words: 1 },
+    { text: 'Title', body: 'One two three.', words: 4 },
+    { text: 'Related', body: '', words: 1 },
+  ])
+})
+
 test('malformed HTML still yields the facts it contains', () => {
   const facts = readRenderedPageFacts(
     '<html lang="en"><title>Broken</title><main></div></span><a href="/x" class="one  two ">X<h2 id="cut">Cut <b>off',
   )
   expect(facts.lang).toBe('en')
   expect(facts.title).toBe('Broken')
-  expect(facts.links).toStrictEqual([{ href: '/x', selector: 'a.one.two', landmark: 'main' }])
-  expect(facts.headings).toStrictEqual([{ level: 2, text: 'Cut off', id: 'cut' }])
+  expect(facts.links).toStrictEqual([
+    { href: '/x', selector: 'a.one.two', landmark: 'main', text: 'X Cut off' },
+  ])
+  expect(facts.headings).toStrictEqual([
+    { level: 2, text: 'Cut off', id: 'cut', body: '', words: 2 },
+  ])
   expect(readRenderedPageFacts('<h2>Cut <b class="unterminated').headings).toStrictEqual([
-    { level: 2, text: 'Cut' },
+    { level: 2, text: 'Cut', body: '', words: 1 },
   ])
 })
 
@@ -186,5 +289,5 @@ test('tags and roles named like object properties are neither headings nor landm
     '<constructor>x</constructor><div role="constructor"><a href="/y">y</a></div>',
   )
   expect(facts.headings).toEqual([])
-  expect(facts.links).toStrictEqual([{ href: '/y', selector: 'a' }])
+  expect(facts.links).toStrictEqual([{ href: '/y', selector: 'a', text: 'y' }])
 })

@@ -29,6 +29,13 @@ function decodeSegment(segment: string): string {
 
 export type Landmark = 'header' | 'nav' | 'main' | 'aside' | 'footer'
 
+export const LAYOUT_LANDMARKS: ReadonlySet<string> = new Set<Landmark>([
+  'header',
+  'nav',
+  'aside',
+  'footer',
+])
+
 export interface ElementContext {
   /** The tag plus its classes in document order, e.g. 'a.content-toc-link'. */
   selector: string
@@ -39,6 +46,11 @@ export interface ElementContext {
 export interface RenderedLink extends ElementContext {
   href: string
   rel?: string
+  /**
+   * The link's visible text and the alt of each image inside it, whitespace collapsed, with a
+   * space at the edge of every element but inline text markup. The aria-label when that is empty.
+   */
+  text: string
 }
 
 /** alt undefined = no alt attribute; '' = decorative image. */
@@ -51,6 +63,10 @@ export interface RenderedHeading {
   level: 1 | 2 | 3 | 4 | 5 | 6
   text: string
   id?: string
+  /** The content text (see RenderedPageFacts.intro) from this heading to the next content heading of any level. Empty for a heading that is not a content heading. */
+  body: string
+  /** countWords from @contentbit/core over the heading's text, plus the same over its body. Inline code and URLs shown as link text count, unlike in the Markdown outline. */
+  words: number
 }
 
 export interface HreflangAlternate {
@@ -85,6 +101,13 @@ export interface RenderedPageFacts {
   links: RenderedLink[]
   /** Every <img>. */
   images: RenderedImage[]
+  /**
+   * The content text before the first content heading, all of it when there is none. The content
+   * region is the page outside head, title, script, style, template, noscript, pre and the layout
+   * landmarks (header, nav, aside, footer). Content text is the region's text outside headings,
+   * whitespace collapsed; a content heading is a heading in the region not nested in another.
+   */
+  intro: string
   /** Characters of visible text outside <head>, excluding script, style, template and noscript, whitespace collapsed. */
   textLength: number
 }

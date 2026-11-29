@@ -19,6 +19,7 @@ const facts = (title: string): RenderedPageFacts => ({
   ids: [],
   links: [],
   images: [],
+  intro: '',
   textLength: 0,
 })
 

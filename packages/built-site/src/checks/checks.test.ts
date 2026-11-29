@@ -26,12 +26,15 @@ function builtPage(path: string, facts: PageFacts = {}): BuiltPage {
       robots: { noindex: false, nofollow: false },
       alternates: [],
       structuredData: [],
-      headings: [{ level: 1, text: `Heading of ${path}` }],
+      headings: [{ level: 1, text: `Heading of ${path}`, body: '', words: 0 }],
       ids: [],
       images: [],
+      intro: '',
       textLength: 400,
       ...rest,
-      links: links.map((link) => (typeof link === 'string' ? { href: link, selector: 'a' } : link)),
+      links: links.map((link) =>
+        typeof link === 'string' ? { href: link, selector: 'a', text: '' } : link,
+      ),
     },
   }
 }
@@ -81,6 +84,7 @@ test('a page with no headings and under 50 characters of text is reported as bro
   const site = builtSite([
     builtPage('/app/', {
       headings: [],
+      intro: '',
       textLength: 49,
       title: undefined,
       images: [{ src: '/x.png', selector: 'img' }],
@@ -224,15 +228,18 @@ test('pages that share a description are reported the same way', () => {
 
 test('an indexable page needs exactly one h1', () => {
   const site = builtSite([
-    builtPage('/none/', { headings: [{ level: 2, text: 'Section' }] }),
+    builtPage('/none/', { headings: [{ level: 2, text: 'Section', body: '', words: 0 }] }),
     builtPage('/two/', {
       headings: [
-        { level: 1, text: 'Fond' },
-        { level: 2, text: 'Section' },
-        { level: 1, text: 'Recipes' },
+        { level: 1, text: 'Fond', body: '', words: 0 },
+        { level: 2, text: 'Section', body: '', words: 0 },
+        { level: 1, text: 'Recipes', body: '', words: 0 },
       ],
     }),
-    builtPage('/hidden/', { headings: [{ level: 2, text: 'Section' }], ...noindex }),
+    builtPage('/hidden/', {
+      headings: [{ level: 2, text: 'Section', body: '', words: 0 }],
+      ...noindex,
+    }),
   ])
 
   expect(check(site)).toEqual([
@@ -342,8 +349,8 @@ test('broken links give one finding per distinct href and element on each page',
           '/old/#anything',
           '/api/live',
           'https://other.example/nowhere/',
-          { href: '/nowhere/', selector: 'a.link', landmark: 'footer' },
-          { href: '/nowhere/', selector: 'a.link', landmark: 'footer' },
+          { href: '/nowhere/', selector: 'a.link', landmark: 'footer', text: '' },
+          { href: '/nowhere/', selector: 'a.link', landmark: 'footer', text: '' },
         ],
       }),
       builtPage('/post/', { ids: ['intro'], links: ['/nowhere/'] }),
@@ -398,8 +405,8 @@ test('a link finding names its href and element; head findings name a fixed subj
       headings: [],
       structuredData: [{ valid: false, error: 'Bad JSON' }],
       links: [
-        { href: '#gone', selector: 'a.toc-link.active', landmark: 'nav' },
-        { href: '#gone', selector: 'a' },
+        { href: '#gone', selector: 'a.toc-link.active', landmark: 'nav', text: '' },
+        { href: '#gone', selector: 'a', text: '' },
       ],
     }),
     builtPage('/a/', { canonical: undefined }),
@@ -456,7 +463,10 @@ test('a link from an indexable page to a noindex page is reported; links between
 
 test('findings come sorted by page path, then code', () => {
   const site = builtSite([
-    builtPage('/a/', { headings: [{ level: 2, text: 'x' }], description: undefined }),
+    builtPage('/a/', {
+      headings: [{ level: 2, text: 'x', body: '', words: 0 }],
+      description: undefined,
+    }),
     builtPage('/b/', { title: 'Shared', links: ['/gone/'] }),
     builtPage('/c/', { title: 'Shared' }),
   ])

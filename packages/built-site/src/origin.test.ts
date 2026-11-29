@@ -31,6 +31,7 @@ function siteWithCanonicals(canonicals: Array<string | undefined>): BuiltSite {
         ids: [],
         links: [],
         images: [],
+        intro: '',
         textLength: 0,
       },
     })),

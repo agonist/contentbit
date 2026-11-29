@@ -1,11 +1,14 @@
+import { countWords } from '@contentbit/core'
 import { Parser } from 'htmlparser2'
 
-import type {
-  ElementContext,
-  Landmark,
-  RenderedHeading,
-  RenderedPageFacts,
-  StructuredDataBlock,
+import {
+  LAYOUT_LANDMARKS,
+  type ElementContext,
+  type Landmark,
+  type RenderedHeading,
+  type RenderedLink,
+  type RenderedPageFacts,
+  type StructuredDataBlock,
 } from './model.js'
 
 const HEADING_LEVELS = new Map<string, RenderedHeading['level']>([
@@ -25,18 +28,56 @@ const LANDMARK_ROLES = new Map<string, Landmark>([
   ['contentinfo', 'footer'],
 ])
 const HIDDEN_TEXT_TAGS = new Set(['head', 'title', 'script', 'style', 'template', 'noscript'])
+// Leaves out a, though it is inline: menus and tables of contents set links side by side with
+// no whitespace between them and leave the gap to CSS.
+const INLINE_TAGS = new Set([
+  'abbr',
+  'b',
+  'bdi',
+  'bdo',
+  'cite',
+  'code',
+  'data',
+  'del',
+  'dfn',
+  'em',
+  'i',
+  'ins',
+  'kbd',
+  'label',
+  'mark',
+  'q',
+  's',
+  'samp',
+  'small',
+  'span',
+  'strong',
+  'sub',
+  'sup',
+  'time',
+  'u',
+  'var',
+  'wbr',
+])
 const WHITESPACE = /[\t\n\f\r ]+/
+const WHITESPACE_RUNS = /[\t\n\f\r ]+/g
+const WORD_START = /^[\p{L}\p{N}]/u
+const WORD_END = /[\p{L}\p{N}]$/u
 
 interface Frame {
   name: string
   landmark?: Landmark
   visible: boolean
   svg: boolean
+  content: boolean
+  heading: boolean
 }
 
 interface Capture {
   depth: number
   parts: string[]
+  visibleOnly: boolean
+  imageAlts: boolean
   finish: (text: string) => void
 }
 
@@ -50,35 +91,76 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
     ids: [],
     links: [],
     images: [],
+    intro: '',
     textLength: 0,
   }
   const ids = new Set<string>()
   const stack: Frame[] = []
   const captures: Capture[] = []
   let pendingSpace = false
+  let section: RenderedHeading | undefined
+  let sectionParts: string[] = []
 
-  const capture = (finish: Capture['finish']) =>
-    captures.push({ depth: stack.length - 1, parts: [], finish })
+  const capture = (finish: Capture['finish'], { visibleOnly = false, imageAlts = false } = {}) =>
+    captures.push({ depth: stack.length - 1, parts: [], visibleOnly, imageAlts, finish })
+  let linkEdge = false
+  const breakText = () => {
+    for (const open of captures) if (open.parts.at(-1) !== ' ') open.parts.push(' ')
+    if (sectionParts.at(-1) !== ' ') sectionParts.push(' ')
+  }
+  const append = (parts: string[], text: string) => {
+    if (linkEdge && WORD_START.test(text) && WORD_END.test(parts.at(-1) ?? '')) parts.push(' ')
+    parts.push(text)
+  }
+  const closeSection = () => {
+    const body = collapseWhitespace(sectionParts.join(''))
+    sectionParts = []
+    if (!section) facts.intro = body
+    else {
+      section.body = body
+      section.words += countWords(body)
+    }
+  }
 
   const parser = new Parser(
     {
       onopentag(name, attribs) {
         const parent = stack.at(-1)
+        const landmark = landmarkOf(name, attribs.role) ?? parent?.landmark
+        const visible = (parent?.visible ?? true) && !HIDDEN_TEXT_TAGS.has(name)
+        const level = HEADING_LEVELS.get(name)
         const frame: Frame = {
           name,
-          landmark: landmarkOf(name, attribs.role) ?? parent?.landmark,
-          visible: (parent?.visible ?? true) && !HIDDEN_TEXT_TAGS.has(name),
+          landmark,
+          visible,
           svg: name === 'svg' || (parent?.svg ?? false),
+          content:
+            visible &&
+            name !== 'pre' &&
+            (parent?.content ?? true) &&
+            !(landmark && LAYOUT_LANDMARKS.has(landmark)),
+          heading: level !== undefined || (parent?.heading ?? false),
         }
+        if (name === 'a') linkEdge = true
+        else if (!INLINE_TAGS.has(name)) breakText()
         stack.push(frame)
         if (attribs.id) ids.add(attribs.id)
 
-        const level = HEADING_LEVELS.get(name)
         if (level) {
-          const heading: RenderedHeading = { level, text: '' }
+          const heading: RenderedHeading = { level, text: '', body: '', words: 0 }
           if (attribs.id !== undefined) heading.id = attribs.id
           facts.headings.push(heading)
-          capture((text) => (heading.text = collapseWhitespace(text)))
+          if (frame.content && !parent?.heading) {
+            closeSection()
+            section = heading
+          }
+          capture(
+            (text) => {
+              heading.text = collapseWhitespace(text)
+              heading.words = countWords(heading.text)
+            },
+            { visibleOnly: true },
+          )
           return
         }
 
@@ -104,14 +186,24 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
             break
           case 'a':
             if (attribs.href !== undefined) {
-              facts.links.push({
+              const link: RenderedLink = {
                 href: attribs.href,
                 ...(attribs.rel !== undefined && { rel: attribs.rel }),
                 ...elementContext(frame, attribs.class),
-              })
+                text: '',
+              }
+              facts.links.push(link)
+              const label = attribs['aria-label']
+              capture(
+                (text) => (link.text = collapseWhitespace(text) || collapseWhitespace(label ?? '')),
+                { visibleOnly: true, imageAlts: true },
+              )
             }
             break
           case 'img':
+            if (attribs.alt) {
+              for (const open of captures) if (open.imageAlts) open.parts.push(` ${attribs.alt} `)
+            }
             facts.images.push({
               ...(attribs.src !== undefined && { src: attribs.src }),
               ...(attribs.alt !== undefined && { alt: attribs.alt }),
@@ -121,8 +213,12 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
         }
       },
       ontext(text) {
-        for (const open of captures) open.parts.push(text)
-        if (!(stack.at(-1)?.visible ?? true)) return
+        const frame = stack.at(-1)
+        const visible = frame?.visible ?? true
+        for (const open of captures) if (visible || !open.visibleOnly) append(open.parts, text)
+        if ((frame?.content ?? true) && !frame?.heading) append(sectionParts, text)
+        linkEdge = false
+        if (!visible) return
         for (let index = 0; index < text.length; index++) {
           if (isWhitespace(text.charCodeAt(index))) {
             pendingSpace = facts.textLength > 0
@@ -132,8 +228,10 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
           }
         }
       },
-      onclosetag() {
+      onclosetag(name) {
         stack.pop()
+        if (name === 'a') linkEdge = true
+        else if (!INLINE_TAGS.has(name)) breakText()
         const open = captures.at(-1)
         if (open?.depth === stack.length) {
           captures.pop()
@@ -145,6 +243,7 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   )
   parser.write(html)
   parser.end()
+  closeSection()
 
   facts.ids = [...ids]
   return facts
@@ -217,7 +316,10 @@ function collectTypes(value: unknown, types: Set<string>) {
 }
 
 function collapseWhitespace(text: string): string {
-  return text.split(WHITESPACE).filter(Boolean).join(' ')
+  const collapsed = text.replace(WHITESPACE_RUNS, ' ')
+  const start = collapsed.startsWith(' ') ? 1 : 0
+  const end = collapsed.endsWith(' ') ? collapsed.length - 1 : collapsed.length
+  return collapsed.slice(start, Math.max(start, end))
 }
 
 function isWhitespace(code: number): boolean {

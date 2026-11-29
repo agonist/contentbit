@@ -26,10 +26,11 @@ function builtPage(path: string, facts: Partial<RenderedPageFacts> = {}): BuiltP
       robots: { noindex: false, nofollow: false },
       alternates: [],
       structuredData: [],
-      headings: [{ level: 1, text: `Heading of ${path}` }],
+      headings: [{ level: 1, text: `Heading of ${path}`, body: '', words: 0 }],
       ids: [],
       links: [],
       images: [],
+      intro: '',
       textLength: 400,
       ...facts,
     },
@@ -43,6 +44,7 @@ function builtSite(pages: BuiltPage[]): BuiltSite {
 const link = (href: string, landmark?: Landmark, selector = 'a') => ({
   href,
   selector,
+  text: '',
   ...(landmark && { landmark }),
 })
 
@@ -104,7 +106,8 @@ test('a finding whose target the source document writes points at the first plac
 })
 
 test('a second h1 points at the line of its # heading, and one the layout renders stays on the page', () => {
-  const h1s = (...texts: string[]) => texts.map((text) => ({ level: 1 as const, text }))
+  const h1s = (...texts: string[]) =>
+    texts.map((text) => ({ level: 1 as const, text, body: '', words: 0 }))
   const site = builtSite([
     builtPage('/code/', { headings: h1s('Tools', 'Use npm') }),
     builtPage('/layout/', { headings: h1s('Fond', 'Proofing') }),

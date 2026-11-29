@@ -100,6 +100,11 @@ function headingText(markdown: string): string {
   )
 }
 
+/** The number of whitespace-separated tokens in text that hold at least one letter or digit. */
+export function countWords(text: string): number {
+  return text.split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length
+}
+
 /**
  * Scan a document and return structured stats: prose length, heading outline,
  * block census, links, images, code, and structure counts. Purely syntactic
@@ -164,10 +169,6 @@ export function analyzeDocument(source: string, options: AnalyzeOptions = {}): D
         recordLink(url, url, line)
         return ' '
       })
-  }
-
-  function countWords(text: string): number {
-    return text.split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length
   }
 
   function scanMarkdown(value: string, startLine: number): void {
