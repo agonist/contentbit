@@ -3,7 +3,6 @@ import {
   createLinkGraphView,
   createSeoBrief,
   readContentPageFacts,
-  summarizeContentProjectFindings,
   type ContentProjectFinding,
   type ContentProjectScan,
   type DocumentStats,
@@ -23,6 +22,7 @@ import type {
   StudioGraphNode,
   StudioOptions,
   StudioProject,
+  StudioSeverity,
   StudioStatus,
 } from './types.js'
 
@@ -57,7 +57,9 @@ export async function scanProject(options: StudioOptions): Promise<StudioProject
     }
   }
 
-  const summary = summarize(context.findings)
+  const agentGuidanceFindings =
+    context.files.length === 0 ? [] : ((await options.agentGuidanceFindings?.(context.files)) ?? [])
+  const summary = summarize([...context.findings, ...agentGuidanceFindings])
   return {
     root: options.cwd ?? process.cwd(),
     files: context.summaries,
@@ -90,6 +92,7 @@ export async function scanProject(options: StudioOptions): Promise<StudioProject
         }
       : {}),
     findings: context.findings,
+    agentGuidanceFindings,
   }
 }
 
@@ -247,8 +250,10 @@ function titleFor(
   return stringValue(frontmatter.title) ?? stats.outline[0]?.text ?? basename(file)
 }
 
-function summarize(findings: StudioFinding[]): StudioFileSummary['findings'] {
-  return summarizeContentProjectFindings(findings)
+function summarize(findings: Array<{ severity: StudioSeverity }>): StudioFileSummary['findings'] {
+  const count = (severity: StudioSeverity) =>
+    findings.filter((finding) => finding.severity === severity).length
+  return { errors: count('error'), warnings: count('warning'), suggestions: count('info') }
 }
 
 function statusFor(findings: StudioFileSummary['findings']): StudioStatus {

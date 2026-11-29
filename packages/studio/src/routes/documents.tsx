@@ -14,7 +14,7 @@ import {
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 
-import { StudioNav } from '../components/studio'
+import { AgentGuidanceFindings, StudioNav } from '../components/studio'
 import { Button } from '../components/ui/button'
 import { fetchGraph, fetchProject } from '../lib/api'
 import type { StudioFileSummary, StudioGraph, StudioProject, StudioStatus } from '../server/types'
@@ -230,6 +230,12 @@ function Dashboard() {
         </div>
 
         <aside className="flex flex-col gap-4">
+          {project && project.agentGuidanceFindings.length > 0 && (
+            <Panel title="Agent guidance">
+              <AgentGuidanceFindings root={project.root} findings={project.agentGuidanceFindings} />
+            </Panel>
+          )}
+
           {project?.seo && (
             <Panel title="SEO">
               <div className="grid grid-cols-3 gap-px overflow-hidden border bg-border text-center">

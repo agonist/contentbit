@@ -2,7 +2,7 @@ import type { ContentProjectFinding } from '@contentbit/core'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
-import type { SiteFinding } from '../server/site'
+import type { ContentFinding, SiteFinding } from '../server/site'
 
 const NAV_LINK = 'px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground'
 const NAV_ACTIVE = 'bg-foreground px-2.5 py-1.5 text-xs font-medium text-background'
@@ -135,6 +135,30 @@ export function ContentFindingItem({ finding }: { finding: ContentProjectFinding
       <p className="mt-1 break-words">{finding.message}</p>
       {finding.hint && <p className="mt-2 text-xs text-muted-foreground">{finding.hint}</p>}
     </li>
+  )
+}
+
+export function AgentGuidanceFindings({
+  root,
+  findings,
+}: {
+  root: string
+  findings: ContentFinding[]
+}) {
+  return (
+    <ul className="space-y-3">
+      {findings.map((finding, index) => (
+        <li key={`${finding.code}-${index}`} className="border bg-muted/30 p-3 text-sm">
+          <span className={`font-medium ${severityTone(finding.severity)}`}>{finding.code}</span>
+          <p className="break-all font-mono text-xs text-muted-foreground">
+            {relativeTo(root, finding.file)}
+            {finding.line !== undefined && `:${finding.line}`}
+          </p>
+          <p className="mt-1 break-words">{finding.message}</p>
+          {finding.hint && <p className="mt-2 text-xs text-muted-foreground">{finding.hint}</p>}
+        </li>
+      ))}
+    </ul>
   )
 }
 

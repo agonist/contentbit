@@ -2,6 +2,7 @@ import {
   findingPages,
   pageContext,
   siteContext,
+  type ContentFinding,
   type PageContext,
   type PagePath,
   type SiteCheck,
@@ -12,7 +13,13 @@ import { buildCommand, loadSite, siteCheck, type LoadedSite } from '@contentbit/
 
 import type { StudioOptions } from './types.js'
 
-export type { LinkOutTarget, PageContext, SiteContext, SiteFinding } from '@contentbit/built-site'
+export type {
+  ContentFinding,
+  LinkOutTarget,
+  PageContext,
+  SiteContext,
+  SiteFinding,
+} from '@contentbit/built-site'
 
 export interface FindingCounts {
   errors: number
@@ -26,6 +33,7 @@ export type StudioSite =
       markdownFiles: number
       context: SiteContext
       summary: SiteCheck['summary']
+      agentGuidanceFindings: ContentFinding[]
       findingCountsByPage: Record<string, FindingCounts>
       staleSources: string[]
     }
@@ -88,6 +96,8 @@ export async function scanSite(options: StudioOptions): Promise<StudioSite> {
     markdownFiles,
     context: siteContext(loaded),
     summary: check.summary,
+    agentGuidanceFindings:
+      check.content?.findings.filter(({ source }) => source === 'agents') ?? [],
     findingCountsByPage: findingCountsByPage(loaded),
     staleSources: check.staleSources ?? [],
   }

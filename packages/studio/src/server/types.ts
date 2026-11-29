@@ -11,6 +11,8 @@ export type StudioSeverity = 'error' | 'warning' | 'info'
 export type StudioStatus = 'error' | 'warning' | 'suggestion' | 'healthy'
 export type StudioFindingSource = 'validation' | 'links' | 'stats' | 'integrity' | 'seo'
 
+export type AgentGuidanceFinding = Omit<ContentProjectFinding, 'source'> & { source: 'agents' }
+
 export interface StudioFinding {
   severity: StudioSeverity
   source: StudioFindingSource
@@ -79,6 +81,7 @@ export interface StudioProject {
     findings: number
   }
   findings: StudioFinding[]
+  agentGuidanceFindings: AgentGuidanceFinding[]
 }
 
 export interface StudioDocument {
@@ -91,7 +94,7 @@ export interface StudioDocument {
   linkedFrom: string[] | LinkReference[]
   seoBrief?: SeoBrief
   previewHtml: string
-  /** The paths of the built pages this file is the source of. A build can serve one file at several paths. */
+  /** The paths of the built pages this file is the source of. */
   pages: string[]
 }
 
@@ -124,12 +127,10 @@ export interface StudioOptions {
   cwd?: string
   linkOptions?: LinkResolverOptions
   minSectionWords?: number
-  /** Reads the SEO config. Studio calls it on every read of the site, so a refresh shows an edited config. */
+  /** Called on each read of the site that matches Markdown files, so a refresh shows an edited config. */
   loadSeo?: () => Promise<{ config?: unknown; path?: string }>
-  /** Finds problems in the coding-agent guidance installed beside the Markdown files, such as an outdated skill. The summary counts them, as check does. */
-  agentGuidanceFindings?: (
-    files: string[],
-  ) => Promise<Array<Omit<ContentProjectFinding, 'source'> & { source: 'agents' }>>
+  /** Called with the matched Markdown files each time Studio summarizes the built pages or the documents; each view counts its findings and lists them, as check does. */
+  agentGuidanceFindings?: (files: string[]) => Promise<AgentGuidanceFinding[]>
   /** The build folder to read instead of site.buildPath or a detected one. A relative path resolves against cwd, as globs do. */
   build?: string
   /** An http or https origin to use instead of site.origin or the pages' canonicals. */
