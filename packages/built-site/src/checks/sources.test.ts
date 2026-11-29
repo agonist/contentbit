@@ -1,4 +1,4 @@
-import { extractFrontmatter, readContentPageFacts } from '@contentbit/core'
+import { analyzeDocument, extractFrontmatter, readContentPageFacts } from '@contentbit/core'
 import { expect, test } from 'vitest'
 
 import {
@@ -48,6 +48,7 @@ function document(route: string | undefined, text: string, modifiedMs = 0): Sour
     text,
     ...(route !== undefined && { route }),
     facts: readContentPageFacts(extractFrontmatter(text)?.data ?? {}),
+    outline: analyzeDocument(text).outline,
     modifiedMs,
   }
 }

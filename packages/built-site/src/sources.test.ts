@@ -29,6 +29,7 @@ const document = (name: string, route?: string): SourceDocument => ({
   text: `# ${name}\n`,
   ...(route !== undefined && { route }),
   facts: { frontmatter: {} },
+  outline: [],
   modifiedMs: 0,
 })
 

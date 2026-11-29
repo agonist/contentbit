@@ -83,13 +83,12 @@ const BUILD_COMMANDS: Array<[dependency: string, command: string]> = [
   ['@11ty/eleventy', 'eleventy'],
 ]
 
-/** Markdown checks whose problem the built-page checks report on the document's own built page. */
-const BUILT_PAGE_TWINS: ReadonlySet<string> = new Set<ContentIntegrityFinding['code']>([
-  'CB_TITLE_DUPLICATE',
-  'CB_DESCRIPTION_DUPLICATE',
-  'CB_H1_MULTIPLE',
-  'CB_MARKDOWN_LINK_UNRESOLVED',
-])
+const BUILT_PAGE_TWINS: Partial<Record<string, SiteFindingCode>> = {
+  CB_TITLE_DUPLICATE: 'CB_PAGE_TITLE_DUPLICATE',
+  CB_DESCRIPTION_DUPLICATE: 'CB_PAGE_DESCRIPTION_DUPLICATE',
+  CB_H1_MULTIPLE: 'CB_PAGE_H1_MULTIPLE',
+  CB_MARKDOWN_LINK_UNRESOLVED: 'CB_LINK_FILE_MISSING',
+} satisfies Partial<Record<ContentIntegrityFinding['code'], SiteFindingCode>>
 
 const MAX_EXAMPLES = 5
 const MAX_TEMPLATE_EXAMPLES = 3
@@ -316,13 +315,17 @@ async function readBuild(path: string): Promise<BuiltSite> {
   }
 }
 
+/**
+ * The built page judges these problems for its own source document. On a noindex page its checks
+ * stay silent on purpose, so the Markdown finding goes too.
+ */
 function withoutBuiltPageTwins(
   findings: ContentProjectFinding[],
   sources: SiteSources | undefined,
 ): ContentProjectFinding[] {
   if (!sources) return findings
   const built = new Set([...sources.pages.values()].map(({ file }) => file))
-  return findings.filter(({ code, file }) => !(BUILT_PAGE_TWINS.has(code) && built.has(file)))
+  return findings.filter(({ code, file }) => !(BUILT_PAGE_TWINS[code] && built.has(file)))
 }
 
 async function loadMarkdown(
@@ -350,11 +353,18 @@ async function sourceDocuments({
 }: LoadedContentProject): Promise<SourceDocument[]> {
   const pageUrl = contentPageUrlResolver(linkOptions)
   return Promise.all(
-    scan.files.map(async ({ path, source, frontmatter }) => {
+    scan.files.map(async ({ path, source, frontmatter, stats }) => {
       const facts = readContentPageFacts(frontmatter, linkOptions)
       const route = pageUrl?.(path, facts)
       const modifiedMs = (await stat(path)).mtimeMs
-      return { file: path, text: source, ...(route !== undefined && { route }), facts, modifiedMs }
+      return {
+        file: path,
+        text: source,
+        ...(route !== undefined && { route }),
+        facts,
+        outline: stats.outline,
+        modifiedMs,
+      }
     }),
   )
 }
