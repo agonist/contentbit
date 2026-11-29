@@ -661,6 +661,21 @@ test("the SEO config's link minimums count content links on the built pages, and
   expect(strict.code).toBe(1)
 })
 
+test('the SEO config is read only when a Markdown file matches, so a site without Markdown needs none', async () => {
+  const root = await project({
+    'package.json': '{}',
+    'contentbit.config.mjs': `export default { content: ['content/**/*.md'], seo: './seo.config.ts', site: { build: 'dist' } }`,
+    'dist/index.html': page('https://example.com/'),
+  })
+
+  const { code, out, err } = await check(root, ['--json'])
+  expect(err).toBe('')
+  expect(code).toBe(0)
+  const report = JSON.parse(out)
+  expect(report.summary.pages).toBe(1)
+  expect(report.content).toBeUndefined()
+})
+
 test('--min-section-words sets the thin-section threshold and must be a whole number', async () => {
   const root = await project({
     'contentbit.config.mjs': `export default { content: 'content/*.md' }`,

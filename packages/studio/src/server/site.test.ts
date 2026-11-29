@@ -168,10 +168,22 @@ test('the Markdown views leave out the findings a built page owns, and link to t
   expect(await codes(markdownOnly)).toContain('CB_TITLE_DUPLICATE')
   expect(await codes(dir)).not.toContain('CB_TITLE_DUPLICATE')
   const document = await scanDocument(options(dir), 'content/blog/sourdough.md')
-  expect(document?.page).toBe('/blog/sourdough/')
-  expect((await scanDocument(options(markdownOnly), 'content/blog/sourdough.md'))?.page).toBe(
-    undefined,
+  expect(document?.pages).toEqual(['/blog/sourdough/'])
+  expect((await scanDocument(options(markdownOnly), 'content/blog/sourdough.md'))?.pages).toEqual(
+    [],
   )
+})
+
+test('a document links to every built page of its file, as context finds them all', async () => {
+  const dir = await fixture({
+    ...bakery,
+    'dist/blog/rye.html': page('Rye', '/blog/rye', '<h1>Rye</h1><p>Rye flour.</p>'),
+  })
+
+  expect((await scanDocument(options(dir), 'content/blog/rye.md'))?.pages).toEqual([
+    '/blog/rye',
+    '/blog/rye/',
+  ])
 })
 
 test('scanSite without a build says where it looked and how to build', async () => {
@@ -211,7 +223,7 @@ test('scanSite reads the build folder passed instead of the detected one', async
   expect(site.kind === 'built' && site.context.pages.map(({ path }) => path)).toEqual(['/'])
 })
 
-test('startStudio serves the site and page context endpoints from the build folder passed', async () => {
+test('startStudio serves the site and page context endpoints from the build folder passed, relative to cwd', async () => {
   const dir = await fixture(
     Object.fromEntries(
       Object.entries(bakery).map(([path, text]) => [path.replace(/^dist\//, 'web/'), text]),
@@ -219,7 +231,7 @@ test('startStudio serves the site and page context endpoints from the build fold
   )
   const server = await startStudio({
     ...options(dir),
-    build: join(dir, 'web'),
+    build: 'web',
     origin: 'https://www.bakery.example',
     port: 0,
     open: false,
