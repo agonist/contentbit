@@ -23,6 +23,7 @@ interface ContentCommandDefaults extends LinkOptionValues {
   seoConfig?: string
   noSeo?: boolean
   routes?: Record<string, string>
+  prefixDefaultLocale?: boolean
   hostRoutes?: string[]
   site?: ResolvedSiteConfig
   source?: string
@@ -67,6 +68,7 @@ export async function resolveContentCommandConfig(
   const routes = {
     ...(defaults.routes ? { routes: defaults.routes } : {}),
     ...(defaults.hostRoutes ? { hostRoutes: defaults.hostRoutes } : {}),
+    ...(defaults.prefixDefaultLocale === false ? { prefixDefaultLocale: false } : {}),
   }
   // Flag paths were typed in the user's shell, so they resolve against the
   // invocation directory; config and script paths resolve against their file.
@@ -116,6 +118,7 @@ async function discoverContentCommandDefaults(
         defaultLocale: loadedConfig.config.links?.defaultLocale,
         routes: resolveRouteDirs(loadedConfig.cwd, loadedConfig.config.links?.routes),
         hostRoutes: loadedConfig.config.links?.hostRoutes,
+        prefixDefaultLocale: loadedConfig.config.links?.prefixDefaultLocale,
         site: loadedConfig.config.site && {
           buildPath: resolvePath(loadedConfig.cwd, loadedConfig.config.site.build),
           origin: loadedConfig.config.site.origin,
