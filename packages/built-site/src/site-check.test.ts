@@ -20,6 +20,7 @@ const facts = (title: string): RenderedPageFacts => ({
   links: [],
   images: [],
   intro: '',
+  words: 0,
   textLength: 0,
 })
 

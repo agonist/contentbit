@@ -16,6 +16,7 @@ const site: BuiltSite = {
       links: [],
       images: [],
       intro: '',
+      words: 0,
       textLength: 0,
     },
   })),

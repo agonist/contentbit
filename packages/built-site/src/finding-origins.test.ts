@@ -31,6 +31,7 @@ function builtPage(path: string, facts: Partial<RenderedPageFacts> = {}): BuiltP
       links: [],
       images: [],
       intro: '',
+      words: 0,
       textLength: 400,
       ...facts,
     },

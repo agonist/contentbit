@@ -13,6 +13,7 @@ function builtPage(path: string, file: string, ids: string[] = []): BuiltPage {
     links: [],
     images: [],
     intro: '',
+    words: 0,
     textLength: 0,
   }
   return { path: pagePath(path), file, facts }

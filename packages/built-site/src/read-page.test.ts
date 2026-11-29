@@ -267,6 +267,14 @@ test('a heading inside a layout landmark does not end the section around it', ()
   ])
 })
 
+test("the page's words are its intro and its content headings with their sections", () => {
+  const facts = readRenderedPageFacts(
+    '<header><h1>Site</h1></header><main><p>Before the title.</p><h1>Title</h1><p>One two</p><aside><h2>Related</h2><p>Skipped</p></aside><p>three.</p><h2>Empty</h2></main><footer><h2>Footer</h2></footer>',
+  )
+  expect(facts.words).toBe(8)
+  expect(readRenderedPageFacts('<main><p>Only an intro here.</p></main>').words).toBe(4)
+})
+
 test('malformed HTML still yields the facts it contains', () => {
   const facts = readRenderedPageFacts(
     '<html lang="en"><title>Broken</title><main></div></span><a href="/x" class="one  two ">X<h2 id="cut">Cut <b>off',

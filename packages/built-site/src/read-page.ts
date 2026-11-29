@@ -92,6 +92,7 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
     links: [],
     images: [],
     intro: '',
+    words: 0,
     textLength: 0,
   }
   const ids = new Set<string>()
@@ -115,10 +116,13 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   const closeSection = () => {
     const body = collapseWhitespace(sectionParts.join(''))
     sectionParts = []
-    if (!section) facts.intro = body
-    else {
+    if (!section) {
+      facts.intro = body
+      facts.words += countWords(body)
+    } else {
       section.body = body
       section.words += countWords(body)
+      facts.words += section.words
     }
   }
 
