@@ -42,7 +42,7 @@ Commands:
   agents        install coding-agent guidance
 
 Setup:
-  init [-t react|markdown|astro] [--md ...] [-y] [--seo] [--no-install] [--no-page] [--no-agents]
+  init [-t react|markdown|astro] [--md ...] [-y] [--seo] [--ci github] [--no-install] [--no-page] [--no-agents]
   adopt [globs...] [--build <folder>] [--dry-run] [--registry <module.ts>] [--no-generic-blocks] [--json]
   agents [--claude] [--check|--dry-run] [--no-agents-md]
 
@@ -165,6 +165,12 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     .option('--no-styled', 'Skip installing the editable styled block pack')
     .option('--no-agents', 'Skip AGENTS.md and Claude Code guidance')
     .option('--seo', 'Scaffold SEO contracts and connect them in project config')
+    .addOption(
+      new Option(
+        '--ci <provider>',
+        'Write a CI workflow that builds the site and runs check',
+      ).choices(['github']),
+    )
     .action(async (rawOptions: Command | OptionValues) => {
       const options = optionsFrom(rawOptions)
       const { initCommand } = await import('./commands/init.js')
@@ -180,6 +186,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
             noStyled: options.styled === false,
             noAgents: options.agents === false,
             seo: Boolean(options.seo),
+            ci: options.ci,
           },
           io,
         ),

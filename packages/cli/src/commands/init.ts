@@ -9,6 +9,7 @@ import type { Io } from '../run.js'
 import { loadRegistry, resolveContentFiles } from '../content-project.js'
 import { pageRoutesConfig, siteBuildConfig } from './adopt-routes.js'
 import { installAgentIntegration } from './agents.js'
+import { writeGithubWorkflow, WORKFLOW_PATH, type PackageManager } from './init-ci.js'
 import { setUpSite, type SiteSetup } from './init-site.js'
 import { detectTarget, TARGET_ADAPTERS, TARGETS, type Md, type Target } from './init-targets.js'
 
@@ -177,9 +178,9 @@ export default defineSeoConfig({
 })
 `
 
-function detectPackageManager(cwd: string): string {
+function detectPackageManager(cwd: string): PackageManager {
   // The project's lockfile outranks however the CLI itself was launched.
-  const locks: Array<[string, string]> = [
+  const locks: Array<[string, PackageManager]> = [
     ['pnpm-lock.yaml', 'pnpm'],
     ['yarn.lock', 'yarn'],
     ['bun.lock', 'bun'],
@@ -190,7 +191,7 @@ function detectPackageManager(cwd: string): string {
     if (existsSync(join(cwd, file))) return pm
   }
   const agent = process.env.npm_config_user_agent ?? ''
-  for (const pm of ['pnpm', 'yarn', 'bun']) {
+  for (const pm of ['pnpm', 'yarn', 'bun'] as const) {
     if (agent.startsWith(pm)) return pm
   }
   return 'npm'
@@ -266,6 +267,7 @@ export interface InitCommandInput {
   noStyled?: boolean
   noAgents?: boolean
   seo?: boolean
+  ci?: 'github'
 }
 
 export async function initCommand(input: InitCommandInput, io: Io): Promise<number> {
@@ -276,6 +278,7 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
     scripts?: Record<string, string>
     dependencies?: Record<string, string>
     devDependencies?: Record<string, string>
+    packageManager?: string
   }
   const pkgPath = join(cwd, 'package.json')
   try {
@@ -451,6 +454,10 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
 
   const pm = detectPackageManager(cwd)
   const build = Boolean(fresh.scripts.build)
+  const workflow =
+    input.ci === 'github' &&
+    (await writeGithubWorkflow(cwd, { pm, packageManagerField: pkg.packageManager, build }, io))
+
   const routed = !newConfig || (site.proposal?.routes.length ?? 0) > 0
   // A site whose Markdown already has built pages renders it, so it skips the render step.
   const rendered = (site.proposal?.attached ?? 0) > 0
@@ -466,7 +473,11 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
     ].join('\n'),
     [
       `Check the built pages and the Markdown: ${pm} run content:check`,
-      "In CI, run it after the site's build.",
+      workflow
+        ? `${WORKFLOW_PATH} runs it in CI after the build, on every push and pull request.`
+        : input.ci
+          ? "In CI, run it after the site's build, as the steps above do."
+          : "In CI, run it after the site's build. contentbit init --ci github writes a GitHub Actions workflow for it.",
     ].join('\n'),
     `Give an agent the built pages and their links: ${pm} run content:context`,
     `Browse content locally: ${pm} run studio`,

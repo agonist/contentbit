@@ -219,7 +219,7 @@ test('init adds a content:check script and names check, then context, after the 
   expect(pkg.scripts.build).toBe('vite build')
   const steps = out.slice(out.indexOf('Next steps'))
   expect(steps).toContain(`  3. Check the built pages and the Markdown: pnpm run content:check
-     In CI, run it after the site's build.
+     In CI, run it after the site's build. contentbit init --ci github writes a GitHub Actions workflow for it.
   4. Give an agent the built pages and their links: pnpm run content:context`)
   expect(steps.indexOf('pnpm run build')).toBeLessThan(steps.indexOf('content:check'))
   expect(existsSync(join(dir, '.github'))).toBe(false)
@@ -232,4 +232,144 @@ test('init keeps a content:check script the project already has', async () => {
 
   const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'))
   expect(pkg.scripts['content:check']).toBe('contentbit check --strict')
+})
+
+test('--ci github writes a workflow that installs, builds the site and runs check', async () => {
+  const dir = await project(
+    { packageManager: 'pnpm@11.5.0', scripts: { build: 'astro build' } },
+    { 'pnpm-lock.yaml': '' },
+  )
+
+  const { code, out } = await init(dir, ['--ci', 'github'])
+
+  expect(code).toBe(0)
+  expect(out).toContain('created: .github/workflows/contentbit.yml')
+  expect(out).toContain(
+    '.github/workflows/contentbit.yml runs it in CI after the build, on every push and pull request.',
+  )
+  await expect(readFile(join(dir, '.github/workflows/contentbit.yml'), 'utf8')).resolves
+    .toBe(`name: contentbit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the site
+        run: pnpm run build
+      - name: Check the built pages and the Markdown
+        run: pnpm run content:check
+`)
+})
+
+test.each([
+  {
+    pm: 'npm',
+    lockfile: 'package-lock.json',
+    lines: ['cache: npm', 'run: npm ci', 'run: npm run build', 'run: npm run content:check'],
+  },
+  {
+    pm: 'yarn',
+    lockfile: 'yarn.lock',
+    lines: ['cache: yarn', 'run: yarn install --frozen-lockfile', 'run: yarn run content:check'],
+  },
+  {
+    pm: 'bun',
+    lockfile: 'bun.lock',
+    lines: [
+      'uses: oven-sh/setup-bun@v2',
+      'run: bun install --frozen-lockfile',
+      'run: bun run build',
+    ],
+  },
+])('--ci github installs and runs scripts with $pm', async ({ lockfile, lines }) => {
+  const dir = await project({ scripts: { build: 'astro build' } }, { [lockfile]: '' })
+
+  await init(dir, ['--ci', 'github'])
+
+  const workflow = await readFile(join(dir, '.github/workflows/contentbit.yml'), 'utf8')
+  for (const line of lines) expect(workflow).toContain(line)
+  expect(workflow).not.toContain('pnpm')
+})
+
+test('--ci github pins the local pnpm major when package.json names no packageManager', async () => {
+  const dir = await project({ scripts: { build: 'astro build' } }, { 'pnpm-lock.yaml': '' })
+
+  await init(dir, ['--ci', 'github'])
+
+  const workflow = await readFile(join(dir, '.github/workflows/contentbit.yml'), 'utf8')
+  expect(workflow).toMatch(/- uses: pnpm\/action-setup@v6\n {8}with:\n {10}version: \d+\n/)
+})
+
+test('--ci github without a build script checks the Markdown alone and says so', async () => {
+  const dir = await project({}, { 'package-lock.json': '' })
+
+  const { out } = await init(dir, ['--ci', 'github'])
+
+  const workflow = await readFile(join(dir, '.github/workflows/contentbit.yml'), 'utf8')
+  expect(workflow).not.toContain('Build the site')
+  expect(workflow).toContain('run: npm run content:check')
+  expect(out).toContain(
+    'package.json has no build script, so the workflow checks the Markdown alone',
+  )
+})
+
+test('--ci github never overwrites a workflow, and prints its steps instead', async () => {
+  const dir = await project(
+    { scripts: { build: 'astro build' } },
+    {
+      'package-lock.json': '',
+      '.github/workflows/contentbit.yml': 'name: mine\n',
+    },
+  )
+
+  const { code, out } = await init(dir, ['--ci', 'github'])
+
+  expect(code).toBe(0)
+  await expect(readFile(join(dir, '.github/workflows/contentbit.yml'), 'utf8')).resolves.toBe(
+    'name: mine\n',
+  )
+  expect(out)
+    .toContain(`skipped: .github/workflows/contentbit.yml already exists. Add these steps to its job:
+  - uses: actions/checkout@v7`)
+  expect(out).toContain('  - name: Build the site\n    run: npm run build')
+  expect(out).toContain("In CI, run it after the site's build, as the steps above do.")
+})
+
+test('--ci github prints the steps in a folder below the repository root', async () => {
+  const repo = await mkdtemp(join(tmpdir(), 'cb-init-repo-'))
+  await mkdir(join(repo, '.git'))
+  const dir = join(repo, 'apps/web')
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'web' }), 'utf8')
+
+  const { out } = await init(dir, ['--ci', 'github'])
+
+  expect(existsSync(join(dir, '.github'))).toBe(false)
+  expect(existsSync(join(repo, '.github'))).toBe(false)
+  expect(out).toContain(
+    'GitHub reads workflows only at the repository root. Add these steps to a job there, with working-directory: apps/web',
+  )
+  expect(out).toContain('  - uses: actions/checkout@v7')
+})
+
+test('init rejects an unknown CI provider', async () => {
+  const dir = await project({})
+  const io = fakeIo()
+  expect(await run(['init', '-y', '--no-install', '--ci', 'gitlab', '--cwd', dir], io)).toBe(2)
+  expect(io.err.join('\n')).toContain('Allowed choices are github')
 })
