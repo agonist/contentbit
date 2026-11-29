@@ -8,11 +8,6 @@ import {
   Sparkles,
 } from 'lucide-react'
 
-/*
- * One SEO contract on a small Astro blog: the page type in the SEO config, the
- * contract `contentbit context` prints for a planned page, and the findings
- * `contentbit check --strict-seo` gives a page that breaks it.
- */
 const CONTRACT = [
   ['pageTypes: {', 'text-muted-foreground'],
   ['  technique: {', 'text-foreground'],
@@ -30,6 +25,8 @@ const ACCEPTANCE = [
   'Frontmatter includes keywords.primary.',
   'Document links to bread-basics.',
   'Document links to at least 2 other pages.',
+  'At least 1 other page links to the document.',
+  'Create the Markdown source file for this planned page.',
 ]
 
 const FINDINGS = [

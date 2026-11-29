@@ -1,9 +1,5 @@
 import { Check, CircleAlert, CircleX, ShieldCheck } from 'lucide-react'
 
-/*
- * The report of `contentbit check` on a small Astro blog, one finding of each
- * origin: a template finding, a source finding, and a page finding.
- */
 const FINDINGS = [
   {
     severity: 'error',

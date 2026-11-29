@@ -2,17 +2,8 @@
 
 import { useEffect, useRef } from 'react'
 
-/*
- * "Structure out of chaos" — the hero backdrop is a field of mutating noise
- * glyphs that resolve into real contentbit output near a focus point: ambient
- * drift by default, the cursor when the reader moves. Command lines tint
- * emerald.
- */
-
 const ENTROPY = ':|{}-=".a~e*r+t%n?o/s<i>'
 
-// The structure the noise resolves into: a check, the page context that
-// shows the fix, and the clean check after it.
 const TARGET_LINES = [
   'contentbit check',
   'error CB_LINK_ANCHOR_MISSING',
@@ -36,19 +27,19 @@ const RADIUS = 170
 interface Palette {
   entropy: string
   body: string
-  syntax: string
+  command: string
 }
 
 const LIGHT: Palette = {
   entropy: 'oklch(0.87 0 0)',
   body: 'oklch(0.45 0 0)',
-  syntax: 'oklch(0.55 0.13 162)',
+  command: 'oklch(0.55 0.13 162)',
 }
 
 const DARK: Palette = {
   entropy: 'oklch(0.31 0 0)',
   body: 'oklch(0.78 0 0)',
-  syntax: 'oklch(0.74 0.15 162)',
+  command: 'oklch(0.74 0.15 162)',
 }
 
 export function HeroGlyphs() {
@@ -179,10 +170,10 @@ export function HeroGlyphs() {
           }
 
           const line = TARGET_LINES[row % TARGET_LINES.length]
-          const isSyntax = line.startsWith('contentbit ')
+          const isCommand = line.startsWith('contentbit ')
           // Sparse cells fade up from their resting state; hidden ones fade in from zero.
           ctx.globalAlpha = sparse ? 0.25 + t * 0.75 : t
-          ctx.fillStyle = isSyntax ? palette.syntax : palette.body
+          ctx.fillStyle = isCommand ? palette.command : palette.body
           ctx.fillText(t > 0.5 ? target : ENTROPY[chars[i]], x, y)
           ctx.globalAlpha = 1
         }
