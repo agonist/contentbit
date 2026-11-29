@@ -17,6 +17,9 @@ export const DEFAULT_SEVERITY_BY_CODE = {
   CB_PAGE_BROWSER_RENDERED: 'warning',
   CB_PAGE_TITLE_MISMATCH: 'warning',
   CB_PAGE_DESCRIPTION_MISMATCH: 'warning',
+  CB_PAGE_LINK_REQUIRED: 'warning',
+  CB_PAGE_OUTGOING_LINKS_MIN: 'warning',
+  CB_PAGE_INCOMING_LINKS_MIN: 'warning',
   CB_LINK_PAGE_MISSING: 'error',
   CB_LINK_ANCHOR_MISSING: 'error',
   CB_LINK_FILE_MISSING: 'error',
@@ -30,6 +33,13 @@ export const DEFAULT_SEVERITY_BY_CODE = {
 } as const satisfies Record<string, SiteFindingSeverity>
 
 export type SiteFindingCode = keyof typeof DEFAULT_SEVERITY_BY_CODE
+
+/** The findings that check a page against its SEO page type, which check --strict-seo fails on. */
+export const SEO_CONTRACT_CODES: ReadonlySet<SiteFindingCode> = new Set<SiteFindingCode>([
+  'CB_PAGE_LINK_REQUIRED',
+  'CB_PAGE_OUTGOING_LINKS_MIN',
+  'CB_PAGE_INCOMING_LINKS_MIN',
+])
 
 export type SiteFindingOrigin =
   | { kind: 'source'; file: string; line: number; column?: number; page: PagePath }

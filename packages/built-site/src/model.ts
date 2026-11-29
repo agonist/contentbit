@@ -43,6 +43,13 @@ export interface ElementContext {
   landmark?: Landmark
 }
 
+/** `layout` for a link whose nearest landmark (ElementContext.landmark) is a header, nav, aside or footer, an article's header included; `content` anywhere else. */
+export type LinkPlacement = 'content' | 'layout'
+
+export function linkPlacement({ landmark }: ElementContext): LinkPlacement {
+  return landmark !== undefined && LAYOUT_LANDMARKS.has(landmark) ? 'layout' : 'content'
+}
+
 export interface RenderedLink extends ElementContext {
   href: string
   rel?: string

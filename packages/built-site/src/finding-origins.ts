@@ -1,5 +1,6 @@
 import {
   elementParts,
+  SEO_CONTRACT_CODES,
   siteFinding,
   type FindingElement,
   type SiteFinding,
@@ -19,10 +20,12 @@ const WRITTEN_IN_FRONTMATTER = new Set<SiteFindingCode>([
   'CB_PAGE_DESCRIPTION_MISMATCH',
 ])
 
-// Each of these findings is already about several pages.
+// A duplicate finding is already about several pages, and a link contract finding counts one
+// page's own content links, which no layout gives it.
 const NEVER_GROUPED = new Set<SiteFindingCode>([
   'CB_PAGE_TITLE_DUPLICATE',
   'CB_PAGE_DESCRIPTION_DUPLICATE',
+  ...SEO_CONTRACT_CODES,
 ])
 
 const VALUE_EDGE = /[\s"'`()<>[\]{},]/

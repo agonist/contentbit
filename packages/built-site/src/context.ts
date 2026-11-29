@@ -12,19 +12,20 @@ import {
 
 import {
   createSiteIndex,
+  forEachLinkBetweenPages,
   isIndexable,
   type LinkTarget,
   type SiteIndex,
 } from './checks/site-index.js'
 import type { SiteFinding } from './findings.js'
 import {
-  LAYOUT_LANDMARKS,
+  linkPlacement,
   type BuiltPage,
   type BuiltSite,
   type HreflangAlternate,
+  type LinkPlacement,
   type PagePath,
   type RenderedHeading,
-  type RenderedLink,
 } from './model.js'
 import type { SiteOrigin } from './site-check.js'
 import type { SiteSources, SourceDocument } from './sources.js'
@@ -44,9 +45,6 @@ export interface ContextInput {
   contentFindings: ContentProjectFinding[]
   seo?: SeoProjectEvaluation
 }
-
-/** `layout` for a link whose nearest landmark (ElementContext.landmark) is a header, nav, aside or footer, an article's header included; `content` anywhere else. */
-export type LinkPlacement = 'content' | 'layout'
 
 export interface LinkIn {
   from: PagePath
@@ -196,7 +194,7 @@ export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
       from: from.path,
       text: link.text,
       ...(anchor !== undefined && { anchor }),
-      placement: placementOf(link),
+      placement: linkPlacement(link),
     })
   })
   return {
@@ -223,7 +221,7 @@ export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
     linksOut: facts.links.map((link) => ({
       href: link.href,
       text: link.text,
-      placement: placementOf(link),
+      placement: linkPlacement(link),
       target: linkOutTarget(index.resolveLink(link.href, page)),
     })),
     findings: input.findings.filter(({ origin }) =>
@@ -242,7 +240,7 @@ export function siteContext(input: ContextInput): SiteContext {
     input.site.pages.map((page) => [page, { content: 0, layout: 0 }]),
   )
   forEachLinkBetweenPages(index, (_from, link, to) => {
-    linksIn.get(to)![placementOf(link)]++
+    linksIn.get(to)![linkPlacement(link)]++
   })
 
   const pages = input.site.pages.map((page): SiteContextPage => {
@@ -279,23 +277,6 @@ function sitePath(target: string, origin: SiteOrigin | undefined): string {
   return origin === undefined && ABSOLUTE_URL.test(target) && URL.canParse(target)
     ? new URL(target).pathname
     : target
-}
-
-function forEachLinkBetweenPages(
-  index: SiteIndex,
-  visit: (from: BuiltPage, link: RenderedLink, to: BuiltPage, anchor?: string) => void,
-): void {
-  for (const from of index.pages) {
-    for (const link of from.facts.links) {
-      const target = index.resolveLink(link.href, from)
-      if (target.kind === 'page' && target.page !== from)
-        visit(from, link, target.page, target.anchor)
-    }
-  }
-}
-
-function placementOf({ landmark }: RenderedLink): LinkPlacement {
-  return landmark !== undefined && LAYOUT_LANDMARKS.has(landmark) ? 'layout' : 'content'
 }
 
 function linkOutTarget(target: LinkTarget): LinkOutTarget {

@@ -4,6 +4,7 @@ import { checkDuplicates } from './duplicates.js'
 import { checkHeadings } from './headings.js'
 import { checkHreflang } from './hreflang.js'
 import { checkImages } from './images.js'
+import { checkLinkContracts } from './link-contract.js'
 import { checkLinks } from './links.js'
 import { checkMetadata } from './metadata.js'
 import { checkRendering } from './rendering.js'
@@ -21,6 +22,7 @@ const CHECKS: Array<(index: SiteIndex) => SiteFinding[]> = [
   checkHreflang,
   checkSitemap,
   checkSources,
+  checkLinkContracts,
 ]
 
 export function checkSite(site: BuiltSite, options: SiteIndexOptions = {}): SiteFinding[] {
