@@ -69,6 +69,16 @@ export type LoadedSite = LoadedProject &
 
 const BUILD_FOLDERS = ['dist/client', 'dist', 'out', 'build', 'public']
 
+/** The folders build detection looks in under the root, in order. */
+export function buildFolders(root: string): string[] {
+  return BUILD_FOLDERS.map((folder) => join(root, folder))
+}
+
+/** The first of buildFolders that has an index.html. */
+export function detectBuildFolder(root: string): string | undefined {
+  return buildFolders(root).find((folder) => existsSync(join(folder, 'index.html')))
+}
+
 export const ORIGIN_SOURCES: Record<SiteOrigin['source'], string> = {
   flag: 'from --origin',
   config: 'from site.origin',
@@ -98,11 +108,8 @@ export async function loadSite(
 ): Promise<LoadedSite> {
   const config = await resolveContentCommandConfig(command, { ...input, globs: [] }, startDir)
   const root = config.cwd ?? startDir
-  const searched = BUILD_FOLDERS.map((folder) => join(root, folder))
-  const buildPath =
-    input.build ??
-    config.site?.buildPath ??
-    searched.find((folder) => existsSync(join(folder, 'index.html')))
+  const searched = buildFolders(root)
+  const buildPath = input.build ?? config.site?.buildPath ?? detectBuildFolder(root)
 
   const [site, markdown] = await Promise.all([
     buildPath === undefined ? undefined : readBuild(command, buildPath),
@@ -167,7 +174,7 @@ export async function buildCommand(root: string): Promise<string> {
   return known?.[1] ?? "your site's build command"
 }
 
-async function readBuild(command: SiteCommand, path: string): Promise<BuiltSite> {
+export async function readBuild(command: string, path: string): Promise<BuiltSite> {
   try {
     return await readBuildFolder(path)
   } catch (error) {
