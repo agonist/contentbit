@@ -1,12 +1,12 @@
 import { httpOrigin, type SiteOrigin } from '@contentbit/built-site'
 import { loadSite as loadProjectSite, type LoadedSite } from '@contentbit/project'
 
-import { resolveContentCommandConfig } from './command-config.js'
+import { resolveContentCommandConfig, type ResolvedContentCommandConfig } from './command-config.js'
 import { withCliErrors } from './content-project.js'
 import type { LinkOptionValues } from './link-options.js'
 import { CliError } from './run.js'
 
-export type SiteCommand = 'check' | 'context'
+export type SiteCommand = 'check' | 'context' | 'studio'
 
 export interface LoadSiteInput extends LinkOptionValues {
   build?: string
@@ -32,6 +32,16 @@ export async function loadSite(
 ): Promise<LoadedSite> {
   const config = await resolveContentCommandConfig(command, { ...input, globs: [] }, startDir)
   const origin = input.origin === undefined ? undefined : parseFlagOrigin(command, input.origin)
+  return loadConfiguredSite(command, config, { ...input, origin }, startDir)
+}
+
+/** Reads the site from a resolved contentbit config. origin is the --origin value, parsed. */
+export function loadConfiguredSite(
+  command: SiteCommand,
+  config: ResolvedContentCommandConfig,
+  input: Pick<LoadSiteInput, 'build' | 'origin' | 'minSectionWords'>,
+  startDir: string,
+): Promise<LoadedSite> {
   return withCliErrors(() =>
     loadProjectSite({
       cmd: command,
@@ -43,13 +53,13 @@ export async function loadSite(
       minSectionWords: input.minSectionWords,
       loadSeo: config.loadSeo,
       build: input.build,
-      origin,
+      origin: input.origin,
       site: config.site,
     }),
   )
 }
 
-export function parseFlagOrigin(command: string, value: string): string {
+export function parseFlagOrigin(command: SiteCommand, value: string): string {
   const origin = httpOrigin(value)
   if (!origin) {
     throw new CliError(

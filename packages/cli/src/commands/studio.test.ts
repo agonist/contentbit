@@ -39,10 +39,69 @@ async function withCwd<T>(cwd: string, fn: () => Promise<T>): Promise<T> {
   }
 }
 
-test('studio exits 2 with no input globs', async () => {
+test('studio exits 2 with neither Markdown nor a build to show', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'cb-studio-cli-'))
   const io = fakeIo()
-  expect(await run(['studio'], io)).toBe(2)
-  expect(io.err.join('\n')).toContain('provide at least one file or glob')
+  const starts = studioMock.startStudio.mock.calls.length
+  expect(await withCwd(dir, () => run(['studio', '--no-open'], io))).toBe(2)
+  expect(io.err.join('\n')).toBe(
+    'studio: nothing to show. No build folder in dist/client, dist, out, build or public, and no Markdown files from a contentbit config. Build the site first or pass its folder: contentbit studio --build <folder>',
+  )
+  expect(studioMock.startStudio.mock.calls.length).toBe(starts)
+})
+
+test('studio starts on a build with no Markdown, and forwards --build and --origin', async () => {
+  studioMock.startStudio.mockResolvedValue({
+    url: 'http://127.0.0.1:3030',
+    close: async () => {},
+    closed: Promise.resolve(),
+  })
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'cb-studio-cli-')))
+  await writeFixture(dir, { 'dist/index.html': '<title>Home</title>', 'site/index.html': '' })
+
+  await withCwd(dir, async () => {
+    expect(await run(['studio', '--no-open'], fakeIo())).toBe(0)
+    expect(studioMock.startStudio).toHaveBeenLastCalledWith(
+      expect.objectContaining({ globs: [], build: undefined, origin: undefined }),
+    )
+
+    const flags = ['--build', 'site', '--origin', 'https://bakery.example/blog/']
+    expect(await run(['studio', ...flags, '--no-open'], fakeIo())).toBe(0)
+    expect(studioMock.startStudio).toHaveBeenLastCalledWith(
+      expect.objectContaining({ build: join(dir, 'site'), origin: 'https://bakery.example' }),
+    )
+
+    const io = fakeIo()
+    expect(await run(['studio', '--origin', 'bakery.example', '--no-open'], io)).toBe(2)
+    expect(io.err.join('\n')).toBe(
+      'studio: --origin must be an absolute http or https URL, not "bakery.example".',
+    )
+  })
+})
+
+test('studio forwards the site section of the contentbit config', async () => {
+  studioMock.startStudio.mockResolvedValue({
+    url: 'http://127.0.0.1:3030',
+    close: async () => {},
+    closed: Promise.resolve(),
+  })
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'cb-studio-cli-')))
+  await writeFixture(dir, {
+    'contentbit.config.mjs':
+      "export default { content: 'content/*.md', site: { build: 'site', draftField: 'hidden' } };\n",
+    'site/index.html': '<title>Home</title>',
+  })
+
+  await withCwd(dir, async () => {
+    expect(await run(['studio', '--no-open'], fakeIo())).toBe(0)
+  })
+  expect(studioMock.startStudio).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      cwd: dir,
+      globs: ['content/*.md'],
+      site: { buildPath: join(dir, 'site'), draftField: 'hidden' },
+    }),
+  )
 })
 
 test('studio exits 2 when no files match', async () => {

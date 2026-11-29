@@ -1,16 +1,19 @@
-import type { Io } from '../run.js'
+import { CliError, type Io } from '../run.js'
 
 import { resolveContentCommandConfig } from '../command-config.js'
 import { resolve as resolveImport } from 'import-meta-resolve'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { formatRows, section } from '../cli-format.js'
-import { resolveContentFiles } from '../content-project.js'
+import { displayPath, formatRows, section } from '../cli-format.js'
 import type { LinkOptionValues } from '../link-options.js'
+import { loadConfiguredSite, parseFlagOrigin } from '../load-site.js'
 
 export interface StudioCommandInput extends LinkOptionValues {
   globs: string[]
+  build?: string
+  /** The --origin value as typed. */
+  origin?: string
   registry?: string
   port?: string
   host?: string
@@ -35,9 +38,27 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
     return 2
   }
 
-  // Guard empty/no-match the same way the read-commands do; startStudio does its
-  // own globbing from `positionals`, so we only need the shared check here.
-  await resolveContentFiles(config.globs, 'studio', { cwd: config.cwd })
+  const origin = input.origin === undefined ? undefined : parseFlagOrigin('studio', input.origin)
+  const build = input.build === undefined ? undefined : resolve(input.build)
+  // Studio reads the site again on every request. Reading it once here fails where check
+  // fails, before the server starts.
+  const loaded = await loadConfiguredSite(
+    'studio',
+    config,
+    { build, origin, minSectionWords },
+    process.cwd(),
+  )
+  if (!loaded.site && !loaded.markdown) {
+    const folders = loaded.searched.map(displayPath)
+    const markdown =
+      config.globs.length === 0
+        ? 'no Markdown files from a contentbit config'
+        : `no files matched ${config.globs.join(' ')}`
+    throw new CliError(
+      2,
+      `studio: nothing to show. No build folder in ${folders.slice(0, -1).join(', ')} or ${folders.at(-1)}, and ${markdown}. Build the site first or pass its folder: contentbit studio --build <folder>`,
+    )
+  }
   const seoConfig = await config.loadSeo()
 
   let studioUrl: string | undefined
@@ -76,6 +97,9 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
     minSectionWords,
     seoConfig: seoConfig.config,
     seoConfigPath: seoConfig.path,
+    build,
+    origin,
+    site: config.site,
   }
   const server = await startStudio(studioOptions)
 
