@@ -1,9 +1,17 @@
-import type { DocumentStats, LinkReference, LinkResolverOptions, SeoBrief } from '@contentbit/core'
+import type {
+  ContentProjectFinding,
+  DocumentStats,
+  LinkReference,
+  LinkResolverOptions,
+  SeoBrief,
+} from '@contentbit/core'
 import type { BlockComponent } from '@contentbit/react'
 
 export type StudioSeverity = 'error' | 'warning' | 'info'
 export type StudioStatus = 'error' | 'warning' | 'suggestion' | 'healthy'
 export type StudioFindingSource = 'validation' | 'links' | 'stats' | 'integrity' | 'seo'
+
+export type AgentGuidanceFinding = Omit<ContentProjectFinding, 'source'> & { source: 'agents' }
 
 export interface StudioFinding {
   severity: StudioSeverity
@@ -73,6 +81,7 @@ export interface StudioProject {
     findings: number
   }
   findings: StudioFinding[]
+  agentGuidanceFindings: AgentGuidanceFinding[]
 }
 
 export interface StudioDocument {
@@ -85,8 +94,8 @@ export interface StudioDocument {
   linkedFrom: string[] | LinkReference[]
   seoBrief?: SeoBrief
   previewHtml: string
-  /** The path of the built page this file is the source of. */
-  page?: string
+  /** The paths of the built pages this file is the source of. */
+  pages: string[]
 }
 
 export interface StudioGraphNode {
@@ -118,13 +127,14 @@ export interface StudioOptions {
   cwd?: string
   linkOptions?: LinkResolverOptions
   minSectionWords?: number
-  seoConfig?: unknown
-  seoConfigPath?: string
-  /** The build folder to read instead of site.buildPath or a detected one. */
+  /** Called on each read of the site that matches Markdown files, so a refresh shows an edited config. */
+  loadSeo?: () => Promise<{ config?: unknown; path?: string }>
+  /** Called with the matched Markdown files each time Studio summarizes the built pages or the documents; each view counts its findings and lists them, as check does. */
+  agentGuidanceFindings?: (files: string[]) => Promise<AgentGuidanceFinding[]>
+  /** The build folder to read instead of site.buildPath or a detected one. A relative path resolves against cwd, as globs do. */
   build?: string
   /** An http or https origin to use instead of site.origin or the pages' canonicals. */
   origin?: string
-  /** The site section of the contentbit config, its build path resolved. */
   site?: { buildPath?: string; origin?: string; draftField?: string; dateField?: string }
   previewComponents?: () => Promise<Record<string, BlockComponent> | undefined>
 }

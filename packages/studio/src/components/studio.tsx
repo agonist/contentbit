@@ -2,7 +2,7 @@ import type { ContentProjectFinding } from '@contentbit/core'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
-import type { SiteFinding } from '../server/site'
+import type { ContentFinding, SiteFinding } from '../server/site'
 
 const NAV_LINK = 'px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground'
 const NAV_ACTIVE = 'bg-foreground px-2.5 py-1.5 text-xs font-medium text-background'
@@ -83,9 +83,10 @@ export function Metric({
   )
 }
 
-/** A file shown relative to the project root when it is inside it. */
 export function relativeTo(root: string, file: string): string {
-  return file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file
+  const separator = file[root.length]
+  const inside = file.startsWith(root) && (separator === '/' || separator === '\\')
+  return inside ? file.slice(root.length + 1) : file
 }
 
 export function plural(count: number, noun: string): string {
@@ -100,7 +101,6 @@ export function severityTone(severity: string): string {
       : 'text-blue-700'
 }
 
-/** A built-page finding, with where it comes from: a template, a source line or the page. */
 export function SiteFindingItem({ finding, root }: { finding: SiteFinding; root: string }) {
   const { origin } = finding
   return (
@@ -138,7 +138,30 @@ export function ContentFindingItem({ finding }: { finding: ContentProjectFinding
   )
 }
 
-/** What Studio shows in place of the built-page views when it found no build. */
+export function AgentGuidanceFindings({
+  root,
+  findings,
+}: {
+  root: string
+  findings: ContentFinding[]
+}) {
+  return (
+    <ul className="space-y-3">
+      {findings.map((finding, index) => (
+        <li key={`${finding.code}-${index}`} className="border bg-muted/30 p-3 text-sm">
+          <span className={`font-medium ${severityTone(finding.severity)}`}>{finding.code}</span>
+          <p className="break-all font-mono text-xs text-muted-foreground">
+            {relativeTo(root, finding.file)}
+            {finding.line !== undefined && `:${finding.line}`}
+          </p>
+          <p className="mt-1 break-words">{finding.message}</p>
+          {finding.hint && <p className="mt-2 text-xs text-muted-foreground">{finding.hint}</p>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function NoBuild({
   root,
   searched,

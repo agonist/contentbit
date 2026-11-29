@@ -2,7 +2,6 @@ import { watch, type FSWatcher } from 'node:fs'
 import { dirname, resolve, sep } from 'node:path'
 
 import {
-  createSiteCheck,
   elementParts,
   DEFAULT_SEVERITY_BY_CODE,
   SEO_CONTRACT_CODES,
@@ -13,7 +12,7 @@ import {
   type SiteFindingCode,
   type SiteFindingOrigin,
 } from '@contentbit/built-site'
-import { buildCommand } from '@contentbit/project'
+import { buildCommand, siteCheck } from '@contentbit/project'
 
 import { CliError, type Io } from '../run.js'
 
@@ -84,17 +83,17 @@ async function checkOnce(
   settings: CheckSettings,
   io: Io,
 ): Promise<CheckRun> {
-  const { root, searched, site, markdown, origin, sources, findings, contentFindings } =
-    await loadSite(
-      'check',
-      {
-        ...input,
-        build: settings.target,
-        origin: settings.origin,
-        minSectionWords: settings.minSectionWords,
-      },
-      settings.startDir,
-    )
+  const loaded = await loadSite(
+    'check',
+    {
+      ...input,
+      build: settings.target,
+      origin: settings.origin,
+      minSectionWords: settings.minSectionWords,
+    },
+    settings.startDir,
+  )
+  const { root, searched, site, markdown } = loaded
   if (!site && !markdown) {
     const folders = searched.map(displayPath)
     throw new CliError(
@@ -103,18 +102,7 @@ async function checkOnce(
     )
   }
 
-  const content = markdown && {
-    files: markdown.files.length,
-    findings: [...contentFindings, ...(await skillDriftFindings(markdown.files))],
-  }
-  const check = createSiteCheck({
-    input: site ? { kind: 'folder', path: site.root } : { kind: 'none', searched },
-    site,
-    origin,
-    sources,
-    findings: findings ?? [],
-    content,
-  })
+  const check = await siteCheck(loaded, skillDriftFindings)
   io.stdout(input.json ? JSON.stringify(check, null, 2) : formatCheck(check))
   if (!site) {
     io.stderr(

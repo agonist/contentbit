@@ -3,16 +3,16 @@ import {
   createLinkGraphView,
   createSeoBrief,
   readContentPageFacts,
-  summarizeContentProjectFindings,
   type ContentProjectFinding,
   type ContentProjectScan,
   type DocumentStats,
   type SeoPage,
 } from '@contentbit/core'
-import { basename, relative } from 'node:path'
+import { relativeInside } from '@contentbit/project'
+import { basename } from 'node:path'
 
 import { renderStudioPreview } from './preview.js'
-import { loadStudioSite } from './site.js'
+import { loadSiteOrJoinInFlight, pagesByFile } from './site.js'
 import type {
   StudioDocument,
   StudioFileSummary,
@@ -22,18 +22,17 @@ import type {
   StudioGraphNode,
   StudioOptions,
   StudioProject,
+  StudioSeverity,
   StudioStatus,
 } from './types.js'
 
 interface ScanContext {
   files: string[]
-  /** Absent when no Markdown file matched. */
   scan?: ContentProjectScan
   findings: StudioFinding[]
   summaries: StudioFileSummary[]
   index?: ContentProjectScan['linkIndex']
-  /** The built page of each source document. */
-  pageOfFile: Map<string, string>
+  pagesOfFile: Map<string, string[]>
 }
 
 export async function scanProject(options: StudioOptions): Promise<StudioProject> {
@@ -58,7 +57,9 @@ export async function scanProject(options: StudioOptions): Promise<StudioProject
     }
   }
 
-  const summary = summarize(context.findings)
+  const agentGuidanceFindings =
+    context.files.length === 0 ? [] : ((await options.agentGuidanceFindings?.(context.files)) ?? [])
+  const summary = summarize([...context.findings, ...agentGuidanceFindings])
   return {
     root: options.cwd ?? process.cwd(),
     files: context.summaries,
@@ -91,6 +92,7 @@ export async function scanProject(options: StudioOptions): Promise<StudioProject
         }
       : {}),
     findings: context.findings,
+    agentGuidanceFindings,
   }
 }
 
@@ -117,7 +119,6 @@ export async function scanDocument(
   const seoPage = context.scan.seo?.pages.find((entry) => entry.path === file)
   const seoBrief =
     context.scan.seo && seoPage ? createSeoBrief(context.scan.seo, seoPage.id) : undefined
-  const builtPage = context.pageOfFile.get(file)
 
   return {
     file: summary,
@@ -133,7 +134,7 @@ export async function scanDocument(
       : [],
     ...(seoBrief ? { seoBrief } : {}),
     previewHtml,
-    ...(builtPage !== undefined && { page: builtPage }),
+    pages: context.pagesOfFile.get(file) ?? [],
   }
 }
 
@@ -158,7 +159,7 @@ export async function scanGraph(options: StudioOptions): Promise<StudioGraph> {
 
 async function scanContext(options: StudioOptions): Promise<ScanContext> {
   const cwd = options.cwd ?? process.cwd()
-  const loaded = await loadStudioSite(options)
+  const loaded = await loadSiteOrJoinInFlight(options)
   const files = loaded.markdown?.files ?? []
   const scan = loaded.markdown?.scan
   const findings = loaded.contentFindings
@@ -175,11 +176,14 @@ async function scanContext(options: StudioOptions): Promise<ScanContext> {
       scan?.seo?.pages.find((page) => page.path === file.path),
     ),
   )
-  const pageOfFile = new Map<string, string>()
-  for (const [page, { file }] of loaded.sources?.pages ?? []) {
-    if (!pageOfFile.has(file)) pageOfFile.set(file, page)
+  return {
+    files,
+    scan,
+    findings,
+    summaries,
+    index: scan?.linkIndex,
+    pagesOfFile: pagesByFile(loaded.sources),
   }
-  return { files, scan, findings, summaries, index: scan?.linkIndex, pageOfFile }
 }
 
 function findingFromProjectFinding(finding: ContentProjectFinding, cwd: string): StudioFinding {
@@ -246,8 +250,10 @@ function titleFor(
   return stringValue(frontmatter.title) ?? stats.outline[0]?.text ?? basename(file)
 }
 
-function summarize(findings: StudioFinding[]): StudioFileSummary['findings'] {
-  return summarizeContentProjectFindings(findings)
+function summarize(findings: Array<{ severity: StudioSeverity }>): StudioFileSummary['findings'] {
+  const count = (severity: StudioSeverity) =>
+    findings.filter((finding) => finding.severity === severity).length
+  return { errors: count('error'), warnings: count('warning'), suggestions: count('info') }
 }
 
 function statusFor(findings: StudioFileSummary['findings']): StudioStatus {
@@ -280,6 +286,5 @@ function stringValue(value: unknown): string | undefined {
 }
 
 function relativePath(cwd: string, file: string): string {
-  const rel = relative(cwd, file)
-  return rel.startsWith('..') ? file : rel
+  return relativeInside(cwd, file) ?? file
 }

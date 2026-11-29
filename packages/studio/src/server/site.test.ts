@@ -67,7 +67,7 @@ function options(cwd: string, extra: Partial<StudioOptions> = {}): StudioOptions
     cwd,
     minSectionWords: 0,
     linkOptions: { routes: { [join(cwd, 'content/blog')]: '/blog/{path}/' } },
-    seoConfig,
+    loadSeo: async () => ({ config: seoConfig }),
     ...extra,
   }
 }
@@ -101,9 +101,9 @@ test('scanSite lists every built page with its source, findings and the template
   })
   // /about/ has only the template finding. Sourdough adds its lost loaf link and the Method
   // section its Markdown lacks. Spelt adds a duplicate title and a duplicate description.
-  expect(site.pageFindings['/about/']).toEqual({ errors: 1, warnings: 0 })
-  expect(site.pageFindings['/blog/sourdough/']).toEqual({ errors: 2, warnings: 1 })
-  expect(site.pageFindings['/blog/spelt/']).toEqual({ errors: 1, warnings: 2 })
+  expect(site.findingCountsByPage['/about/']).toEqual({ errors: 1, warnings: 0 })
+  expect(site.findingCountsByPage['/blog/sourdough/']).toEqual({ errors: 2, warnings: 1 })
+  expect(site.findingCountsByPage['/blog/spelt/']).toEqual({ errors: 1, warnings: 2 })
   expect(site.summary).toEqual({ pages: 5, errors: 2, warnings: 5 })
   expect(site.staleSources).toEqual([])
 })
@@ -168,10 +168,22 @@ test('the Markdown views leave out the findings a built page owns, and link to t
   expect(await codes(markdownOnly)).toContain('CB_TITLE_DUPLICATE')
   expect(await codes(dir)).not.toContain('CB_TITLE_DUPLICATE')
   const document = await scanDocument(options(dir), 'content/blog/sourdough.md')
-  expect(document?.page).toBe('/blog/sourdough/')
-  expect((await scanDocument(options(markdownOnly), 'content/blog/sourdough.md'))?.page).toBe(
-    undefined,
+  expect(document?.pages).toEqual(['/blog/sourdough/'])
+  expect((await scanDocument(options(markdownOnly), 'content/blog/sourdough.md'))?.pages).toEqual(
+    [],
   )
+})
+
+test('a document links to every built page of its file, as context finds them all', async () => {
+  const dir = await fixture({
+    ...bakery,
+    'dist/blog/rye.html': page('Rye', '/blog/rye', '<h1>Rye</h1><p>Rye flour.</p>'),
+  })
+
+  expect((await scanDocument(options(dir), 'content/blog/rye.md'))?.pages).toEqual([
+    '/blog/rye',
+    '/blog/rye/',
+  ])
 })
 
 test('scanSite without a build says where it looked and how to build', async () => {
@@ -211,7 +223,30 @@ test('scanSite reads the build folder passed instead of the detected one', async
   expect(site.kind === 'built' && site.context.pages.map(({ path }) => path)).toEqual(['/'])
 })
 
-test('startStudio serves the site and page context endpoints from the build folder passed', async () => {
+test('scanSite reads a relative site.buildPath against cwd, not the folder Studio runs from', async () => {
+  const dir = await fixture({
+    ...withoutBuild(bakery),
+    'web/index.html': page('Elsewhere', '/', '<h1>Elsewhere</h1>'),
+  })
+
+  const site = await scanSite(options(dir, { site: { buildPath: 'web' } }))
+  expect(site.kind === 'built' && site.context.build).toBe(join(dir, 'web'))
+})
+
+test('scanSite takes the origin of an http or https URL and refuses anything else', async () => {
+  const dir = await fixture(bakery)
+
+  const site = await scanSite(options(dir, { origin: 'https://www.bakery.example/blog/' }))
+  expect(site.kind === 'built' && site.context.origin).toEqual({
+    url: 'https://www.bakery.example',
+    source: 'flag',
+  })
+  await expect(scanSite(options(dir, { origin: 'bakery.example' }))).rejects.toThrow(
+    'studio: origin must be an absolute http or https URL, not "bakery.example".',
+  )
+})
+
+test('startStudio serves the site and page context endpoints from the build folder passed, relative to cwd', async () => {
   const dir = await fixture(
     Object.fromEntries(
       Object.entries(bakery).map(([path, text]) => [path.replace(/^dist\//, 'web/'), text]),
@@ -219,7 +254,7 @@ test('startStudio serves the site and page context endpoints from the build fold
   )
   const server = await startStudio({
     ...options(dir),
-    build: join(dir, 'web'),
+    build: 'web',
     origin: 'https://www.bakery.example',
     port: 0,
     open: false,

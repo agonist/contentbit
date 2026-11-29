@@ -48,7 +48,10 @@ page with:
 - its findings, its source's Markdown findings included
 
 Beside the table are the unlinked pages, the primary keywords that several
-pages declare, and the first template findings.
+pages declare, and the first template findings. When a skill that
+`contentbit agents` installed is older than the one the CLI ships, **Agent
+guidance** lists it, here and on Documents, and both counts include it, as
+`check` does.
 
 Open a page to see its context, the same as `contentbit context <page>`
 prints:
@@ -146,9 +149,9 @@ Studio never mutates content. It does not:
 - watch files or refresh automatically
 
 Use the Refresh button after editing files or rebuilding the site. Refresh
-reads the build, the content, and the registry module again. Restart Studio
-after changing `contentbit.config.ts`, the SEO config, or a module the registry
-imports.
+reads the build, the content, the registry module, and the SEO config again.
+Restart Studio after changing `contentbit.config.ts`, or a module that the
+registry or the SEO config imports.
 
 Future Studio capabilities may include editing, live file watching, and richer
 per-project preview configuration.

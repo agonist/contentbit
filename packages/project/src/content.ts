@@ -95,13 +95,16 @@ export async function loadRegistry(
  * module, so memory grows by one module per version saved during a session,
  * not per load. Modules the file itself imports stay cached. */
 export async function importFresh(path: string): Promise<unknown> {
+  return import((await versionedUrl(path)).href)
+}
+
+async function versionedUrl(path: string): Promise<URL> {
   const url = pathToFileURL(path)
-  // An unreadable file falls through to import(), which reports it as before.
   const source = await readFile(path).catch(() => undefined)
   if (source) {
     url.searchParams.set('v', createHash('sha256').update(source).digest('hex').slice(0, 16))
   }
-  return import(url.href)
+  return url
 }
 
 export interface LoadContentProjectInput {
@@ -130,6 +133,13 @@ export async function loadContentProject(
     cwd: input.cwd,
     allowEmpty: input.allowEmpty,
   })
+  return loadContentFiles(files, input)
+}
+
+export async function loadContentFiles(
+  files: string[],
+  input: Omit<LoadContentProjectInput, 'cmd' | 'positionals' | 'allowEmpty'>,
+): Promise<LoadedContentProject> {
   const registry = await loadRegistry(input.registry, {
     cwd: input.cwd,
     includeGenericBlocks: input.includeGenericBlocks,

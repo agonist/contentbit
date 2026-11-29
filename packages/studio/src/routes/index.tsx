@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { AlertTriangle, ArrowRight, KeyRound, Link2Off, RefreshCw, Search } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Bot, KeyRound, Link2Off, RefreshCw, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import {
+  AgentGuidanceFindings,
   Metric,
   NoBuild,
   Panel,
@@ -196,7 +197,7 @@ function SiteView() {
                         </span>
                       </div>
                       <div className="bg-background px-3 py-3 text-xs">
-                        <FindingCount counts={built.pageFindings[page.path]} />
+                        <FindingCount counts={built.findingCountsByPage[page.path]} />
                       </div>
                       <div className="flex items-center justify-center bg-background px-2 py-3">
                         <ArrowRight className="size-4 text-muted-foreground" />
@@ -241,6 +242,12 @@ function SiteView() {
                 All template findings
               </Link>
             </Panel>
+
+            {built.agentGuidanceFindings.length > 0 && (
+              <Panel title="Agent guidance" icon={<Bot className="size-4" />}>
+                <AgentGuidanceFindings root={built.root} findings={built.agentGuidanceFindings} />
+              </Panel>
+            )}
 
             <Panel title="Unlinked pages" icon={<Link2Off className="size-4" />}>
               <p className="mb-2 text-xs text-muted-foreground">

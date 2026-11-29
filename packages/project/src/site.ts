@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
-import { isAbsolute, join, relative } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import {
   contentPageUrlResolver,
@@ -14,21 +14,29 @@ import {
 import {
   attributeToSources,
   checkSite,
+  createSiteCheck,
   groupTemplateFindings,
   inferOrigin,
   readBuildFolder,
   siteSources,
   type BuiltSite,
-  type SiteFinding,
+  type ContentFinding,
+  type ContextInput,
+  type HttpOrigin,
+  type SiteCheck,
   type SiteFindingCode,
   type SiteOrigin,
   type SiteSources,
   type SourceDocument,
 } from '@contentbit/built-site'
 
-import { loadContentProject, ProjectLoadError, type LoadedContentProject } from './content.js'
+import {
+  loadContentFiles,
+  ProjectLoadError,
+  resolveContentFiles,
+  type LoadedContentProject,
+} from './content.js'
 
-/** The `site` section of the contentbit config, its build path resolved against the config. */
 export interface SiteSettings {
   buildPath?: string
   origin?: string
@@ -38,43 +46,29 @@ export interface SiteSettings {
 
 export interface LoadSiteInput {
   cmd: string
-  /** The folder of the contentbit config, or the folder the command runs in. Globs resolve and build folders are looked for here. */
   root: string
   globs: string[]
   registry?: string
   includeGenericBlocks?: boolean
   linkOptions: LinkResolverOptions
   minSectionWords?: number
-  /** Called only when there are globs, so a project without Markdown never imports its SEO config. */
   loadSeo(): Promise<{ config?: unknown; path?: string }>
-  /** The build folder to read instead of site.build or a detected one. */
   build?: string
-  /** An http or https origin to use instead of site.origin or the pages' canonicals. */
-  origin?: string
+  origin?: HttpOrigin
   site?: SiteSettings
 }
 
 interface LoadedProject {
   root: string
-  /** The folders build detection looks in, in order. */
   searched: string[]
   markdown?: LoadedContentProject
   seo?: SeoProjectEvaluation
   origin?: SiteOrigin
-  /** The Markdown findings, less those a built-page check owns (BUILT_PAGE_TWINS) on a file with a built page, whether that check reports them or not. */
   contentFindings: ContentProjectFinding[]
 }
 
-interface LoadedBuild {
-  site: BuiltSite
-  sources: SiteSources
-  hostRoutes?: string[]
-  documents: SourceDocument[]
-  /** Attributed to sources and grouped into template findings. */
-  findings: SiteFinding[]
-}
+type LoadedBuild = Pick<ContextInput, 'site' | 'sources' | 'hostRoutes' | 'documents' | 'findings'>
 
-/** A project with a build is a ContextInput for `pageContext` and `siteContext`. */
 export type LoadedSite = LoadedProject &
   (LoadedBuild | { [field in keyof LoadedBuild]?: undefined })
 
@@ -97,13 +91,13 @@ export function detectionWouldFind(root: string, folder: string): boolean {
   return false
 }
 
-/** The build folder a command reads: the one passed, then site.build, then the first build folder found in root. */
 export function findBuildFolder(
   root: string,
   build: string | undefined,
   site: SiteSettings | undefined,
 ): string | undefined {
-  return build ?? site?.buildPath ?? detectBuildFolder(root)
+  const folder = build ?? site?.buildPath
+  return folder === undefined ? detectBuildFolder(root) : resolve(root, folder)
 }
 
 const BUILD_COMMANDS: Array<[dependency: string, command: string]> = [
@@ -112,7 +106,7 @@ const BUILD_COMMANDS: Array<[dependency: string, command: string]> = [
   ['@11ty/eleventy', 'eleventy'],
 ]
 
-const BUILT_PAGE_TWINS: Partial<Record<string, SiteFindingCode>> = {
+const OWNED_BY_BUILT_PAGE: Partial<Record<string, SiteFindingCode>> = {
   CB_TITLE_DUPLICATE: 'CB_PAGE_TITLE_DUPLICATE',
   CB_DESCRIPTION_DUPLICATE: 'CB_PAGE_DESCRIPTION_DUPLICATE',
   CB_H1_MULTIPLE: 'CB_PAGE_H1_MULTIPLE',
@@ -122,7 +116,6 @@ const BUILT_PAGE_TWINS: Partial<Record<string, SiteFindingCode>> = {
   CB_SEO_INCOMING_LINKS_MIN: 'CB_PAGE_INCOMING_LINKS_MIN',
 } satisfies Partial<Record<ContentIntegrityFinding['code'] | SeoFindingCode, SiteFindingCode>>
 
-/** Reads a site's build and its Markdown, attaches the Markdown to the built pages, and checks both, as `check`, `context` and Studio see the site. */
 export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   const { cmd, root, linkOptions } = input
   const searched = buildFolders(root)
@@ -144,7 +137,7 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
     dateField: input.site?.dateField,
     now: new Date(),
   })
-  const contentFindings = markdown ? withoutBuiltPageTwins(markdown.scan.findings, sources) : []
+  const contentFindings = markdown ? notOwnedByBuiltPages(markdown.scan.findings, sources) : []
   const { hostRoutes } = linkOptions
   const findings = attributeToSources(
     checkSite(site, { origin: origin?.url, hostRoutes, sources, seo }),
@@ -163,6 +156,25 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
     findings: groupTemplateFindings(findings),
     contentFindings,
   }
+}
+
+export async function siteCheck(
+  loaded: LoadedSite,
+  agentGuidanceFindings?: (files: string[]) => Promise<ContentFinding[]>,
+): Promise<SiteCheck> {
+  const { site, searched, origin, sources, findings, markdown, contentFindings } = loaded
+  const agentFindings = markdown ? ((await agentGuidanceFindings?.(markdown.files)) ?? []) : []
+  return createSiteCheck({
+    input: site ? { kind: 'folder', path: site.root } : { kind: 'none', searched },
+    site,
+    origin,
+    sources,
+    findings: findings ?? [],
+    content: markdown && {
+      files: markdown.files.length,
+      findings: [...contentFindings, ...agentFindings],
+    },
+  })
 }
 
 interface PackageManifest {
@@ -194,24 +206,22 @@ export async function readBuild(cmd: string, path: string): Promise<BuiltSite> {
   }
 }
 
-/** A path relative to the folder the process runs in, when it is inside it. */
 export function displayPath(file: string): string {
-  const path = relative(process.cwd(), file)
-  if (path && !path.startsWith('..') && !isAbsolute(path)) return path
-  return file
+  return relativeInside(process.cwd(), file) ?? file
 }
 
-/**
- * A built page judges these problems for its own source file, so the Markdown finding goes even
- * where the built-page check stays silent, as the H1 and duplicate checks do on a page that is
- * not indexable.
- */
-function withoutBuiltPageTwins(
+export function relativeInside(folder: string, file: string): string | undefined {
+  const path = relative(folder, file)
+  const outside = path === '' || path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path)
+  return outside ? undefined : path
+}
+
+function notOwnedByBuiltPages(
   findings: ContentProjectFinding[],
   sources: SiteSources,
 ): ContentProjectFinding[] {
   const built = new Set([...sources.pages.values()].map(({ file }) => file))
-  return findings.filter(({ code, file }) => !(BUILT_PAGE_TWINS[code] && built.has(file)))
+  return findings.filter(({ code, file }) => !(OWNED_BY_BUILT_PAGE[code] && built.has(file)))
 }
 
 async function loadMarkdown({
@@ -224,19 +234,16 @@ async function loadMarkdown({
   minSectionWords,
   loadSeo,
 }: LoadSiteInput): Promise<LoadedContentProject | undefined> {
-  if (globs.length === 0) return undefined
+  const files = await resolveContentFiles(globs, cmd, { cwd: root, allowEmpty: true })
+  if (files.length === 0) return undefined
   const seoConfig = await loadSeo()
-  const project = await loadContentProject({
-    cmd,
-    positionals: globs,
+  return loadContentFiles(files, {
     cwd: root,
     registry,
     includeGenericBlocks,
     linkOptions,
     scan: { minSectionWords, seoConfig: seoConfig.config, seoConfigPath: seoConfig.path },
-    allowEmpty: true,
   })
-  return project.files.length === 0 ? undefined : project
 }
 
 async function sourceDocuments({
