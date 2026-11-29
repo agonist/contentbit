@@ -6,12 +6,7 @@ import {
   type ContentPageFacts,
   type LinkResolverOptions,
 } from '@contentbit/core'
-import {
-  siteSources,
-  type BuiltSite,
-  type PagePath,
-  type RoutedDocument,
-} from '@contentbit/built-site'
+import { siteSources, type BuiltSite, type PagePath } from '@contentbit/built-site'
 
 /** A Markdown file with the page facts a route pattern can use. */
 export interface RouteFile {
@@ -130,7 +125,9 @@ function planRoutes(dir: ContentDir, inference: Inference, isRoot = false): Plan
   const coversUnbuiltDir =
     isRoot &&
     single.attached > 0 &&
-    dir.children.some((child) => attachedCount(single.routes, child.files, inference) === 0)
+    dir.children.some(
+      (child) => ownLanguageAttached(single.routes, child.files, inference).size === 0,
+    )
   return split.attached > single.attached ||
     (split.attached === single.attached && coversUnbuiltDir)
     ? split
@@ -140,7 +137,7 @@ function planRoutes(dir: ContentDir, inference: Inference, isRoot = false): Plan
 function bestRoute(dir: string, files: RouteFile[], inference: Inference): Plan {
   let best: Plan = { routes: {}, attached: 0 }
   for (const pattern of candidatePatterns(dir, files, inference)) {
-    const attached = attachedCount({ [dir]: pattern }, files, inference)
+    const attached = ownLanguageAttached({ [dir]: pattern }, files, inference).size
     if (attached > best.attached) best = { routes: { [dir]: pattern }, attached }
   }
   return best
@@ -184,24 +181,11 @@ function byPreference(a: string, b: string): number {
   )
 }
 
-/** Files attached to a built page, less those the page's language says are not its own. */
-function attachedCount(
+function ownLanguageAttached(
   routes: Record<string, string>,
   files: RouteFile[],
-  inference: Inference,
-): number {
-  let count = 0
-  for (const [path, { facts }] of attach(routes, files, inference)) {
-    if (sameLanguage(facts.locale, inference.lang.get(path))) count++
-  }
-  return count
-}
-
-function attach(
-  routes: Record<string, string>,
-  files: RouteFile[],
-  { site, options, now }: Inference,
-): ReadonlyMap<PagePath, RoutedDocument> {
+  { site, options, lang, now }: Inference,
+): Set<string> {
   const pageUrl = contentPageUrlResolver({ ...options, routes })!
   const documents = files.map(({ file, facts }) => {
     const route = pageUrl(file, facts)
@@ -214,7 +198,11 @@ function attach(
       ...(route !== undefined && { route }),
     }
   })
-  return siteSources(site, documents, { now }).pages
+  const attached = new Set<string>()
+  for (const [path, { file, facts }] of siteSources(site, documents, { now }).pages) {
+    if (sameLanguage(facts.locale, lang.get(path))) attached.add(file)
+  }
+  return attached
 }
 
 function sameLanguage(locale: string | undefined, lang: string | undefined): boolean {
@@ -228,9 +216,7 @@ function coverage(
   root: string,
 ): PageRouteProposal {
   const fromRoot = (path: string) => relative(root, path).split(sep).join('/') || '.'
-  const attached = new Set(
-    [...attach(plan.routes, tree.files, inference).values()].map(({ file }) => file),
-  )
+  const attached = ownLanguageAttached(plan.routes, tree.files, inference)
   const dirs = Object.keys(plan.routes).sort()
   const ownRoute = (file: string) =>
     dirs.filter((dir) => file.startsWith(`${dir}/`)).sort((a, b) => b.length - a.length)[0]

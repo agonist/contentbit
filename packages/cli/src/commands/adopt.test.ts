@@ -294,3 +294,31 @@ test('adopt reads a build with no Markdown and says there is nothing to attach',
     reason: 'No Markdown files to attach to the built pages.',
   })
 })
+
+test('adopt counts a file on a page in another language as not attached', async () => {
+  const dir = await fixture({
+    'content/a.md': post({ slug: 'a', locale: 'en', title: 'A' }),
+    'content/b.md': post({ slug: 'b', locale: 'fr', title: 'B' }),
+    'dist/index.html': page('Home'),
+    'dist/a/index.html': page('A'),
+    'dist/b/index.html': page('B'),
+  })
+
+  const report = await adoptJson(dir)
+
+  expect(report.pageRoutes).toEqual({
+    build: { path: 'dist', pages: 3 },
+    routes: [
+      {
+        dir: 'content',
+        pattern: '/{slug}',
+        attached: 1,
+        unattached: 1,
+        examples: ['content/b.md'],
+      },
+    ],
+    unmatched: [],
+    files: 2,
+    attached: 1,
+  })
+})
