@@ -1,15 +1,11 @@
-// Generate content/docs/reference/finding-codes.mdx from the codes contentbit reports.
-// Built-page codes and severities come from DEFAULT_SEVERITY_BY_CODE. Markdown codes
-// come from a scan of the core and CLI sources. The build fails when a code has no
-// description below, or a description has no code.
 import { DEFAULT_SEVERITY_BY_CODE, SEO_CONTRACT_CODES } from '@contentbit/built-site'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import ts from 'typescript'
 
 const PACKAGES = new URL('../../packages/', import.meta.url).pathname
 const OUT = new URL('../content/docs/reference/finding-codes.mdx', import.meta.url)
 
-/** Built-page codes by group, in the order of the code table. */
 const BUILT_PAGE_GROUPS = [
   {
     prefix: 'CB_PAGE_',
@@ -75,200 +71,123 @@ const BUILT_PAGE = {
     '`links.routes` gives a published Markdown document a route, and the build has no page, redirect, or host route at that route.',
 }
 
-/** Markdown codes by the source a finding reports, with the severity they are reported at. */
 const MARKDOWN_GROUPS = [
   {
-    source: 'validation',
     title: 'Block validation',
     intro:
       '`validate`, `check`, and Studio report these for the directive blocks of a Markdown file.',
     codes: {
-      CB_UNCLOSED_BLOCK: ['error', 'A block is still open at the end of the document.'],
-      CB_UNMATCHED_CLOSE: ['warning', 'A closing `:::` fence has no open block.'],
-      CB_FENCE_MISMATCH: [
-        'warning',
+      CB_UNCLOSED_BLOCK: 'A block is still open at the end of the document.',
+      CB_UNMATCHED_CLOSE: 'A closing `:::` fence has no open block.',
+      CB_FENCE_MISMATCH:
         'A closing fence has another number of colons than the fence that opened the block.',
-      ],
-      CB_CHILD_OUTSIDE_BLOCK: [
-        'warning',
+      CB_CHILD_OUTSIDE_BLOCK:
         'A `::child` line sits outside a container block, so it stays plain text.',
-      ],
-      CB_PROPS_SYNTAX: [
-        'error',
+      CB_PROPS_SYNTAX:
         "A block's `{...}` props do not parse: a `}` is missing, a string is not closed, or a value is missing or invalid.",
-      ],
-      CB_URL_PROTOCOL: [
-        'error',
+      CB_URL_PROTOCOL:
         'A link or image URL uses a protocol other than `http:`, `https:`, or `mailto:`.',
-      ],
-      CB_UNKNOWN_BLOCK: ['error', 'The registry has no block with this name.'],
-      CB_UNKNOWN_PROP: ['error', 'A block has a prop that its schema does not declare.'],
-      CB_PROPS_INVALID: ['error', "A prop value fails the block's schema."],
-      CB_NESTING_DEPTH: ['error', 'Blocks are nested more than 4 levels deep.'],
-      CB_CHILD_ONLY: [
-        'error',
-        'A child block, such as `tab` or `faq-item`, is used outside its container.',
-      ],
-      CB_BODY_EMPTY: ['error', 'A block that needs a body has none.'],
-      CB_BODY_LENGTH: [
-        'warning',
-        "A block's body is shorter or longer than its content model allows.",
-      ],
-      CB_ROW_SYNTAX: [
-        'warning',
-        'A line in a block of rows does not start with `- `, so the block ignores it.',
-      ],
-      CB_ROW_COLUMNS: ['error', 'A row has fewer or more `|` cells than the block has columns.'],
-      CB_ROW_COUNT: ['error', 'A block of rows has fewer or more rows than it allows.'],
-      CB_ITEM_SYNTAX: [
-        'warning',
+      CB_UNKNOWN_BLOCK: 'The registry has no block with this name.',
+      CB_UNKNOWN_PROP: 'A block has a prop that its schema does not declare.',
+      CB_PROPS_INVALID: "A prop value fails the block's schema.",
+      CB_NESTING_DEPTH: 'Blocks are nested more than 4 levels deep.',
+      CB_CHILD_ONLY: 'A child block, such as `tab` or `faq-item`, is used outside its container.',
+      CB_BODY_EMPTY: 'A block that needs a body has none.',
+      CB_BODY_LENGTH: "A block's body is shorter or longer than its content model allows.",
+      CB_ROW_SYNTAX: 'A line in a block of rows does not start with `- `, so the block ignores it.',
+      CB_ROW_COLUMNS: 'A row has fewer or more `|` cells than the block has columns.',
+      CB_ROW_COUNT: 'A block of rows has fewer or more rows than it allows.',
+      CB_ITEM_SYNTAX:
         'A line in a list block does not use the list marker the block expects, so the block ignores it.',
-      ],
-      CB_ITEM_COUNT: ['error', 'A list block has fewer or more items than it allows.'],
-      CB_UNEXPECTED_CONTENT: [
-        'warning',
+      CB_ITEM_COUNT: 'A list block has fewer or more items than it allows.',
+      CB_UNEXPECTED_CONTENT:
         'A container block holds loose text between its children, and the block ignores it.',
-      ],
-      CB_CHILD_NOT_ALLOWED: ['error', 'A container block holds a child block it does not accept.'],
-      CB_CHILD_MISSING: ['error', 'A container block lacks a child block it requires.'],
-      CB_CHILD_COUNT: ['error', 'A container block has fewer or more children than it allows.'],
+      CB_CHILD_NOT_ALLOWED: 'A container block holds a child block it does not accept.',
+      CB_CHILD_MISSING: 'A container block lacks a child block it requires.',
+      CB_CHILD_COUNT: 'A container block has fewer or more children than it allows.',
     },
   },
   {
-    source: 'links',
     title: 'Frontmatter links',
     intro:
       '`validate`, `check`, and Studio report these for the `slug`, `key`, `linksTo`, and `aliases` frontmatter, when at least one file declares a slug.',
     codes: {
-      CB_LINK_SHAPE: ['error', 'The link frontmatter of a file does not match its schema.'],
-      CB_SLUG_DUPLICATE: ['error', 'Two files declare the same slug in the same locale.'],
-      CB_KEY_MISSING: [
-        'error',
+      CB_LINK_SHAPE: 'The link frontmatter of a file does not match its schema.',
+      CB_SLUG_DUPLICATE: 'Two files declare the same slug in the same locale.',
+      CB_KEY_MISSING:
         'With `links.resolve` set to `same-locale-key`, a file with a slug has no key.',
-      ],
-      CB_KEY_DUPLICATE: ['error', 'Two files declare the same key in the same locale.'],
-      CB_ALIAS_CONFLICT: [
-        'error',
+      CB_KEY_DUPLICATE: 'Two files declare the same key in the same locale.',
+      CB_ALIAS_CONFLICT:
         "Two files declare the same alias, or an alias matches a page's slug or key.",
-      ],
-      CB_LINK_SELF: ['warning', 'A `linksTo` target is the page itself.'],
-      CB_LINK_CROSS_LOCALE: ['warning', 'A `linksTo` target resolves to a page in another locale.'],
-      CB_LINK_LOCALE_MISSING: [
-        'error',
+      CB_LINK_SELF: 'A `linksTo` target is the page itself.',
+      CB_LINK_CROSS_LOCALE: 'A `linksTo` target resolves to a page in another locale.',
+      CB_LINK_LOCALE_MISSING:
         "A `linksTo` target exists in another locale, and not in the page's own locale.",
-      ],
-      CB_LINK_UNRESOLVED: ['error', "A `linksTo` target matches no page's slug, key, or alias."],
-      CB_LINK_ORPHAN: ['warning', 'No other page names this page in its `linksTo`.'],
+      CB_LINK_UNRESOLVED: "A `linksTo` target matches no page's slug, key, or alias.",
+      CB_LINK_ORPHAN: 'No other page names this page in its `linksTo`.',
     },
   },
   {
-    source: 'integrity',
     title: 'Content integrity',
     intro:
       '`check` and Studio report these across the Markdown files. For a file with a built page, `check` reports four of them on the built page instead, with the code the table names.',
     codes: {
-      CB_TITLE_DUPLICATE: [
-        'warning',
+      CB_TITLE_DUPLICATE:
         'Two files have the same frontmatter title. With a built page: `CB_PAGE_TITLE_DUPLICATE`.',
-      ],
-      CB_DESCRIPTION_DUPLICATE: [
-        'warning',
+      CB_DESCRIPTION_DUPLICATE:
         'Two files have the same frontmatter description. With a built page: `CB_PAGE_DESCRIPTION_DUPLICATE`.',
-      ],
-      CB_H1_MULTIPLE: [
-        'warning',
+      CB_H1_MULTIPLE:
         'A file has more than one `#` heading. With a built page: `CB_PAGE_H1_MULTIPLE`.',
-      ],
-      CB_HEADING_LEVEL_SKIPPED: [
-        'warning',
+      CB_HEADING_LEVEL_SKIPPED:
         'A heading is more than one level deeper than the heading before it.',
-      ],
-      CB_LOCALE_KEY_MISSING: [
-        'warning',
+      CB_LOCALE_KEY_MISSING:
         'In a project with two or more locales, a localized page with a slug has no key.',
-      ],
-      CB_LOCALE_KEY_INCOMPLETE: [
-        'warning',
+      CB_LOCALE_KEY_INCOMPLETE:
         'A key that localized pages share has no page in one or more of the locales.',
-      ],
-      CB_MARKDOWN_LINK_UNRESOLVED: [
-        'warning',
+      CB_MARKDOWN_LINK_UNRESOLVED:
         'A relative link to a `.md` or `.mdx` file matches no scanned file. With a built page: `CB_LINK_FILE_MISSING`.',
-      ],
     },
   },
   {
-    source: 'stats',
     title: 'Content suggestions',
     intro: '`check` and Studio report these as suggestions. They never change the exit code.',
     codes: {
-      CB_THIN_SECTION: [
-        'info',
-        'A section has fewer words than `--min-section-words`, 25 by default.',
-      ],
-      CB_BLOCKLESS_DOCUMENT: ['info', 'A document has 250 words or more and no block.'],
-      CB_IMAGE_ALT_MISSING: ['info', 'A Markdown image has no alt text.'],
+      CB_THIN_SECTION: 'A section has fewer words than `--min-section-words`, 25 by default.',
+      CB_BLOCKLESS_DOCUMENT: 'A document has 250 words or more and no block.',
+      CB_IMAGE_ALT_MISSING: 'A Markdown image has no alt text.',
     },
   },
   {
-    source: 'seo',
     title: 'SEO contract findings',
     intro:
       '`check` and Studio report these when the project has an SEO config. For a file with a built page, `check` counts links on the built page, and reports the three link codes as their `CB_PAGE_` counterparts.',
     codes: {
-      CB_SEO_CONFIG_INVALID: [
-        'error',
+      CB_SEO_CONFIG_INVALID:
         'The SEO config does not match its schema. No other SEO finding is reported.',
-      ],
-      CB_SEO_PAGE_ID_DUPLICATE: [
-        'warning',
+      CB_SEO_PAGE_ID_DUPLICATE:
         'Two pages, written or planned, have the same SEO page id: the key, or the slug when there is no key.',
-      ],
-      CB_SEO_TYPE_MISSING: [
-        'warning',
+      CB_SEO_TYPE_MISSING:
         'A page gets no SEO page type from its frontmatter, a `pages` entry, or `pageDefaults`.',
-      ],
-      CB_SEO_TYPE_UNKNOWN: ['warning', "A page's type is not in `pageTypes`."],
-      CB_SEO_FRONTMATTER_MISSING: [
-        'warning',
-        'A field that `requiredFrontmatter` names is missing or empty.',
-      ],
-      CB_SEO_SECTION_MISSING: [
-        'warning',
-        'The outline has none of the headings of a `requiredSections` entry.',
-      ],
-      CB_SEO_BLOCK_REQUIRED: [
-        'warning',
-        'The page does not use a block that `requiredBlocks` names.',
-      ],
-      CB_SEO_BLOCK_RECOMMENDED: [
-        'info',
-        'The page does not use a block that `recommendedBlocks` names.',
-      ],
-      CB_SEO_LINK_REQUIRED: [
-        'warning',
+      CB_SEO_TYPE_UNKNOWN: "A page's type is not in `pageTypes`.",
+      CB_SEO_FRONTMATTER_MISSING: 'A field that `requiredFrontmatter` names is missing or empty.',
+      CB_SEO_SECTION_MISSING: 'The outline has none of the headings of a `requiredSections` entry.',
+      CB_SEO_BLOCK_REQUIRED: 'The page does not use a block that `requiredBlocks` names.',
+      CB_SEO_BLOCK_RECOMMENDED: 'The page does not use a block that `recommendedBlocks` names.',
+      CB_SEO_LINK_REQUIRED:
         'The frontmatter `linksTo` lacks a target that `requiredLinksTo` names. With a built page: `CB_PAGE_LINK_REQUIRED`.',
-      ],
-      CB_SEO_OUTGOING_LINKS_MIN: [
-        'warning',
+      CB_SEO_OUTGOING_LINKS_MIN:
         'The frontmatter `linksTo` has fewer targets than `minOutgoingLinks`. With a built page: `CB_PAGE_OUTGOING_LINKS_MIN`.',
-      ],
-      CB_SEO_INCOMING_LINKS_MIN: [
-        'warning',
+      CB_SEO_INCOMING_LINKS_MIN:
         'Fewer pages name this page in `linksTo` than `minIncomingLinks`. With a built page: `CB_PAGE_INCOMING_LINKS_MIN`.',
-      ],
     },
   },
   {
-    source: 'agents',
     title: 'Agent guidance',
     intro:
       '`check` and Studio report this for the Claude Code skills that `contentbit agents` installs.',
     codes: {
-      CB_SKILL_DRIFT: [
-        'warning',
+      CB_SKILL_DRIFT:
         'An installed `contentbit-author` or `contentbit-audit` skill has another version than the one the CLI ships. Run `contentbit agents` to refresh it.',
-      ],
     },
   },
 ]
@@ -280,18 +199,92 @@ async function sourceFiles(dir) {
     .map((entry) => path.join(dir, entry))
 }
 
-/** Every code literal in the core and CLI sources: the codes the Markdown checks report. */
-async function markdownCodesInSource() {
+const SEVERITIES = new Set(['error', 'warning', 'info'])
+
+const find = (node, match) =>
+  ts.forEachChild(node, (child) => (match(child) ? child : find(child, match)))
+
+function literalSeverity(expression, file) {
+  if (expression === undefined) return undefined
+  if (ts.isStringLiteralLike(expression)) {
+    return SEVERITIES.has(expression.text) ? expression.text : undefined
+  }
+  // An option such as `opts.unknownBlocks` counts at its default: `options.unknownBlocks ?? 'error'`.
+  if (ts.isPropertyAccessExpression(expression)) {
+    const option = find(
+      file,
+      (node) =>
+        ts.isPropertyAssignment(node) &&
+        node.name.getText(file) === expression.name.text &&
+        ts.isBinaryExpression(node.initializer) &&
+        node.initializer.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken,
+    )
+    return option && literalSeverity(option.initializer.right, file)
+  }
+  return undefined
+}
+
+function objectSeverity(object, file) {
+  const property = object.properties.find(
+    (node) => ts.isPropertyAssignment(node) && node.name.getText(file) === 'severity',
+  )
+  return property && literalSeverity(property.initializer, file)
+}
+
+function callSeverity(call, file) {
+  const argument = call.arguments.map((node) => literalSeverity(node, file)).find(Boolean)
+  if (argument) return argument
+  const helper = find(
+    file,
+    (node) => ts.isFunctionDeclaration(node) && node.name?.text === call.expression.getText(file),
+  )
+  if (!helper) return undefined
+  const parameter = helper.parameters.find((node) => node.name.getText(file) === 'severity')
+  if (parameter) return literalSeverity(parameter.initializer, file)
+  const finding = find(
+    helper.body,
+    (node) => ts.isObjectLiteralExpression(node) && objectSeverity(node, file),
+  )
+  return finding && objectSeverity(finding, file)
+}
+
+function unreadable(code, file) {
+  const { line } = file.getLineAndCharacterOfPosition(code.getStart(file))
+  const at = `${path.relative(PACKAGES, file.fileName)}:${line + 1}`
+  throw new Error(`gen-finding-codes: cannot read the severity of ${code.text} at ${at}.`)
+}
+
+/** The severity of the finding that a code literal builds, or undefined where it builds none. */
+function findingSeverity(code, file) {
+  const { parent } = code
+  if (ts.isCallExpression(parent)) return callSeverity(parent, file) ?? unreadable(code, file)
+  if (ts.isPropertyAssignment(parent) && parent.name.getText(file) === 'code') {
+    return objectSeverity(parent.parent, file) ?? unreadable(code, file)
+  }
+  return undefined
+}
+
+/** Every code in the core and CLI sources, with the severities of the findings that report it. */
+async function markdownSeverities() {
   const files = [
     ...(await sourceFiles(path.join(PACKAGES, 'core/src'))),
     ...(await sourceFiles(path.join(PACKAGES, 'cli/src'))),
   ]
-  const codes = new Set()
-  for (const file of files) {
-    const text = await readFile(file, 'utf8')
-    for (const [, code] of text.matchAll(/['"`](CB_[A-Z0-9_]+)['"`]/g)) codes.add(code)
+  const severities = new Map()
+  for (const fileName of files) {
+    const text = await readFile(fileName, 'utf8')
+    const file = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true)
+    const visit = (node) => {
+      if (ts.isStringLiteralLike(node) && /^CB_[A-Z0-9_]+$/.test(node.text)) {
+        if (!severities.has(node.text)) severities.set(node.text, new Set())
+        const severity = findingSeverity(node, file)
+        if (severity) severities.get(node.text).add(severity)
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(file)
   }
-  return codes
+  return severities
 }
 
 function assertSameCodes(label, actual, documented) {
@@ -313,18 +306,34 @@ const ungrouped = builtPageCodes.filter(
 if (ungrouped.length > 0) {
   throw new Error(`gen-finding-codes: no group for ${ungrouped.join(', ')}`)
 }
+const markdownSeverity = await markdownSeverities()
 assertSameCodes(
   'Markdown',
-  await markdownCodesInSource(),
+  new Set(markdownSeverity.keys()),
   new Set(MARKDOWN_GROUPS.flatMap(({ codes }) => Object.keys(codes))),
 )
+const unclear = [...markdownSeverity].filter(([, severities]) => severities.size !== 1)
+if (unclear.length > 0) {
+  const found = unclear.map(
+    ([code, severities]) => `${code} (${[...severities].join(', ') || 'none'})`,
+  )
+  throw new Error(`gen-finding-codes: no single severity for ${found.join(', ')}`)
+}
 
-const table = (rows) =>
-  [
-    '| Code | Severity | Reported when |',
-    '| --- | --- | --- |',
-    ...rows.map(([code, severity, when]) => `| \`${code}\` | ${severity} | ${when} |`),
-  ].join('\n')
+// GFM ends a cell at every `|` that a backslash does not escape, even inside a code span.
+const cellCount = (row) => row.replace(/\\./g, '').split('|').length - 2
+
+const table = (rows) => {
+  const lines = rows.map(
+    ([code, severity, when]) =>
+      `| ${[`\`${code}\``, severity, when].map((cell) => cell.replaceAll('|', '\\|')).join(' | ')} |`,
+  )
+  const broken = lines.filter((line) => cellCount(line) !== 3)
+  if (broken.length > 0) {
+    throw new Error(`gen-finding-codes: rows without 3 cells:\n${broken.join('\n')}`)
+  }
+  return ['| Code | Severity | Reported when |', '| --- | --- | --- |', ...lines].join('\n')
+}
 
 const builtPageSections = BUILT_PAGE_GROUPS.map(({ prefix, title, intro }) => {
   const rows = builtPageCodes
@@ -334,7 +343,11 @@ const builtPageSections = BUILT_PAGE_GROUPS.map(({ prefix, title, intro }) => {
 })
 
 const markdownSections = MARKDOWN_GROUPS.map(({ title, intro, codes }) => {
-  const rows = Object.entries(codes).map(([code, [severity, when]]) => [code, severity, when])
+  const rows = Object.entries(codes).map(([code, when]) => [
+    code,
+    ...markdownSeverity.get(code),
+    when,
+  ])
   return `### ${title}\n\n${intro}\n\n${table(rows)}`
 })
 

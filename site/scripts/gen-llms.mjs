@@ -1,5 +1,6 @@
 // Generate llms.txt, llms-full.txt, and contentbit-guide.md into public/.
-// Runs at build time, after gen-reference.mjs so the block reference is fresh.
+// Runs at build time, after gen-reference.mjs and gen-finding-codes.mjs, so the pages they
+// generate are fresh.
 import { genericBlocks } from '@contentbit/blocks'
 import { createBlockRegistry } from '@contentbit/core'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
