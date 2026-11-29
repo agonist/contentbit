@@ -9,10 +9,10 @@ import {
   type DocumentStats,
   type SeoPage,
 } from '@contentbit/core'
-import { loadContentProject } from '@contentbit/project'
 import { basename, relative } from 'node:path'
 
 import { renderStudioPreview } from './preview.js'
+import { loadStudioSite } from './site.js'
 import type {
   StudioDocument,
   StudioFileSummary,
@@ -27,10 +27,13 @@ import type {
 
 interface ScanContext {
   files: string[]
-  scan: ContentProjectScan
+  /** Absent when no Markdown file matched. */
+  scan?: ContentProjectScan
   findings: StudioFinding[]
   summaries: StudioFileSummary[]
   index?: ContentProjectScan['linkIndex']
+  /** The built page of each source document. */
+  pageOfFile: Map<string, string>
 }
 
 export async function scanProject(options: StudioOptions): Promise<StudioProject> {
@@ -75,8 +78,8 @@ export async function scanProject(options: StudioOptions): Promise<StudioProject
       withPrimary,
       withSecondary,
     },
-    ...(context.scan.linkGraph ? { linkGraph: context.scan.linkGraph } : {}),
-    ...(context.scan.seo
+    ...(context.scan?.linkGraph ? { linkGraph: context.scan.linkGraph } : {}),
+    ...(context.scan?.seo
       ? {
           seo: {
             schemaVersion: context.scan.seo.schemaVersion,
@@ -98,8 +101,8 @@ export async function scanDocument(
   const context = await scanContext(options)
   const file = findAllowedFile(context, options.cwd ?? process.cwd(), requestedPath)
   if (!file) return null
-  const scanned = context.scan.files.find((item) => item.path === file)
-  if (!scanned) return null
+  const scanned = context.scan?.files.find((item) => item.path === file)
+  if (!context.scan || !scanned) return null
   const summary = context.summaries.find((item) => item.path === file)
   if (!summary) return null
 
@@ -114,6 +117,7 @@ export async function scanDocument(
   const seoPage = context.scan.seo?.pages.find((entry) => entry.path === file)
   const seoBrief =
     context.scan.seo && seoPage ? createSeoBrief(context.scan.seo, seoPage.id) : undefined
+  const builtPage = context.pageOfFile.get(file)
 
   return {
     file: summary,
@@ -129,6 +133,7 @@ export async function scanDocument(
       : [],
     ...(seoBrief ? { seoBrief } : {}),
     previewHtml,
+    ...(builtPage !== undefined && { page: builtPage }),
   }
 }
 
@@ -137,7 +142,7 @@ export async function scanGraph(options: StudioOptions): Promise<StudioGraph> {
   if (!context.index) return { nodes: [], edges: [] }
 
   const summaryByPath = new Map(context.summaries.map((summary) => [summary.path, summary]))
-  const view = createLinkGraphView(context.index, context.scan.linkDiagnostics ?? [])
+  const view = createLinkGraphView(context.index, context.scan?.linkDiagnostics ?? [])
   const nodes: StudioGraphNode[] = view.nodes.map((node) => ({
     id: node.id,
     label: node.label,
@@ -153,24 +158,13 @@ export async function scanGraph(options: StudioOptions): Promise<StudioGraph> {
 
 async function scanContext(options: StudioOptions): Promise<ScanContext> {
   const cwd = options.cwd ?? process.cwd()
-  const project = await loadContentProject({
-    cmd: 'studio',
-    positionals: options.globs,
-    cwd,
-    registry: options.registryPath,
-    includeGenericBlocks: options.includeGenericBlocks,
-    linkOptions: options.linkOptions,
-    scan: {
-      minSectionWords: options.minSectionWords,
-      seoConfig: options.seoConfig,
-      seoConfigPath: options.seoConfigPath,
-    },
-  })
-  const { files, scan } = project
-  const findings = scan.findings
+  const loaded = await loadStudioSite(options)
+  const files = loaded.markdown?.files ?? []
+  const scan = loaded.markdown?.scan
+  const findings = loaded.contentFindings
     .map((finding) => findingFromProjectFinding(finding, cwd))
     .sort(compareFindings)
-  const summaries = scan.files.map((file) =>
+  const summaries = (scan?.files ?? []).map((file) =>
     fileSummary(
       file.path,
       cwd,
@@ -178,13 +172,14 @@ async function scanContext(options: StudioOptions): Promise<ScanContext> {
       file.stats,
       findings.filter((finding) => finding.file === file.path),
       options,
-      scan.seo?.pages.find((page) => page.path === file.path),
+      scan?.seo?.pages.find((page) => page.path === file.path),
     ),
   )
-
-  const index = scan.linkIndex
-  findings.sort(compareFindings)
-  return { files, scan, findings, summaries, index }
+  const pageOfFile = new Map<string, string>()
+  for (const [page, { file }] of loaded.sources?.pages ?? []) {
+    if (!pageOfFile.has(file)) pageOfFile.set(file, page)
+  }
+  return { files, scan, findings, summaries, index: scan?.linkIndex, pageOfFile }
 }
 
 function findingFromProjectFinding(finding: ContentProjectFinding, cwd: string): StudioFinding {

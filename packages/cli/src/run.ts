@@ -35,7 +35,7 @@ Commands:
   check         check site health on built pages and Markdown
   context       print what a built page or the site serves, says and links
   validate      check Markdown blocks and internal links
-  studio        browse content locally
+  studio        browse built pages and Markdown locally
   render        render one file to plain Markdown
   instructions  print LLM authoring instructions
   docs          print human authoring docs
@@ -50,7 +50,7 @@ Common:
   check [folder] [--origin <url>] [--watch] [--strict] [--strict-seo] [--json] [--min-section-words <n>] [--registry <module.ts>] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
   context [target] [--build <folder>] [--origin <url>] [--json]
   validate [globs...] [--registry <module.ts>] [--no-generic-blocks] [--strict-warnings] [--link-resolve <mode>]
-  studio [globs...] [--registry <module.ts>] [--port <n>] [--host <host>] [--no-open] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
+  studio [globs...] [--build <folder>] [--origin <url>] [--registry <module.ts>] [--port <n>] [--host <host>] [--no-open] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
   render <file> [--target markdown] [--registry <module.ts>] [--no-generic-blocks] [--out <file>]
   instructions [--audience llm|human] [--no-examples] [--registry <module.ts>] [--no-generic-blocks] [--out <file>]
   docs [--registry <module.ts>] [--no-generic-blocks] [--out <file>]`
@@ -300,8 +300,10 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
 
   const studio = program
     .command('studio')
-    .description('browse content locally')
+    .description('browse built pages and Markdown locally')
     .argument('[globs...]', 'Content files or quoted globs; defaults to project config')
+    .option('--build <folder>', 'Build folder; defaults to site.build or a detected build folder')
+    .option('--origin <url>', "Site origin; defaults to site.origin or the pages' canonicals")
     .option('--registry <module>', 'Load custom block definitions from this module')
     .option('--port <n>', 'First local port to try; defaults to 4377')
     .option('--host <host>', 'Host interface to bind; defaults to 127.0.0.1')
@@ -318,6 +320,8 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
       await studioCommand(
         {
           globs,
+          build: options.build,
+          origin: options.origin,
           registry: options.registry,
           port: options.port,
           host: options.host,

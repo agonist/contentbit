@@ -38,7 +38,7 @@ export async function loadContentProject(
   return withCliErrors(() => loadProjectContent(input))
 }
 
-async function withCliErrors<T>(load: () => Promise<T>): Promise<T> {
+export async function withCliErrors<T>(load: () => Promise<T>): Promise<T> {
   try {
     return await load()
   } catch (err) {

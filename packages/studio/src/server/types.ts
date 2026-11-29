@@ -85,6 +85,8 @@ export interface StudioDocument {
   linkedFrom: string[] | LinkReference[]
   seoBrief?: SeoBrief
   previewHtml: string
+  /** The path of the built page this file is the source of. */
+  page?: string
 }
 
 export interface StudioGraphNode {
@@ -118,6 +120,12 @@ export interface StudioOptions {
   minSectionWords?: number
   seoConfig?: unknown
   seoConfigPath?: string
+  /** The build folder to read instead of site.buildPath or a detected one. */
+  build?: string
+  /** An http or https origin to use instead of site.origin or the pages' canonicals. */
+  origin?: string
+  /** The site section of the contentbit config, its build path resolved. */
+  site?: { buildPath?: string; origin?: string; draftField?: string; dateField?: string }
   previewComponents?: () => Promise<Record<string, BlockComponent> | undefined>
 }
 

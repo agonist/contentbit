@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
 
-import { loadContentProject, loadRegistry, ProjectLoadError, resolveContentFiles } from './index.js'
+import {
+  loadContentProject,
+  loadRegistry,
+  ProjectLoadError,
+  resolveContentFiles,
+} from './content.js'
 
 async function fixture(files: Record<string, string>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'cb-project-'))

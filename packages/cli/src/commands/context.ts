@@ -15,9 +15,10 @@ import {
   type SiteFinding,
 } from '@contentbit/built-site'
 import type { SeoBrief } from '@contentbit/core'
+import { buildCommand } from '@contentbit/project'
 
 import { displayPath } from '../cli-format.js'
-import { buildCommand, loadSite, ORIGIN_SOURCES } from '../load-site.js'
+import { loadSite, ORIGIN_SOURCES } from '../load-site.js'
 import { CliError, type Io } from '../run.js'
 
 export interface ContextCommandInput {
@@ -46,17 +47,8 @@ export async function contextCommand(input: ContextCommandInput, io: Io): Promis
       `context: no build folder in ${folders.slice(0, -1).join(', ')} or ${folders.at(-1)}. Build the site first with ${await buildCommand(loaded.root)}, or pass its folder: contentbit context --build <folder>`,
     )
   }
+  const context: ContextInput = loaded
   const { site, sources, markdown } = loaded
-  const context: ContextInput = {
-    site,
-    origin: loaded.origin,
-    hostRoutes: loaded.hostRoutes,
-    documents: loaded.documents,
-    sources,
-    findings: loaded.findings,
-    contentFindings: loaded.contentFindings,
-    seo: markdown?.scan.seo,
-  }
   if (sources.stale.size > 0) {
     io.stderr(
       `context: ${plural(sources.stale.size, 'Markdown file')} changed after the build in ${displayPath(site.root)}, so its pages may not show them yet. Rebuild the site with ${await buildCommand(loaded.root)}.`,

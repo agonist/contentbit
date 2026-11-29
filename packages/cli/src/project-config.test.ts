@@ -28,16 +28,21 @@ async function withCwd<T>(cwd: string, fn: () => Promise<T>): Promise<T> {
 
 const siteOnlyConfig = `export default { site: { build: 'dist', origin: 'https://example.com' } }`
 
-test.each(['validate', 'studio'])(
-  '%s still asks for files when the config has no content and no globs are passed',
-  async (command) => {
-    const root = await project({ 'contentbit.config.mjs': siteOnlyConfig })
-    const io = fakeIo()
+test('validate still asks for files when the config has no content and no globs are passed', async () => {
+  const root = await project({ 'contentbit.config.mjs': siteOnlyConfig })
+  const io = fakeIo()
 
-    expect(await withCwd(root, () => run([command], io))).toBe(2)
-    expect(io.err.join('\n')).toBe(`${command}: provide at least one file or glob.`)
-  },
-)
+  expect(await withCwd(root, () => run(['validate'], io))).toBe(2)
+  expect(io.err.join('\n')).toBe('validate: provide at least one file or glob.')
+})
+
+test('studio reads the configured build when the config has no content', async () => {
+  const root = await project({ 'contentbit.config.mjs': siteOnlyConfig })
+  const io = fakeIo()
+
+  expect(await withCwd(root, () => run(['studio', '--no-open'], io))).toBe(2)
+  expect(io.err.join('\n')).toBe('studio: build folder not found: dist')
+})
 
 test('a config without content still serves commands given explicit globs', async () => {
   const root = await project({

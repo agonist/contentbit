@@ -1,0 +1,267 @@
+import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterEach, expect, test } from 'vitest'
+
+import { startStudio, type StudioServer } from './index'
+import { scanDocument, scanProject } from './scan'
+import { scanPage, scanSite } from './site'
+import type { StudioOptions } from './types'
+
+const runningServers: StudioServer[] = []
+
+afterEach(async () => {
+  await Promise.all(runningServers.splice(0).map((server) => server.close()))
+})
+
+const page = (title: string, path: string, main: string) =>
+  `<!doctype html><html lang="en"><head><title>${title}</title><meta name="description" content="${title}."><link rel="canonical" href="https://bakery.example${path}"></head><body><header><a href="/">Home</a><a href="/about/">About</a><a href="/contact/">Contact</a></header><main>${main}</main></body></html>`
+
+const markdown = (title: string, type: string, body: string, extra = '') =>
+  `---\ntitle: ${title}\ndescription: ${title}.\ntype: ${type}\n${extra}---\n\n${body}`
+
+const bakery = {
+  'package.json': JSON.stringify({ devDependencies: { astro: '^5.0.0' } }),
+  'content/blog/sourdough.md': markdown(
+    'Sourdough',
+    'recipe',
+    '# Sourdough\n\nFlour and water.\n\n## Starter\n\nFeed it daily. Then [rye](/blog/rye/#rye) and [a lost loaf](/blog/lost/).\n',
+    'keywords:\n  primary: sourdough bread\n',
+  ),
+  'content/blog/rye.md': markdown(
+    'Rye',
+    'note',
+    '# Rye\n\nRye flour, like [sourdough](/blog/sourdough/).\n',
+  ),
+  // Spelt's title and description are rye's: a duplicate the built pages report.
+  'content/blog/spelt.md': markdown('Rye', 'note', '# Spelt\n\nSpelt flour.\n'),
+  'dist/index.html': page(
+    'Bakery',
+    '/',
+    '<h1>Bakery</h1><p>Start with <a href="/blog/sourdough/">our sourdough</a>.</p>',
+  ),
+  'dist/blog/sourdough/index.html': page(
+    'Sourdough',
+    '/blog/sourdough/',
+    '<h1 id="sourdough">Sourdough</h1><p>Flour and water.</p><h2 id="starter">Starter</h2><p>Feed it daily. Then <a href="/blog/rye/#rye">rye</a> and <a href="/blog/lost/">a lost loaf</a>.</p>',
+  ),
+  'dist/blog/rye/index.html': page(
+    'Rye',
+    '/blog/rye/',
+    '<h1 id="rye">Rye</h1><p>Rye flour, like <a href="/blog/sourdough/">sourdough</a>.</p>',
+  ),
+  'dist/blog/spelt/index.html': page('Rye', '/blog/spelt/', '<h1>Spelt</h1><p>Spelt flour.</p>'),
+  'dist/about/index.html': page('About', '/about/', '<h1>About</h1><p>Only the header.</p>'),
+}
+
+const seoConfig = {
+  pageTypes: {
+    recipe: { requiredSections: [{ id: 'method', headings: ['Method'] }] },
+    note: {},
+  },
+}
+
+function options(cwd: string, extra: Partial<StudioOptions> = {}): StudioOptions {
+  return {
+    globs: ['content/**/*.md'],
+    cwd,
+    minSectionWords: 0,
+    linkOptions: { routes: { [join(cwd, 'content/blog')]: '/blog/{path}/' } },
+    seoConfig,
+    ...extra,
+  }
+}
+
+test('scanSite lists every built page with its source, findings and the template findings', async () => {
+  const dir = await fixture(bakery)
+
+  const site = await scanSite(options(dir))
+  if (site.kind !== 'built') throw new Error(`expected a build, got ${site.kind}`)
+
+  expect(site.markdownFiles).toBe(3)
+  expect(site.context.build).toBe(join(dir, 'dist'))
+  expect(site.context.origin).toEqual({ url: 'https://bakery.example', source: 'canonicals' })
+  expect(site.context.pages.map(({ path, source }) => [path, source])).toEqual([
+    ['/', undefined],
+    ['/about/', undefined],
+    ['/blog/rye/', join(dir, 'content/blog/rye.md')],
+    ['/blog/sourdough/', join(dir, 'content/blog/sourdough.md')],
+    ['/blog/spelt/', join(dir, 'content/blog/spelt.md')],
+  ])
+  expect(site.context.unlinked).toEqual(['/about/', '/blog/spelt/'])
+
+  // The header's Contact link is missing on every page: one template finding, not five.
+  expect(site.context.templateFindings).toHaveLength(1)
+  expect(site.context.templateFindings[0]).toMatchObject({
+    code: 'CB_LINK_PAGE_MISSING',
+    origin: {
+      kind: 'template',
+      pages: ['/', '/about/', '/blog/rye/', '/blog/sourdough/', '/blog/spelt/'],
+    },
+  })
+  // /about/ has only the template finding. Sourdough adds its lost loaf link and the Method
+  // section its Markdown lacks. Spelt adds a duplicate title and a duplicate description.
+  expect(site.pageFindings['/about/']).toEqual({ errors: 1, warnings: 0 })
+  expect(site.pageFindings['/blog/sourdough/']).toEqual({ errors: 2, warnings: 1 })
+  expect(site.pageFindings['/blog/spelt/']).toEqual({ errors: 1, warnings: 2 })
+  expect(site.summary).toEqual({ pages: 5, errors: 2, warnings: 5 })
+  expect(site.staleSources).toEqual([])
+})
+
+test('scanPage gives a page context: served facts, outline, links with placement, findings and contract', async () => {
+  const dir = await fixture(bakery)
+
+  const found = await scanPage(options(dir), '/blog/sourdough/')
+  const context = found!.context
+
+  expect(found?.root).toBe(dir)
+  expect(context.url).toBe('https://bakery.example/blog/sourdough/')
+  expect(context.source).toEqual({
+    file: join(dir, 'content/blog/sourdough.md'),
+    route: '/blog/sourdough/',
+  })
+  expect(context.served).toMatchObject({ title: 'Sourdough', canonical: context.url, lang: 'en' })
+  expect(context.declared).toMatchObject({
+    type: 'recipe',
+    keywords: { primary: 'sourdough bread' },
+  })
+  expect(context.outline.map(({ level, text, words }) => [level, text, words])).toEqual([
+    [1, 'Sourdough', 4],
+    [2, 'Starter', 10],
+  ])
+  expect(context.linksIn).toEqual([
+    { from: '/', text: 'our sourdough', placement: 'content' },
+    { from: '/blog/rye/', text: 'sourdough', placement: 'content' },
+  ])
+  expect(context.linksOut.map(({ text, placement, target }) => [text, placement, target])).toEqual([
+    ['Home', 'layout', { kind: 'page', page: '/' }],
+    ['About', 'layout', { kind: 'page', page: '/about/' }],
+    ['Contact', 'layout', { kind: 'missing', path: '/contact/' }],
+    ['rye', 'content', { kind: 'page', page: '/blog/rye/', anchor: 'rye' }],
+    ['a lost loaf', 'content', { kind: 'missing', path: '/blog/lost/' }],
+  ])
+  expect(context.findings.map(({ code, origin }) => [code, origin.kind])).toEqual([
+    ['CB_LINK_PAGE_MISSING', 'template'],
+    ['CB_LINK_PAGE_MISSING', 'source'],
+  ])
+  expect(context.findings[1].origin).toMatchObject({
+    file: join(dir, 'content/blog/sourdough.md'),
+    line: 15,
+  })
+  expect(context.contentFindings.map(({ code }) => code)).toEqual(['CB_SEO_SECTION_MISSING'])
+  expect(context.contract?.acceptanceChecks).toContain('Document includes section: Method.')
+})
+
+test('scanPage finds nothing for a path the build does not have', async () => {
+  const dir = await fixture(bakery)
+
+  await expect(scanPage(options(dir), '/blog/lost/')).resolves.toBeNull()
+})
+
+test('the Markdown views leave out the findings a built page owns, and link to that page', async () => {
+  const dir = await fixture(bakery)
+  const markdownOnly = await fixture(withoutBuild(bakery))
+  const codes = async (cwd: string) =>
+    (await scanProject(options(cwd))).findings.map(({ code }) => code)
+
+  // Without a build the Markdown check reports the shared title; with one, the built pages do.
+  expect(await codes(markdownOnly)).toContain('CB_TITLE_DUPLICATE')
+  expect(await codes(dir)).not.toContain('CB_TITLE_DUPLICATE')
+  const document = await scanDocument(options(dir), 'content/blog/sourdough.md')
+  expect(document?.page).toBe('/blog/sourdough/')
+  expect((await scanDocument(options(markdownOnly), 'content/blog/sourdough.md'))?.page).toBe(
+    undefined,
+  )
+})
+
+test('scanSite without a build says where it looked and how to build', async () => {
+  const dir = await fixture(withoutBuild(bakery))
+
+  expect(await scanSite(options(dir))).toEqual({
+    kind: 'unbuilt',
+    root: dir,
+    markdownFiles: 3,
+    searched: ['dist/client', 'dist', 'out', 'build', 'public'].map((folder) => join(dir, folder)),
+    buildCommand: 'astro build',
+  })
+})
+
+test('a build with no Markdown gets every built-page view and an empty Markdown view', async () => {
+  const dir = await fixture(withoutMarkdown(bakery))
+  const studio = options(dir, { globs: [] })
+
+  const site = await scanSite(studio)
+  if (site.kind !== 'built') throw new Error(`expected a build, got ${site.kind}`)
+  expect(site.markdownFiles).toBe(0)
+  expect(site.context.pages.map(({ path }) => path)).toHaveLength(5)
+  expect(site.context.pages.every(({ source }) => source === undefined)).toBe(true)
+  expect((await scanPage(studio, '/blog/rye/'))?.context.linksIn).toEqual([
+    { from: '/blog/sourdough/', text: 'rye', anchor: 'rye', placement: 'content' },
+  ])
+  expect((await scanProject(studio)).summary.files).toBe(0)
+})
+
+test('scanSite reads the build folder passed instead of the detected one', async () => {
+  const dir = await fixture({
+    ...withoutBuild(bakery),
+    'site/index.html': page('Elsewhere', '/', '<h1>Elsewhere</h1>'),
+  })
+
+  const site = await scanSite(options(dir, { build: join(dir, 'site') }))
+  expect(site.kind === 'built' && site.context.pages.map(({ path }) => path)).toEqual(['/'])
+})
+
+test('startStudio serves the site and page context endpoints from the build folder passed', async () => {
+  const dir = await fixture(
+    Object.fromEntries(
+      Object.entries(bakery).map(([path, text]) => [path.replace(/^dist\//, 'web/'), text]),
+    ),
+  )
+  const server = await startStudio({
+    ...options(dir),
+    build: join(dir, 'web'),
+    origin: 'https://www.bakery.example',
+    port: 0,
+    open: false,
+  })
+  runningServers.push(server)
+  const get = (path: string) => fetch(new URL(path, server.url))
+
+  const site = await get('/api/site')
+  const context = await get('/api/page?path=%2Fblog%2Fsourdough%2F')
+  const missing = await get('/api/page?path=%2Fblog%2Flost%2F')
+  const noPath = await get('/api/page')
+
+  expect(site.status).toBe(200)
+  expect(await site.json()).toMatchObject({
+    kind: 'built',
+    context: {
+      build: join(dir, 'web'),
+      origin: { url: 'https://www.bakery.example', source: 'flag' },
+      pages: { length: 5 },
+    },
+  })
+  expect(context.status).toBe(200)
+  expect(await context.json()).toMatchObject({ context: { page: '/blog/sourdough/' } })
+  expect(missing.status).toBe(404)
+  expect(await missing.json()).toEqual({ error: 'The build has no page /blog/lost/.' })
+  expect(noPath.status).toBe(400)
+})
+
+function withoutBuild(files: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(files).filter(([path]) => !path.startsWith('dist/')))
+}
+
+function withoutMarkdown(files: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(files).filter(([path]) => !path.startsWith('content/')))
+}
+
+async function fixture(files: Record<string, string>): Promise<string> {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'cb-studio-site-')))
+  for (const [path, content] of Object.entries(files)) {
+    const fullPath = join(dir, path)
+    await mkdir(dirname(fullPath), { recursive: true })
+    await writeFile(fullPath, content, 'utf8')
+  }
+  return dir
+}
