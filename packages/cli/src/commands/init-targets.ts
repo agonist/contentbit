@@ -223,9 +223,19 @@ const registry = createBlockRegistry().use(genericBlocks()).use(customBlocks)
 const document = assertValidDocument(compileDocument(source, registry), 'content/example.md')
 ---
 
-<main style="max-width: 42rem; margin: 0 auto; padding: 3rem 1.5rem;">
-  <${renderer} document={document} components={{ quote: QuoteBlock }} />
-</main>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Hello, Content Blocks</title>
+    <meta name="description" content="An example page that renders validated Markdown blocks." />
+  </head>
+  <body>
+    <main style="max-width: 42rem; margin: 0 auto; padding: 3rem 1.5rem;">
+      <${renderer} document={document} components={{ quote: QuoteBlock }} />
+    </main>
+  </body>
+</html>
 `
 }
 
