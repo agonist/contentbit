@@ -170,7 +170,7 @@ custom blocks are picked up automatically. See the
 | `.claude/skills/*`    | Claude Code author/audit skills when `.claude` is present          |
 | `content:check`       | Checks the built pages and the content with `contentbit check`     |
 | `content:context`     | Prints the built pages, their links, and contracts for an agent    |
-| `studio`              | Read-only browser for previews, stats, links, keywords, and health |
+| `studio`              | Read-only browser for built pages, page context, and Markdown previews |
 | `/example`            | Rendered route when the detected framework supports it             |
 
 ## Render Anywhere
