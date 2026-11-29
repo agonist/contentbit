@@ -78,7 +78,8 @@ concept earns a name, add it here.
   components render rather than by a source document, reported once with every
   built page it affects. _Avoid:_ layout error, global finding.
 - **Link placement** — where a link on a built page sits: `layout` inside the
-  header, nav, aside or footer landmarks, `content` anywhere else. An
+  header, nav, aside or footer landmarks, an article's own header included,
+  `content` anywhere else. An
   **unlinked page** is an indexable page, other than the home page, that no
   content link on another built page points to.
 - **Page context** — what an agent needs before it writes or audits one built

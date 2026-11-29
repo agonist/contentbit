@@ -275,6 +275,26 @@ test('a page context carries the SEO brief of a source document whose SEO page h
   expect(pageContext(contextInput(), sourdough).contract).toBeUndefined()
 })
 
+test('a page context carries the brief of its own SEO page when another page shares its slug', () => {
+  const shared = [
+    document('sourdough', 'title: Sourdough\nslug: shared\ntype: guide'),
+    document('rye', 'title: Rye\nkey: aaa\nslug: shared\ntype: faq'),
+  ]
+  const seo = evaluateSeoProject({
+    config: { pageTypes: { guide: {}, faq: {} } },
+    files: shared.map(({ file, text }) => ({
+      path: file,
+      frontmatter: extractFrontmatter(text)?.data ?? {},
+      stats: analyzeDocument(text),
+    })),
+  })
+  const sources = siteSources(site, shared, { now: new Date('2026-11-29') })
+
+  expect(
+    pageContext(contextInput({ seo, documents: shared, sources }), sourdough).contract?.target,
+  ).toMatchObject({ path: '/site/content/blog/sourdough.md', type: 'guide' })
+})
+
 test('the SEO config completes the declared facts and the site table, and frontmatter wins', () => {
   const seo = evaluateSeoProject({
     config: {

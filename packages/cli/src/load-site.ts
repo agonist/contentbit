@@ -33,9 +33,8 @@ import { CliError } from './run.js'
 export type SiteCommand = 'check' | 'context'
 
 export interface LoadSiteInput extends LinkOptionValues {
-  /** An absolute build folder, given on the command line. */
   build?: string
-  /** An origin from parseFlagOrigin. */
+  /** The --origin value as typed. */
   origin?: string
   minSectionWords?: number
   registry?: string
@@ -51,17 +50,21 @@ interface LoadedProject {
   searched: string[]
   markdown?: LoadedContentProject
   origin?: SiteOrigin
-  hostRoutes?: string[]
-  /** Empty without a build. */
-  documents: SourceDocument[]
-  /** Attributed to sources and grouped into template findings. */
-  findings: SiteFinding[]
-  /** Without the findings that a built page reports for the same file. */
+  /** The Markdown findings, less those a built-page check owns (BUILT_PAGE_TWINS) on a file with a built page, whether that check reports them or not. */
   contentFindings: ContentProjectFinding[]
 }
 
+interface LoadedBuild {
+  site: BuiltSite
+  sources: SiteSources
+  hostRoutes?: string[]
+  documents: SourceDocument[]
+  /** Attributed to sources and grouped into template findings. */
+  findings: SiteFinding[]
+}
+
 export type LoadedSite = LoadedProject &
-  ({ site: BuiltSite; sources: SiteSources } | { site?: undefined; sources?: undefined })
+  (LoadedBuild | { [field in keyof LoadedBuild]?: undefined })
 
 const BUILD_FOLDERS = ['dist/client', 'dist', 'out', 'build', 'public']
 
@@ -84,7 +87,6 @@ const BUILT_PAGE_TWINS: Partial<Record<string, SiteFindingCode>> = {
   CB_MARKDOWN_LINK_UNRESOLVED: 'CB_LINK_FILE_MISSING',
 } satisfies Partial<Record<ContentIntegrityFinding['code'], SiteFindingCode>>
 
-/** Reads the build and the Markdown, attaches them, and runs the built-page checks on them. */
 export async function loadSite(
   command: SiteCommand,
   input: LoadSiteInput,
@@ -102,18 +104,13 @@ export async function loadSite(
     buildPath === undefined ? undefined : readBuild(command, buildPath),
     loadMarkdown(command, config, input.minSectionWords),
   ])
-  const origin = resolveOrigin(input.origin, config.site?.origin, site)
-  if (!site) {
-    return {
-      root,
-      searched,
-      markdown,
-      origin,
-      documents: [],
-      findings: [],
-      contentFindings: markdown?.scan.findings ?? [],
-    }
-  }
+  const origin = resolveOrigin(
+    input.origin === undefined ? undefined : parseFlagOrigin(command, input.origin),
+    config.site?.origin,
+    site,
+  )
+  if (!site)
+    return { root, searched, markdown, origin, contentFindings: markdown?.scan.findings ?? [] }
 
   const documents = markdown ? await sourceDocuments(markdown) : []
   const sources = siteSources(site, documents, {
@@ -141,7 +138,7 @@ export async function loadSite(
   }
 }
 
-export function parseFlagOrigin(command: SiteCommand, value: string): string {
+function parseFlagOrigin(command: SiteCommand, value: string): string {
   const origin = httpOrigin(value)
   if (!origin) {
     throw new CliError(
@@ -182,8 +179,9 @@ async function readBuild(command: SiteCommand, path: string): Promise<BuiltSite>
 }
 
 /**
- * The built page judges these problems for its own source document. On a noindex page its checks
- * stay silent on purpose, so the Markdown finding goes too.
+ * A built page judges these problems for its own source file, so the Markdown finding goes even
+ * where the built-page check stays silent, as the H1 and duplicate checks do on a page that is
+ * not indexable.
  */
 function withoutBuiltPageTwins(
   findings: ContentProjectFinding[],

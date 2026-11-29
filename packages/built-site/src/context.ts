@@ -32,7 +32,6 @@ import type { SiteSources, SourceDocument } from './sources.js'
 export const PAGE_CONTEXT_SCHEMA_VERSION = 'contentbit.page-context.v1' as const
 export const SITE_CONTEXT_SCHEMA_VERSION = 'contentbit.site-context.v1' as const
 
-/** What check read and found, which a page or site context is made from. */
 export interface ContextInput {
   site: BuiltSite
   origin?: SiteOrigin
@@ -46,7 +45,7 @@ export interface ContextInput {
   seo?: SeoProjectEvaluation
 }
 
-/** `layout` for a link in a header, nav, aside or footer landmark; `content` anywhere else. */
+/** `layout` for a link whose nearest landmark (ElementContext.landmark) is a header, nav, aside or footer, an article's header included; `content` anywhere else. */
 export type LinkPlacement = 'content' | 'layout'
 
 export interface LinkIn {
@@ -83,7 +82,7 @@ export interface PageContext {
     /** Every @type in the page's valid JSON-LD blocks, first occurrence first. */
     structuredData: string[]
   }
-  /** The source document's page facts, as the SEO config completes them when it has the page. */
+  /** The source document's page facts. With an SEO config, a fact the frontmatter leaves out comes from the config's page entry, then its page defaults; a missing title comes from the page entry, then the first Markdown heading. */
   declared?: DeclaredFacts
   words: number
   intro: string
@@ -113,7 +112,7 @@ export interface SiteContext {
   build: string
   origin?: SiteOrigin
   pages: SiteContextPage[]
-  /** Each primary keyword with the pages of one locale that declare it, the most pages first. */
+  /** Each primary keyword, matched without case or extra whitespace and spelled as its first page declares it, with the pages of one locale that declare it, the most pages first. Pages in different locales answer different searches, so they never compete. */
   keywords: Array<{ keyword: string; locale?: string; pages: PagePath[] }>
   /** Indexable pages other than the home page that no content link on another page points to. */
   unlinked: PagePath[]
@@ -135,8 +134,9 @@ const ABSOLUTE_URL = /^https?:\/\//i
 const MARKDOWN_FILE = /\.mdx?$/i
 
 /**
- * Finds the built page a target names: a page path or URL, a Markdown file relative to cwd, then
- * the key or slug of a source document, from its page facts or its SEO page.
+ * Finds the built page a target names, trying in turn a page path or URL, a Markdown file
+ * relative to cwd, a source document key, then a source document slug. A key or slug comes from
+ * the document's page facts or its SEO page.
  */
 export function findContextPage(input: ContextInput, target: string, cwd: string): ContextTarget {
   const index = siteIndex(input)
@@ -232,7 +232,7 @@ export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
     contentFindings: document
       ? input.contentFindings.filter(({ file }) => file === document.file)
       : [],
-    ...(input.seo && seoPage?.type && { contract: createSeoBrief(input.seo, seoPage.id) }),
+    ...(input.seo && seoPage?.type && { contract: createSeoBrief(input.seo, seoPage) }),
   }
 }
 
@@ -275,14 +275,12 @@ function siteIndex({ site, origin, hostRoutes, sources }: ContextInput): SiteInd
   return createSiteIndex(site, { origin: origin?.url, hostRoutes, sources })
 }
 
-/** Without a known origin, an absolute URL names its page by its path alone. */
 function sitePath(target: string, origin: SiteOrigin | undefined): string {
   return origin === undefined && ABSOLUTE_URL.test(target) && URL.canParse(target)
     ? new URL(target).pathname
     : target
 }
 
-/** Every link from one built page to another, self-links left out. */
 function forEachLinkBetweenPages(
   index: SiteIndex,
   visit: (from: BuiltPage, link: RenderedLink, to: BuiltPage, anchor?: string) => void,
@@ -326,7 +324,6 @@ function declaredFacts({
   return { title, description, type, intent, keywords }
 }
 
-/** Pages in different locales answer different searches, so they never compete for a keyword. */
 function declaredKeywords(input: ContextInput): SiteContext['keywords'] {
   const byKeyword = new Map<string, SiteContext['keywords'][number]>()
   for (const { path } of input.site.pages) {

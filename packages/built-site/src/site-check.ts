@@ -27,7 +27,6 @@ export interface SiteCheck {
   origin?: SiteOrigin
   /** errors and warnings count the built-page and the Markdown findings. */
   summary: { pages: number; errors: number; warnings: number }
-  /** The rendered page facts are left out: contentbit context carries them. */
   pages: Array<{ path: PagePath; file: string; source?: string }>
   findings: SiteFinding[]
   content?: { files: number; findings: ContentFinding[] }

@@ -24,7 +24,7 @@ import {
   severityLabel,
 } from '../cli-format.js'
 import type { LinkOptionValues } from '../link-options.js'
-import { buildCommand, loadSite, ORIGIN_SOURCES, parseFlagOrigin } from '../load-site.js'
+import { buildCommand, loadSite, ORIGIN_SOURCES } from '../load-site.js'
 import { skillDriftFindings } from './skill-drift.js'
 
 export interface CheckCommandInput extends LinkOptionValues {
@@ -69,7 +69,7 @@ export async function checkCommand(input: CheckCommandInput, io: Io): Promise<nu
   const settings: CheckSettings = {
     startDir: process.cwd(),
     target: input.target === undefined ? undefined : resolve(input.target),
-    origin: input.origin === undefined ? undefined : parseFlagOrigin('check', input.origin),
+    origin: input.origin,
     minSectionWords: parseMinSectionWords(input.minSectionWords),
   }
   const first = await checkOnce(input, settings, io)
@@ -110,7 +110,7 @@ async function checkOnce(
     site,
     origin,
     sources,
-    findings,
+    findings: findings ?? [],
     content,
   })
   io.stdout(input.json ? JSON.stringify(check, null, 2) : formatCheck(check))

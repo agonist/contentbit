@@ -14,7 +14,7 @@ import {
 } from '@contentbit/built-site'
 
 import { displayPath } from '../cli-format.js'
-import { buildCommand, loadSite, ORIGIN_SOURCES, parseFlagOrigin } from '../load-site.js'
+import { buildCommand, loadSite, ORIGIN_SOURCES } from '../load-site.js'
 import { CliError, type Io } from '../run.js'
 
 export interface ContextCommandInput {
@@ -32,7 +32,7 @@ export async function contextCommand(input: ContextCommandInput, io: Io): Promis
     'context',
     {
       build: input.build === undefined ? undefined : resolve(input.build),
-      origin: input.origin === undefined ? undefined : parseFlagOrigin('context', input.origin),
+      origin: input.origin,
     },
     startDir,
   )
