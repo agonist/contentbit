@@ -1,34 +1,16 @@
-import { existsSync, watch, type FSWatcher } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
-import { dirname, join, resolve, sep } from 'node:path'
+import { watch, type FSWatcher } from 'node:fs'
+import { dirname, resolve, sep } from 'node:path'
 
 import {
-  contentPageUrlResolver,
-  readContentPageFacts,
-  type ContentIntegrityFinding,
-  type ContentProjectFinding,
-} from '@contentbit/core'
-import {
-  attributeToSources,
-  checkSite,
   createSiteCheck,
   elementParts,
-  groupTemplateFindings,
-  httpOrigin,
-  inferOrigin,
-  readBuildFolder,
   DEFAULT_SEVERITY_BY_CODE,
-  siteSources,
-  type BuiltSite,
   type FindingElement,
   type PagePath,
   type SiteCheck,
   type SiteFinding,
   type SiteFindingCode,
   type SiteFindingOrigin,
-  type SiteOrigin,
-  type SiteSources,
-  type SourceDocument,
 } from '@contentbit/built-site'
 
 import { CliError, type Io } from '../run.js'
@@ -41,12 +23,8 @@ import {
   section,
   severityLabel,
 } from '../cli-format.js'
-import {
-  resolveContentCommandConfig,
-  type ResolvedContentCommandConfig,
-} from '../command-config.js'
-import { loadContentProject, type LoadedContentProject } from '../content-project.js'
 import type { LinkOptionValues } from '../link-options.js'
+import { buildCommand, loadSite, ORIGIN_SOURCES, parseFlagOrigin } from '../load-site.js'
 import { skillDriftFindings } from './skill-drift.js'
 
 export interface CheckCommandInput extends LinkOptionValues {
@@ -75,29 +53,8 @@ interface CheckRun {
   folders: string[]
 }
 
-const BUILD_FOLDERS = ['dist/client', 'dist', 'out', 'build', 'public']
-
-const BUILD_COMMANDS: Array<[dependency: string, command: string]> = [
-  ['astro', 'astro build'],
-  ['next', 'next build'],
-  ['@11ty/eleventy', 'eleventy'],
-]
-
-const BUILT_PAGE_TWINS: Partial<Record<string, SiteFindingCode>> = {
-  CB_TITLE_DUPLICATE: 'CB_PAGE_TITLE_DUPLICATE',
-  CB_DESCRIPTION_DUPLICATE: 'CB_PAGE_DESCRIPTION_DUPLICATE',
-  CB_H1_MULTIPLE: 'CB_PAGE_H1_MULTIPLE',
-  CB_MARKDOWN_LINK_UNRESOLVED: 'CB_LINK_FILE_MISSING',
-} satisfies Partial<Record<ContentIntegrityFinding['code'], SiteFindingCode>>
-
 const MAX_EXAMPLES = 5
 const MAX_TEMPLATE_EXAMPLES = 3
-
-const ORIGIN_SOURCES: Record<SiteOrigin['source'], string> = {
-  flag: 'from --origin',
-  config: 'from site.origin',
-  canonicals: 'inferred from canonicals',
-}
 
 export async function checkCommand(input: CheckCommandInput, io: Io): Promise<number> {
   if (input.target !== undefined && /^https?:\/\//i.test(input.target)) {
@@ -112,7 +69,7 @@ export async function checkCommand(input: CheckCommandInput, io: Io): Promise<nu
   const settings: CheckSettings = {
     startDir: process.cwd(),
     target: input.target === undefined ? undefined : resolve(input.target),
-    origin: input.origin === undefined ? undefined : parseFlagOrigin(input.origin),
+    origin: input.origin === undefined ? undefined : parseFlagOrigin('check', input.origin),
     minSectionWords: parseMinSectionWords(input.minSectionWords),
   }
   const first = await checkOnce(input, settings, io)
@@ -125,22 +82,17 @@ async function checkOnce(
   settings: CheckSettings,
   io: Io,
 ): Promise<CheckRun> {
-  const config = await resolveContentCommandConfig(
-    'check',
-    { ...input, globs: [] },
-    settings.startDir,
-  )
-  const root = config.cwd ?? settings.startDir
-  const searched = BUILD_FOLDERS.map((folder) => join(root, folder))
-  const buildPath =
-    settings.target ??
-    config.site?.buildPath ??
-    searched.find((folder) => existsSync(join(folder, 'index.html')))
-
-  const [site, markdown] = await Promise.all([
-    buildPath === undefined ? undefined : readBuild(buildPath),
-    loadMarkdown(config, settings.minSectionWords),
-  ])
+  const { root, searched, site, markdown, origin, sources, findings, contentFindings } =
+    await loadSite(
+      'check',
+      {
+        ...input,
+        build: settings.target,
+        origin: settings.origin,
+        minSectionWords: settings.minSectionWords,
+      },
+      settings.startDir,
+    )
   if (!site && !markdown) {
     const folders = searched.map(displayPath)
     throw new CliError(
@@ -149,38 +101,16 @@ async function checkOnce(
     )
   }
 
-  const origin = resolveOrigin(settings.origin, config.site?.origin, site)
-  const sources =
-    site &&
-    siteSources(site, markdown ? await sourceDocuments(markdown) : [], {
-      draftField: config.site?.draftField,
-      dateField: config.site?.dateField,
-      now: new Date(),
-    })
   const content = markdown && {
     files: markdown.files.length,
-    findings: [
-      ...withoutBuiltPageTwins(markdown.scan.findings, sources),
-      ...(await skillDriftFindings(markdown.files)),
-    ],
+    findings: [...contentFindings, ...(await skillDriftFindings(markdown.files))],
   }
-  const findings =
-    site && sources
-      ? attributeToSources(
-          checkSite(site, {
-            origin: origin?.url,
-            hostRoutes: config.resolveLinkOptions().hostRoutes,
-            sources,
-          }),
-          sources.pages,
-        )
-      : []
   const check = createSiteCheck({
     input: site ? { kind: 'folder', path: site.root } : { kind: 'none', searched },
     site,
     origin,
     sources,
-    findings: groupTemplateFindings(findings),
+    findings,
     content,
   })
   io.stdout(input.json ? JSON.stringify(check, null, 2) : formatCheck(check))
@@ -290,108 +220,6 @@ function parseMinSectionWords(value: string | undefined): number | undefined {
     throw new CliError(2, 'check: --min-section-words must be a non-negative integer.')
   }
   return Number(value)
-}
-
-function parseFlagOrigin(value: string): string {
-  const origin = httpOrigin(value)
-  if (!origin) {
-    throw new CliError(
-      2,
-      `check: --origin must be an absolute http or https URL, not ${JSON.stringify(value)}.`,
-    )
-  }
-  return origin
-}
-
-async function readBuild(path: string): Promise<BuiltSite> {
-  try {
-    return await readBuildFolder(path)
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code
-    if (code === 'ENOENT')
-      throw new CliError(2, `check: build folder not found: ${displayPath(path)}`)
-    if (code === 'ENOTDIR') throw new CliError(2, `check: ${displayPath(path)} is not a folder.`)
-    throw error
-  }
-}
-
-/**
- * The built page judges these problems for its own source document. On a noindex page its checks
- * stay silent on purpose, so the Markdown finding goes too.
- */
-function withoutBuiltPageTwins(
-  findings: ContentProjectFinding[],
-  sources: SiteSources | undefined,
-): ContentProjectFinding[] {
-  if (!sources) return findings
-  const built = new Set([...sources.pages.values()].map(({ file }) => file))
-  return findings.filter(({ code, file }) => !(BUILT_PAGE_TWINS[code] && built.has(file)))
-}
-
-async function loadMarkdown(
-  config: ResolvedContentCommandConfig,
-  minSectionWords: number | undefined,
-): Promise<LoadedContentProject | undefined> {
-  if (config.globs.length === 0) return undefined
-  const seoConfig = await config.loadSeo()
-  const project = await loadContentProject({
-    cmd: 'check',
-    positionals: config.globs,
-    cwd: config.cwd,
-    registry: config.registry,
-    includeGenericBlocks: config.includeGenericBlocks,
-    linkOptions: config.resolveLinkOptions(),
-    scan: { minSectionWords, seoConfig: seoConfig.config, seoConfigPath: seoConfig.path },
-    allowEmpty: true,
-  })
-  return project.files.length === 0 ? undefined : project
-}
-
-async function sourceDocuments({
-  scan,
-  linkOptions,
-}: LoadedContentProject): Promise<SourceDocument[]> {
-  const pageUrl = contentPageUrlResolver(linkOptions)
-  return Promise.all(
-    scan.files.map(async ({ path, source, frontmatter, stats }) => {
-      const facts = readContentPageFacts(frontmatter, linkOptions)
-      const route = pageUrl?.(path, facts)
-      const modifiedMs = (await stat(path)).mtimeMs
-      return {
-        file: path,
-        text: source,
-        ...(route !== undefined && { route }),
-        facts,
-        outline: stats.outline,
-        modifiedMs,
-      }
-    }),
-  )
-}
-
-function resolveOrigin(
-  flag: string | undefined,
-  configured: string | undefined,
-  site: BuiltSite | undefined,
-): SiteOrigin | undefined {
-  if (flag) return { url: flag, source: 'flag' }
-  if (configured) return { url: configured, source: 'config' }
-  const inferred = site && inferOrigin(site)
-  return inferred ? { url: inferred, source: 'canonicals' } : undefined
-}
-
-interface PackageManifest {
-  dependencies?: Record<string, string>
-  devDependencies?: Record<string, string>
-}
-
-async function buildCommand(root: string): Promise<string> {
-  const manifest = await readFile(join(root, 'package.json'), 'utf8')
-    .then((text): PackageManifest => JSON.parse(text))
-    .catch((): PackageManifest => ({}))
-  const dependencies = { ...manifest.dependencies, ...manifest.devDependencies }
-  const known = BUILD_COMMANDS.find(([dependency]) => dependency in dependencies)
-  return known?.[1] ?? "your site's build command"
 }
 
 function formatCheck(check: SiteCheck): string {
