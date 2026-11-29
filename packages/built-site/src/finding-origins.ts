@@ -20,8 +20,8 @@ const WRITTEN_IN_FRONTMATTER = new Set<SiteFindingCode>([
   'CB_PAGE_DESCRIPTION_MISMATCH',
 ])
 
-// A duplicate finding is already about several pages, and a link contract finding counts one
-// page's own content links, which no layout gives it.
+// A duplicate finding already names several pages. A link contract finding counts one page's
+// content links, never its layout's, so no shared layout causes it.
 const NEVER_GROUPED = new Set<SiteFindingCode>([
   'CB_PAGE_TITLE_DUPLICATE',
   'CB_PAGE_DESCRIPTION_DUPLICATE',

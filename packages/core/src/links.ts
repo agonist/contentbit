@@ -159,9 +159,6 @@ interface ParsedLinkPage {
   fm: LinkFrontmatter
 }
 
-// Pass 1 collects pages; pass 2 resolves each page's own linksTo through the
-// configured identity maps, aliases included, and inverts edges to derive
-// linkedFrom.
 function indexLinkPages(
   parsedPages: ParsedLinkPage[],
   resolvedOptions: LinkIndex['options'],
@@ -213,10 +210,6 @@ function indexLinkPages(
   return { pages, options: resolvedOptions }
 }
 
-// Builds the link index and validates links against it in one pass over the
-// inputs. Emits shape errors, duplicate-slug and alias-conflict errors,
-// dangling-link errors (with did-you-mean), and self-link / orphan warnings,
-// each tagged with its file.
 export function analyzeLinks(
   inputs: LinkInput[],
   options: LinkResolverOptions = {},

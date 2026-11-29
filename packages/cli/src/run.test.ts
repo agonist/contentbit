@@ -62,8 +62,11 @@ test.each([
 )
 
 test('unknown command prints usage and exits 2', async () => {
-  const io = fakeIo()
-  expect(await run(['frobnicate'], io)).toBe(2)
+  for (const name of ['frobnicate', 'toString', 'constructor']) {
+    const io = fakeIo()
+    expect(await run([name], io)).toBe(2)
+    expect(io.err.join('\n')).not.toContain('function')
+  }
 })
 
 test('render on a missing file exits 1 with a clean error, no stack trace', async () => {

@@ -11,8 +11,8 @@ interface NamedPage {
 }
 
 /**
- * The link minimums of each page's SEO page type, counted on the built pages: content links
- * between distinct built pages. Core counts frontmatter linksTo for a document with no built page.
+ * Twins of core's CB_SEO_* link checks, counted on content links between built pages instead
+ * of frontmatter linksTo.
  */
 export function checkLinkContracts(index: SiteIndex): SiteFinding[] {
   const { sources, seo } = index

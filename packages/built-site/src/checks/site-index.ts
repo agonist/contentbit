@@ -15,7 +15,10 @@ export interface SiteIndexOptions {
   origin?: string
   hostRoutes?: string[]
   sources?: SiteSources
-  /** The SEO evaluation of the source documents, whose page types the link contract checks. */
+  /**
+   * The SEO evaluation of the source documents. With sources, each built page's content links
+   * are checked against its page type's requiredLinksTo, minOutgoingLinks and minIncomingLinks.
+   */
   seo?: SeoProjectEvaluation
 }
 
@@ -62,7 +65,6 @@ export function isOwnCanonical(index: SiteIndex, page: BuiltPage): boolean {
   return target.kind === 'page' && target.page === page
 }
 
-/** Visits each link from one built page to another, its own sections left out. */
 export function forEachLinkBetweenPages(
   index: SiteIndex,
   visit: (from: BuiltPage, link: RenderedLink, to: BuiltPage, anchor?: string) => void,

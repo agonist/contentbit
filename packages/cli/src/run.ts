@@ -55,18 +55,25 @@ Common:
   instructions [--audience llm|human] [--no-examples] [--registry <module.ts>] [--no-generic-blocks] [--out <file>]
   docs [--registry <module.ts>] [--no-generic-blocks] [--out <file>]`
 
-/** Each command 2.0 removed, with the message that names what replaced it. */
-const REMOVED_COMMANDS: Partial<Record<string, string>> = {
-  doctor:
+const REMOVED_COMMANDS = new Map([
+  [
+    'doctor',
     'contentbit doctor is now contentbit check, and contentbit check --json replaces contentbit doctor --json.',
-  links:
+  ],
+  [
+    'links',
     "contentbit links was removed in 2.0. contentbit context lists every page's links in and out.",
-  stats:
+  ],
+  [
+    'stats',
     "contentbit stats was removed in 2.0. contentbit context gives each page's outline and words.",
-  snapshot: 'contentbit snapshot was removed in 2.0. Use contentbit context --json.',
-  brief:
+  ],
+  ['snapshot', 'contentbit snapshot was removed in 2.0. Use contentbit context --json.'],
+  [
+    'brief',
     'contentbit brief was removed in 2.0. contentbit context <page> carries the brief as its contract.',
-}
+  ],
+])
 
 export async function run(argv: string[], io: Io): Promise<number> {
   const name = argv[0]
@@ -74,7 +81,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     io.stderr(USAGE)
     return 2
   }
-  const removed = REMOVED_COMMANDS[name]
+  const removed = REMOVED_COMMANDS.get(name)
   if (removed) {
     io.stderr(removed)
     return 2
