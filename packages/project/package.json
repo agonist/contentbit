@@ -29,6 +29,7 @@
   },
   "dependencies": {
     "@contentbit/blocks": "workspace:*",
+    "@contentbit/built-site": "workspace:*",
     "@contentbit/core": "workspace:*",
     "tinyglobby": "^0.2.10"
   },

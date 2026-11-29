@@ -1,5 +1,7 @@
 import type { ContentProjectFinding, Diagnostic, Severity } from '@contentbit/core'
-import { isAbsolute, relative } from 'node:path'
+import { displayPath } from '@contentbit/project'
+
+export { displayPath }
 
 type Tone = 'error' | 'warning' | 'info' | 'success' | 'muted'
 
@@ -67,12 +69,6 @@ export function formatFinding(
   ]
   if (finding.hint) lines.push(`     ${color('hint', 'muted')} ${finding.hint}`)
   return lines
-}
-
-export function displayPath(file: string): string {
-  const path = relative(process.cwd(), file)
-  if (path && !path.startsWith('..') && !isAbsolute(path)) return path
-  return file
 }
 
 export function severityLabel(severity: Severity): string {

@@ -13,6 +13,7 @@ import {
   type SiteFindingCode,
   type SiteFindingOrigin,
 } from '@contentbit/built-site'
+import { buildCommand } from '@contentbit/project'
 
 import { CliError, type Io } from '../run.js'
 
@@ -25,7 +26,7 @@ import {
   severityLabel,
 } from '../cli-format.js'
 import type { LinkOptionValues } from '../link-options.js'
-import { buildCommand, loadSite, ORIGIN_SOURCES } from '../load-site.js'
+import { loadSite, ORIGIN_SOURCES } from '../load-site.js'
 import { skillDriftFindings } from './skill-drift.js'
 
 export interface CheckCommandInput extends LinkOptionValues {

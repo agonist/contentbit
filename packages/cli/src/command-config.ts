@@ -3,17 +3,11 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 
 import type { LinkResolverOptions } from '@contentbit/core'
+import type { SiteSettings } from '@contentbit/project'
 
 import { linkResolverOptions, type LinkOptionValues } from './link-options.js'
 import { loadContentbitConfig } from './project-config.js'
 import { loadSeoConfig, type LoadedSeoConfig } from './seo-config.js'
-
-interface ResolvedSiteConfig {
-  buildPath?: string
-  origin?: string
-  draftField?: string
-  dateField?: string
-}
 
 interface ContentCommandDefaults extends LinkOptionValues {
   cwd?: string
@@ -25,7 +19,7 @@ interface ContentCommandDefaults extends LinkOptionValues {
   routes?: Record<string, string>
   prefixDefaultLocale?: boolean
   hostRoutes?: string[]
-  site?: ResolvedSiteConfig
+  site?: SiteSettings
   source?: string
 }
 
@@ -44,7 +38,7 @@ export interface ResolvedContentCommandConfig {
   cwd?: string
   registry?: string
   includeGenericBlocks: boolean
-  site?: ResolvedSiteConfig
+  site?: SiteSettings
   resolveLinkOptions(): LinkResolverOptions
   loadSeo(): Promise<LoadedSeoConfig>
 }
