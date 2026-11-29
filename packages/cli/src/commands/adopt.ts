@@ -40,7 +40,7 @@ interface ContractProposal {
 }
 
 interface PageRoutesReport extends PageRouteProposal {
-  /** The build folder read, relative to the root, with its built pages. */
+  /** The build folder read, relative to the root, and how many pages it holds. */
   build?: { path: string; pages: number }
   /** Why no route is proposed. */
   reason?: string

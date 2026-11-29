@@ -69,12 +69,10 @@ export type LoadedSite = LoadedProject &
 
 const BUILD_FOLDERS = ['dist/client', 'dist', 'out', 'build', 'public']
 
-/** The folders build detection looks in under the root, in order. */
 export function buildFolders(root: string): string[] {
   return BUILD_FOLDERS.map((folder) => join(root, folder))
 }
 
-/** The first of buildFolders that has an index.html. */
 export function detectBuildFolder(root: string): string | undefined {
   return buildFolders(root).find((folder) => existsSync(join(folder, 'index.html')))
 }

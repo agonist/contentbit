@@ -8,7 +8,6 @@ import {
 } from '@contentbit/core'
 import { siteSources, type BuiltSite, type PagePath } from '@contentbit/built-site'
 
-/** A Markdown file with the page facts a route pattern can use. */
 export interface RouteFile {
   /** Absolute path. */
   file: string
@@ -38,17 +37,15 @@ export interface PageRouteProposal {
 
 type LocaleOptions = Pick<LinkResolverOptions, 'defaultLocale' | 'prefixDefaultLocale'>
 
-/** In order of preference when two patterns attach the same files: routers build URLs from slugs
+/** In order of preference when two patterns attach as many files: routers build URLs from slugs
  * and paths, while a key names a page across locales. */
 const PLACEHOLDERS = ['{slug}', '{path}', '{key}']
 const EXAMPLES = 3
 
 interface ContentDir {
   path: string
-  /** Every file below it. */
-  files: RouteFile[]
-  /** The files directly in it. */
-  direct: RouteFile[]
+  allFiles: RouteFile[]
+  directFiles: RouteFile[]
   children: ContentDir[]
 }
 
@@ -60,17 +57,15 @@ interface Plan {
 interface Inference {
   site: BuiltSite
   options: LocaleOptions
-  /** Each built page's route, as normalizeRoute gives it, by its last segment. */
   routesByLastSegment: Map<string, string[]>
   lang: Map<PagePath, string | undefined>
   now: Date
 }
 
 /**
- * Propose the `links.routes` under which the most files get the URL of a built page. Each
- * candidate comes from a file whose slug, path or key ends a built page's route, and is scored by
- * attaching the files as `check` does, through contentPageUrlResolver and siteSources. A
- * directory takes one route unless routing its subdirectories apart attaches more.
+ * Candidates are scored through contentPageUrlResolver and siteSources so a proposal attaches
+ * files the way `check` will. Unlike check, a file on a page whose `<html lang>` is another
+ * language does not count.
  */
 export function proposePageRoutes(
   site: BuiltSite,
@@ -92,8 +87,9 @@ export function proposePageRoutes(
   return coverage(tree, best!, root)
 }
 
-/** The configured default locale with its prefix. Then, for each locale that no built route has
- * as a segment, that locale as the default served without a prefix. */
+/** The configured default locale with its prefix, then each file locale that could be the default
+ * served without one: no built route has it as a segment, and it is the configured default when
+ * one is set. */
 function localeOptions(
   files: RouteFile[],
   routes: string[],
@@ -111,10 +107,10 @@ function localeOptions(
 }
 
 function planRoutes(dir: ContentDir, inference: Inference): Plan {
-  const single = bestRoute(dir.path, dir.files, inference)
-  if (dir.children.length === 0 || single.attached === dir.files.length) return single
+  const single = bestRoute(dir.path, dir.allFiles, inference)
+  if (dir.children.length === 0 || single.attached === dir.allFiles.length) return single
   const parts = [
-    bestRoute(dir.path, dir.direct, inference),
+    bestRoute(dir.path, dir.directFiles, inference),
     ...dir.children.map((child) => planRoutes(child, inference)),
   ]
   const split = {
@@ -126,7 +122,7 @@ function planRoutes(dir: ContentDir, inference: Inference): Plan {
   // build, and check would report each of its files as a page missing from the build. Routing
   // the subdirectories apart is worth one more route for each file it keeps out of that report.
   const routed = Object.keys(split.routes)
-  const attached = ownLanguageAttached(single.routes, dir.files, inference)
+  const attached = ownLanguageAttached(single.routes, dir.allFiles, inference)
   const filesLeftOut = unmatchedDirs(dir, attached)
     .filter(({ path }) => !routed.some((route) => path === route || path.startsWith(`${route}/`)))
     .reduce((sum, { files }) => sum + files, 0)
@@ -142,8 +138,6 @@ function bestRoute(dir: string, files: RouteFile[], inference: Inference): Plan 
   return best
 }
 
-/** The patterns under which a file's slug, path or key ends a built page's route, most preferred
- * first. The route's segment that equals the file's locale becomes `{locale}`. */
 function candidatePatterns(dir: string, files: RouteFile[], inference: Inference): string[] {
   const { options, routesByLastSegment } = inference
   const patterns = new Set<string>()
@@ -215,12 +209,12 @@ function coverage(
   root: string,
 ): PageRouteProposal {
   const fromRoot = (path: string) => relative(root, path).split(sep).join('/') || '.'
-  const attached = ownLanguageAttached(plan.routes, tree.files, inference)
+  const attached = ownLanguageAttached(plan.routes, tree.allFiles, inference)
   const dirs = Object.keys(plan.routes).sort()
   const ownRoute = (file: string) =>
     dirs.filter((dir) => file.startsWith(`${dir}/`)).sort((a, b) => b.length - a.length)[0]
   const routes = dirs.map((dir): ProposedRoute => {
-    const own = tree.files.filter(({ file }) => ownRoute(file) === dir)
+    const own = tree.allFiles.filter(({ file }) => ownRoute(file) === dir)
     const missing = own.filter(({ file }) => !attached.has(file))
     return {
       dir: fromRoot(dir),
@@ -238,7 +232,7 @@ function coverage(
       dir: fromRoot(path),
       files,
     })),
-    files: tree.files.length,
+    files: tree.allFiles.length,
     attached: attached.size,
   }
 }
@@ -249,9 +243,9 @@ function unmatchedDirs(
 ): Array<{ path: string; files: number }> {
   const none = (files: RouteFile[]) =>
     files.length > 0 && files.every(({ file }) => !attached.has(file))
-  if (none(dir.files)) return [{ path: dir.path, files: dir.files.length }]
+  if (none(dir.allFiles)) return [{ path: dir.path, files: dir.allFiles.length }]
   return [
-    ...(none(dir.direct) ? [{ path: dir.path, files: dir.direct.length }] : []),
+    ...(none(dir.directFiles) ? [{ path: dir.path, files: dir.directFiles.length }] : []),
     ...dir.children.flatMap((child) => unmatchedDirs(child, attached)),
   ]
 }
@@ -265,7 +259,12 @@ function contentDir(path: string, files: RouteFile[]): ContentDir {
     .filter(([child]) => child !== '')
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([child, childFiles]) => contentDir(child, childFiles))
-  return { path, files, direct: files.filter((file) => childOf(file) === undefined), children }
+  return {
+    path,
+    allFiles: files,
+    directFiles: files.filter((file) => childOf(file) === undefined),
+    children,
+  }
 }
 
 function groupBy<T>(items: T[], keyOf: (item: T) => string): Map<string, T[]> {
@@ -279,7 +278,6 @@ function groupBy<T>(items: T[], keyOf: (item: T) => string): Map<string, T[]> {
   return groups
 }
 
-/** The deepest directory that holds every file. */
 function commonDir(files: RouteFile[]): string {
   let dir = files[0].file.slice(0, files[0].file.lastIndexOf('/'))
   while (dir !== '' && !files.every(({ file }) => file.startsWith(`${dir}/`))) {
