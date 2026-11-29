@@ -25,7 +25,7 @@ function parseFrontmatter(raw) {
 /** MDX → plain markdown an LLM can read: Live blocks become fences, tabs unwrap. */
 function mdxToMarkdown(body) {
   return body
-    .replace(/<Live>\s*\{`([\s\S]*?)`\}\s*<\/Live>/g, (_, src) => `\`\`\`md\n${src}\n\`\`\``)
+    .replace(/<Live>\s*\{`\n?([\s\S]*?)\n?`\}\s*<\/Live>/g, (_, src) => `\`\`\`md\n${src}\n\`\`\``)
     .replace(/<Tabs[^>]*>/g, '')
     .replace(/<\/Tabs>/g, '')
     .replace(/<Tab[^>]*>/g, '')

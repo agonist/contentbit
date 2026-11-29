@@ -3,8 +3,9 @@ title: Configuration reference
 description: Fields, defaults, discovery, paths, and command overrides for contentbit.config.*.
 ---
 
-`contentbit.config.*` is the shared project interface used by `check`,
-validation, Studio, links, briefs, generated instructions, and agent guidance.
+`contentbit.config.*` is the project file that `check`, `context`, `adopt`,
+`validate`, Studio, and `instructions` read. `contentbit init` creates it, and
+`contentbit adopt` proposes one for an existing site.
 
 ```ts
 import { defineContentConfig } from '@contentbit/core'
@@ -47,9 +48,8 @@ configuration file, not the shell's current directory.
 | `seo` | `string \| false` | Automatic SEO config discovery | Path to an SEO contract module, or `false` to disable discovery. |
 | `site` | `ContentbitSiteConfig` | None | The build folder and public origin that `contentbit check` reads. See [Site fields](#site-fields). |
 
-Commands that read Markdown, such as `validate`, `links`, and `studio`, need
-`content` or explicit globs. `contentbit check` reads Markdown only from
-`content`, and checks the built pages without it.
+`validate` needs `content` or explicit globs. `check` and `context` read
+Markdown only from `content`, and read the built pages without it.
 
 ## Site fields
 
@@ -154,5 +154,4 @@ When no config exists, project-aware commands can reuse a matching script from
 the nearest `package.json` for backward compatibility. Once a config exists,
 config discovery wins over package-script inference.
 
-For the setup procedure, see [Configure a Contentbit project](/docs/reference/configuration).
 For every command option, see the [CLI reference](/docs/reference/cli).

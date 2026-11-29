@@ -3,9 +3,8 @@ title: Compatibility and stability
 description: The v1 compatibility promise for packages, configuration, diagnostics, and machine-readable output.
 ---
 
-This policy takes effect with Contentbit **1.0.0**. The current 0.x releases are
-pre-v1; a `schemaVersion` ending in `.v1` identifies a data format, not the
-package's release version.
+This policy took effect with Contentbit 1.0.0. A `schemaVersion` ending in
+`.v1` identifies a data format, not the package's release version.
 
 ## Public interfaces
 
@@ -63,8 +62,8 @@ same release version.
   `CB_MARKDOWN_ANCHOR_UNRESOLVED`. `check` reports these problems from the
   built pages as `CB_PAGE_H1_MISSING`, `CB_LINK_PAGE_MISSING`, and
   `CB_LINK_ANCHOR_MISSING`.
-- `contentbit context` replaces `contentbit links`, `stats`, `snapshot`, and
-  `brief`, which now exit 2 and name it. `@contentbit/core` no longer exports
+- `contentbit context` replaces the `links`, `stats`, `snapshot`, and `brief`
+  commands, which now exit 2 and name it. `@contentbit/core` no longer exports
   `buildLinkIndex`, `validateLinks`, `serializeLinkIndex`,
   `aliasReplacementsForPage`, or `linkGraphSummary`.
 - For a Markdown file with a built page, the SEO config's link minimums count

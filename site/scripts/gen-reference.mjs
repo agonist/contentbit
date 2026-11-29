@@ -22,7 +22,8 @@ const standalone = new Set(
  * The guide emits each block's example inside a ```md fence. Turn that fence into
  * a <Live> block so the reference renders every example through the real library —
  * source beside styled output — exactly like the rest of the docs. Only the
- * example fence that closes a standalone block's section is converted.
+ * example fence that closes a standalone block's section is converted. The source
+ * starts on its own line, so contentbit check reads the example as a block.
  */
 function liveifyExamples(markdown) {
   const sections = markdown.split(/^## /m)
@@ -34,7 +35,7 @@ function liveifyExamples(markdown) {
       // Escape only what breaks a JS template literal: backticks and ${ .
       const converted = section.replace(/```md\n([\s\S]*?)\n```/, (_, src) => {
         const escaped = src.replace(/`/g, '\\`').replace(/\$\{/g, '\\${')
-        return `<Live>\n{\`${escaped}\`}\n</Live>`
+        return `<Live>\n{\`\n${escaped}\n\`}\n</Live>`
       })
       return `## ${converted}`
     })

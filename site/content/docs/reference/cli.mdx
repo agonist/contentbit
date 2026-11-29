@@ -3,8 +3,8 @@ title: CLI reference
 description: Commands, options, shared flags, and exit behavior for the contentbit CLI.
 ---
 
-Use `contentbit` for project setup, site checks, page context for agents,
-validation, rendering, generated authoring docs, and LLM-agent integration.
+Use `contentbit` to set a project up, check a site's built pages and Markdown,
+give an agent a page's context, and validate and render typed Markdown blocks.
 
 Put shared project settings in `contentbit.config.ts`:
 
@@ -42,7 +42,7 @@ contentbit <command> [options]
 | `adopt` | Inspect an existing Markdown library and propose read-only setup. |
 | `check` | Check the built pages and the Markdown content of a site. |
 | `context` | Print what a built page or the site serves, says, and links. |
-| `validate` | Check block syntax, block schemas, and internal links. |
+| `validate` | Check block syntax, block schemas, and frontmatter links. |
 | `studio` | Open the local read-only dashboard of the built pages and the Markdown. |
 | `render` | Render one file to plain Markdown. |
 | `instructions` | Print generated LLM or human authoring instructions. |
@@ -138,7 +138,7 @@ Exit codes:
 - `2` for command input problems: nothing to check, a missing build folder, a
   URL in place of a folder, or an invalid option value.
 
-`contentbit doctor` was removed in 2.0. It exits 2 and names `check`.
+Every code that `check` can report is in [Finding codes](/docs/reference/finding-codes).
 Use [Check a site](/docs/guides/check) for workflow guidance.
 
 ## context
@@ -173,16 +173,6 @@ Exit codes:
 
 Use [Give an agent a page's context](/docs/guides/context) for workflow
 guidance.
-
-`context` replaces four commands that 2.0 removed. Each now exits 2 and names
-its replacement:
-
-| Removed | Use |
-| --- | --- |
-| `contentbit links` | `contentbit context`, which lists every page's links in and out. |
-| `contentbit stats` | `contentbit context`, which gives each page's outline and words. |
-| `contentbit snapshot` | `contentbit context --json`. |
-| `contentbit brief <key-or-slug>` | `contentbit context <page>`, which carries the brief as its contract. |
 
 ## validate
 
@@ -379,4 +369,11 @@ Resolver modes:
 | `same-locale-key` | Translations share stable keys and have localized slugs. |
 | `prefer-same-locale-key-fallback-slug` | Prefer keys, but allow same-locale slug links. |
 
-See [Internal linking](/docs/guides/seo-contracts) for examples.
+See [Link resolver fields](/docs/reference/configuration#link-resolver-fields)
+for the config fields that set them for every command.
+
+## Removed commands
+
+2.0 removed `doctor`, which `check` replaces, and `links`, `stats`, `snapshot`,
+and `brief`, which `context` replaces. Each exits 2 and names its replacement.
+The [v2 upgrade notes](/docs/maintainers/v2-upgrade) map their options.
