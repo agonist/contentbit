@@ -76,6 +76,10 @@ A link counts as a content link when it sits outside the `header`, `nav`,
 2. A Markdown file, relative to the current folder:
    `content/docs/guides/check.mdx`.
 3. A page key or slug, from the frontmatter or from a page in the SEO config.
+4. The key or slug of a page that the SEO config plans and no Markdown file
+   has yet. `context` prints its declared facts, its planned links and its
+   contract, so an agent can write the page to it. `--json` gives the same
+   schema, with `planned` in place of `page`.
 
 When nothing matches, `context` exits 2 and suggests the closest page path,
 file, key, or slug. When the Markdown file has no built page, `context` exits 2
@@ -122,8 +126,9 @@ The Markdown output shows them relative to the current folder.
 
 1. Run `contentbit context` to see which pages exist, which primary keywords
    they declare, and which pages no content links to.
-2. Run `contentbit context <page>` on the page to change. For a new page, run
-   it on the closest existing page of the same type.
+2. Run `contentbit context <page>` on the page to change. For a new page that
+   the SEO config plans, run it with the page's key. For any other new page,
+   run it on the closest existing page of the same type.
 3. Give the agent both outputs. Tell it to keep the page's declared keyword,
    to avoid a primary keyword that another page declares, and to add content
    links to unlinked pages where they fit.
