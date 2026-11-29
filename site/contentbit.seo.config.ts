@@ -25,37 +25,19 @@ export default defineSeoConfig({
     },
   ],
   pages: {
-    'content/docs/guides/seo-briefs.mdx': {
+    'content/docs/guides/seo-contracts.mdx': {
       type: 'docs-page',
-      key: 'seo-briefs',
-      slug: 'docs/guides/seo-briefs',
-      title: 'SEO briefs and contracts',
-      description: 'Use contentbit SEO contracts to give agents structure before they write.',
+      key: 'seo-contracts',
+      slug: 'docs/guides/seo-contracts',
+      title: 'SEO contracts',
+      description:
+        'Hold every page of a family to one contract, checked on the built pages and handed to agents by contentbit context.',
       intent: 'programmatic SEO structure',
       keywords: {
-        primary: 'programmatic SEO briefs',
-        secondary: ['SEO content contracts', 'agent SEO brief'],
+        primary: 'programmatic SEO contracts',
+        secondary: ['SEO page types', 'SEO content contracts', 'programmatic SEO workflow'],
       },
-      linksTo: [
-        'docs/guides/programmatic-seo',
-        'docs/guides/check',
-        'docs/guides/agents',
-        'docs/guides/internal-linking',
-      ],
-    },
-    'content/docs/guides/programmatic-seo.mdx': {
-      type: 'docs-page',
-      key: 'programmatic-seo',
-      slug: 'docs/guides/programmatic-seo',
-      title: 'Build a programmatic SEO workflow',
-      description:
-        'Define a page family, brief a writer or agent, inspect the result, and enforce the contract in CI.',
-      intent: 'programmatic SEO workflow',
-      keywords: {
-        primary: 'programmatic SEO workflow',
-        secondary: ['contentbit SEO workflow', 'agent SEO brief workflow'],
-      },
-      linksTo: ['docs/guides/seo-briefs', 'docs/guides/studio', 'docs/guides/check'],
+      linksTo: ['docs/guides/check', 'docs/guides/context', 'docs/guides/agents'],
     },
   },
 })

@@ -50,7 +50,7 @@ export default function Home() {
           <div className="relative mx-auto max-w-4xl px-6 pt-20 pb-16 text-center sm:pt-28 sm:pb-20">
             <div className="animate-rise" style={{ animationDelay: '0ms' }}>
               <Link
-                href="/docs/guides/programmatic-seo"
+                href="/docs/guides/seo-contracts"
                 className="bg-background/70 text-muted-foreground hover:text-foreground inline-flex items-center gap-2 border px-3 py-1 font-mono text-xs backdrop-blur transition-colors"
               >
                 <span className="relative flex size-1.5">
@@ -159,7 +159,7 @@ export default function Home() {
                   github.com/agonist/astro-speedrun-seo
                 </code>
                 <Link
-                  href="/docs/guides/production-astro"
+                  href="/docs/guides/astro"
                   className="text-muted-foreground hover:text-foreground mt-5 inline-flex items-center gap-2 font-mono text-xs transition-colors"
                 >
                   Explore the Astro template
@@ -380,7 +380,7 @@ export default function Home() {
             </div>
             <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link
-                href="/docs/guides/programmatic-seo"
+                href="/docs/guides/seo-contracts"
                 className="bg-primary text-primary-foreground inline-flex h-10 items-center gap-2 px-5 text-sm font-medium"
               >
                 Follow the workflow

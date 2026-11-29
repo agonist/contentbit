@@ -111,14 +111,14 @@ export default function ProgrammaticSeoPage() {
                 style={{ animationDelay: '240ms' }}
               >
                 <Link
-                  href="/docs/guides/programmatic-seo"
+                  href="/docs/guides/seo-contracts"
                   className="bg-primary text-primary-foreground inline-flex h-10 items-center gap-2 px-5 text-sm font-medium shadow-sm"
                 >
                   Build your first page family
                   <ArrowRight className="size-3.5" />
                 </Link>
                 <Link
-                  href="/docs/guides/seo-briefs"
+                  href="/docs/guides/seo-contracts"
                   className="bg-background hover:bg-accent inline-flex h-10 items-center border px-5 text-sm font-medium shadow-sm transition-colors"
                 >
                   Explore SEO contracts

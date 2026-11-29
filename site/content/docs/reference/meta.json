@@ -1,10 +1,4 @@
 {
   "title": "Reference",
-  "pages": [
-    "configuration",
-    "cli",
-    "syntax",
-    "blocks",
-    "compatibility"
-  ]
+  "pages": ["cli", "configuration", "syntax", "blocks", "compatibility"]
 }

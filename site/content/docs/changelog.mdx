@@ -22,8 +22,8 @@ Terse by design - each release links its announcement post when there is one.
 
 - **Shared project configuration.** Commands discover the nearest
   `contentbit.config.*`, so content globs, custom blocks, link resolution, and
-  SEO contracts live in one place instead of package-script flags. See
-  [Configure a Contentbit project](/docs/guides/project-config).
+  SEO contracts live in one place instead of package-script flags. See the
+  [configuration reference](/docs/reference/configuration).
 - **Existing-project adoption.** `contentbit adopt` scans a Markdown library and
   prints a read-only integrity report plus reviewable configuration proposals.
   See [Adopt an existing content library](/docs/guides/adoption).
@@ -49,11 +49,11 @@ Terse by design - each release links its announcement post when there is one.
 
 - **SEO contracts.** `contentbit.seo.config.ts` can define reusable page types,
   planned pages, required sections, required blocks, link requirements, and
-  strict SEO checks. See
-  [Programmatic SEO workflows](/docs/guides/programmatic-seo).
+  strict SEO checks. See [SEO contracts](/docs/guides/seo-contracts).
 - **SEO briefs.** New `contentbit brief` command prints an agent-ready writing
-  contract for existing or planned pages, in Markdown or JSON. See
-  [SEO briefs and contracts](/docs/guides/seo-briefs).
+  contract for existing or planned pages, in Markdown or JSON.
+  `contentbit context <page>` replaced it in 2.0. See
+  [Give an agent a page's context](/docs/guides/context).
 - **SEO-aware Doctor and Studio.** Doctor folds SEO findings into the repair
   plan, and Studio shows SEO counts plus per-document Brief views.
 
@@ -88,8 +88,9 @@ Terse by design - each release links its announcement post when there is one.
   `.contentbit/link-index.json` from frontmatter `slug`, `linksTo`, `aliases`,
   and `keywords`, derives backlinks, validates broken slug references, and
   heals alias references with `--fix`. `contentbit validate` runs link checks
-  automatically when matched files declare slugs. See
-  [Internal linking](/docs/guides/internal-linking).
+  automatically when matched files declare slugs. `contentbit context`
+  replaced the command in 2.0. See the
+  [v2 upgrade notes](/docs/maintainers/v2-upgrade).
 - **LLM link context.** `contentbit agents` teaches generated skills and
   `AGENTS.md` blocks to load the link index, choose existing slugs, and validate
   the full graph when authoring linked content.
@@ -108,7 +109,8 @@ release. [Read the announcement →](/blog/contentbit-0-2-0)
 - **Document stats.** `analyzeDocument` in `@contentbit/core` and a
   `contentbit stats` command: heading outlines with per-section word counts,
   block usage, link domains, and a validation summary, as JSON. Accepts
-  multiple files and globs. See [Document stats & auditing](/docs/guides/stats).
+  multiple files and globs. `contentbit context` replaced the command in
+  2.0. See [Give an agent a page's context](/docs/guides/context).
 - **`@contentbit/astro`.** Renderer-only Astro integration: render validated
   documents with `.astro` components, per-block overrides included. See
   [Astro](/docs/guides/astro).
