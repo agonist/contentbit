@@ -12,8 +12,9 @@ Build the site, then run it from the project:
 contentbit check
 ```
 
-`check` reads the first of `dist/client`, `dist`, `out`, `build`, and `public`
-that has an `index.html`. Pass another folder to check it instead:
+`check` finds the build folder by itself, or reads
+[`site.build`](/docs/reference/configuration#site-fields). Pass another folder
+to check it instead:
 
 ```bash
 contentbit check site/out
@@ -40,15 +41,14 @@ export default defineContentConfig({
 })
 ```
 
-`site.build` is relative to the config file. The origin comes from
-`--origin` first, then `site.origin`, then the origin that most of the pages'
-canonical URLs use. The report says which one it used. Without an origin,
-`check` skips the checks that need one, such as the sitemap URLs.
+Without them, `check` takes the origin that most canonical URLs use, and the
+report says which origin it used. Without any origin, `check` skips the checks
+that need one, such as the sitemap URLs.
 
 ## Connect Markdown to its built pages
 
-Add [`links.routes`](/docs/reference/configuration#page-routes) so `check` knows
-which built page each Markdown document becomes:
+Add page routes so `check` knows which built page each Markdown document
+becomes:
 
 ```ts
 export default defineContentConfig({
@@ -61,12 +61,9 @@ export default defineContentConfig({
 ```
 
 With routes, a finding that a document causes points at its line, such as the
-href of a broken link. `check` also warns when a page's title or meta
-description does not contain the document's frontmatter `title` or
-`description`, and reports a published document with no built page as an
-error. Drafts and documents dated after today are left out. `site.draftField`
-and `site.dateField` name the frontmatter fields, `draft` and `date` by
-default. List in `hostRoutes` the paths your host serves outside the build.
+href of a broken link, and `check` compares each built page with its document.
+[Page routes](/docs/reference/configuration#page-routes) lists what routes add
+and how to write them.
 
 ## Read the report
 
@@ -100,44 +97,27 @@ Markdown findings
 ```
 
 Built-page findings come first, grouped by code with errors before warnings.
-Each group prints up to five examples. `--json` lists every finding.
+Each group prints up to five examples, and `--json` lists every finding.
 
 A finding points at the place to fix it:
 
 - The first line is a template finding. The same `nav a` element links to the
   missing `/about/` page on all 5 pages, so the fix belongs in the layout.
-  `check` reports it once with the number of pages, and counts it as one
-  error.
+  `check` reports it once and counts it as one error.
 - The second finding comes from a source document. The page routes attach
   `content/blog/proofing.md` to `/blog/proofing/`, so `check` prints the line
   and column of the link in the Markdown.
 - The third finding is on a page with no source document. `/blog/` is a
   listing page that the layout renders, so `check` names the page.
 
-The built pages show the title, canonical URL, headings, ids, and links that
-a reader and a crawler receive. `check` reports pages that render their
-content only in the browser, missing or duplicate titles and descriptions,
-canonical URLs that point elsewhere, h1 problems, images without alt text,
-invalid JSON-LD, links to missing pages, ids and files, hreflang alternates
-without a link back, and sitemap URLs that match no page.
+[Finding codes](/docs/reference/finding-codes) lists every code `check` can
+report, with its severity. `info` findings, such as `CB_THIN_SECTION`, are
+suggestions and never change the exit code.
 
-Markdown findings come from the source files: block validation, frontmatter
-links, thin sections, long documents without blocks, missing image alt text,
-duplicate titles and descriptions, heading-level jumps, relative `.md` links
-to missing files, multilingual keys, SEO contracts when
-`contentbit.seo.config.ts` exists, and installed agent skills older than the
-CLI's. `info` findings, such as `CB_THIN_SECTION`, are suggestions and never
-change the exit code. Use `--min-section-words <n>` to change the thin-section
-threshold of 25 words.
-
-[Finding codes](/docs/reference/finding-codes) lists every code with its
-severity.
-
-Each problem is reported once. When a Markdown file has a built page, its
-built page reports duplicate titles and descriptions, several h1 headings and
+Each problem is reported once. When a Markdown file has a built page, the
+built page reports duplicate titles and descriptions, several h1 headings, and
 links to missing `.md` files, and the Markdown checks for those four stay
-silent on that file. A Markdown file with no built page, such as one that
-`links.routes` does not cover, keeps them.
+silent on that file. A Markdown file with no built page keeps them.
 
 ## Notices
 
@@ -155,10 +135,9 @@ silent on that file. A Markdown file with no built page, such as one that
 contentbit check --watch
 ```
 
-`check` prints the first report, then runs again after a file changes in a
-scanned content folder or in the build folder. Each run reads the registry,
-`contentbit.config.ts`, and the SEO config again. Watch mode is for local
-feedback. In CI, run `check` without it.
+`check` runs again after a file changes in a scanned content folder or in the
+build folder, and reads the registry, the config, and the SEO config again
+each time. In CI, run `check` without it.
 
 ## JSON for agents and CI
 
@@ -235,33 +214,17 @@ the page path, `source` with the document's `file` and `line`, or `template`
 with every page it affects and an `occurrences` entry for each.
 `content.findings` holds the Markdown findings, and `content` is absent when no
 Markdown was read. `pages` lists every built page with its `path`, its `file`
-in the build, and its `source` document when routes give it one. The rendered
-page facts of a page are in
+in the build, and its `source` document when routes give it one.
+`staleSources` lists the Markdown files that changed after the build. Without
+a build, `input` has `kind` `none` and the folders `check` searched, and
+`pages` is empty. The rendered page facts of a page are in
 [`contentbit context <page> --json`](/docs/guides/context#read-it-as-json).
-`staleSources` lists the Markdown files that changed after the
-build. Without a build, `input` has `kind` `none` and the folders `check`
-searched, and `pages` is empty.
-
-## Run it in CI
-
-Run `check` after the site's build, so it reads the pages you ship.
-`contentbit init --ci github` writes a GitHub Actions job that does it. See
-[Run check in CI](/docs/guides/ci).
-
-## Exit codes
-
-- `0` when there are no errors.
-- `1` when there are errors, when `--strict` is passed and there are warnings,
-  or when `--strict-seo` is passed and there are SEO warnings.
-- `2` when there is nothing to check, the build folder does not exist, the
-  target is a URL, or an option value is invalid.
 
 ## How it fits
 
-Run `check` to decide what to fix first, and as the CI gate after the build.
-Run [`context`](/docs/guides/context) to give an agent what a page serves,
-says, and links before it writes or audits the page. Run `validate` on a
-Markdown file an agent just wrote, before the site builds: it checks the
-blocks and the frontmatter links alone. To hold every page of a family to one
-page type, see [SEO contracts](/docs/guides/seo-contracts). For the full option
-list, see the [CLI reference](/docs/reference/cli).
+Run `check` to decide what to fix first, and in CI after the build, as
+[Run check in CI](/docs/guides/ci) sets up. Run
+[`context`](/docs/guides/context) to give an agent a page before it writes.
+Run `validate` on a Markdown file an agent just wrote, before the site builds:
+it checks the blocks and the frontmatter links alone. The
+[CLI reference](/docs/reference/cli#check) lists every option and exit code.

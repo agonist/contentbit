@@ -4,12 +4,12 @@ description: Install the AGENTS.md block and the Claude Code skills that make a 
 ---
 
 `contentbit agents` installs the guidance that puts contentbit in a coding
-agent's loop. Before the agent edits a page, it reads the page's context.
-After the edit, it validates the Markdown, and once the site is rebuilt, it
-runs `check`. The guidance works in any agent that reads `AGENTS.md` and can
-run shell commands, such as Codex, Cursor, Copilot, or Claude Code.
+agent's loop: read the page's context before the edit, validate the Markdown
+after it, and run `check` once the site is rebuilt. It works in any agent that
+reads `AGENTS.md` and runs shell commands, such as Codex, Cursor, Copilot, or
+Claude Code.
 
-`contentbit init` installs it. Skip it with `--no-agents`. In an existing
+`contentbit init` installs it, unless you pass `--no-agents`. In an existing
 project, or after you upgrade the CLI, run:
 
 ```bash
@@ -71,8 +71,7 @@ agent's lines are an example.
 `contentbit agents` manages two kinds of files:
 
 - **`AGENTS.md`.** A block between `<!-- contentbit:start -->` and
-  `<!-- contentbit:end -->` markers, with the writing and audit loops in a
-  few lines. Your content outside the markers is never touched, and a rerun
+  `<!-- contentbit:end -->` markers, with the writing and audit loops. A rerun
   refreshes only the block.
 - **Claude Code skills.** When a `.claude/` directory exists, or when you pass
   `--claude`, two skills land in `.claude/skills/`:
@@ -95,12 +94,9 @@ restart your Claude Code session so skills are picked up.
 Guide: https://contentbit.dev/docs/guides/agents
 ```
 
-Pass `--no-agents-md` to manage only the skills. Run `contentbit agents --check`
-to see what would be created, refreshed, or skipped before any file changes.
-
-Each skill carries a version. When the version of an installed skill differs
-from the one the CLI ships, `check` reports `CB_SKILL_DRIFT`. Run
-`contentbit agents` again to refresh it.
+Each skill carries a version. When an installed skill differs from the one
+the CLI ships, `check` reports `CB_SKILL_DRIFT`. Run `contentbit agents` again
+to refresh it.
 
 ## The writing loop
 
@@ -121,17 +117,11 @@ contentbit validate content/blog/proofing.md
 contentbit check
 ```
 
-The page context gives the agent the page's title and description as served,
-its outline with each section's text, its links in and out, its findings, and
-the contract of its SEO page type. The site context lists every page with its
-primary keyword, so the agent can pick link targets and avoid a keyword that
-another page declares. For a page that the SEO config plans and no Markdown
-file has yet, `contentbit context <key>` prints the contract to write to. See
-[Give an agent a page's context](/docs/guides/context).
-
-The generated authoring guide documents every block prop, enum value,
-default, and description, so the agent never has to guess block syntax. See
-[Typed Markdown blocks](/docs/guides/typed-blocks#the-authoring-instructions).
+[Give an agent a page's context](/docs/guides/context) says what the page and
+site contexts hold, and
+[Typed Markdown blocks](/docs/guides/typed-blocks#the-authoring-instructions)
+what the authoring guide holds. The skill treats the contract of the page's
+type as the structure brief.
 
 ## The audit loop
 
@@ -148,8 +138,6 @@ links, then unlinked pages and primary keywords that several pages declare,
 then thin and block-less documents. It changes no file, and offers the fixes
 as a follow-up for the author skill.
 
-For a person's review of the same data, open [Studio](/docs/guides/studio).
-
 ## Add contentbit to your own skills
 
 You may already have skills for your content, such as a blog-post or a
@@ -165,5 +153,6 @@ syntax. After you write, run `contentbit validate <file>` and fix every
 diagnostic until it exits 0. Then build the site and run `contentbit check`.
 ```
 
-The CLI is the interface. Skills, rules files, and prompts are thin adapters
-over it. For flags and command syntax, see the [CLI reference](/docs/reference/cli).
+The skills, the `AGENTS.md` block, and this instruction all run the CLI, so
+they stay current when it changes. The [CLI reference](/docs/reference/cli#agents)
+lists the options of `contentbit agents`.

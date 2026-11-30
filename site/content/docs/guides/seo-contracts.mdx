@@ -29,9 +29,9 @@ export default defineContentConfig({
 })
 ```
 
-`contentbit init --seo` writes both files. The page routes matter: with them,
-`check` counts the links that each page's built page renders. See
-[Page routes](/docs/reference/configuration#page-routes).
+`contentbit init --seo` writes both files. With
+[page routes](/docs/reference/configuration#page-routes), `check` counts the
+links that each page's built page renders.
 
 ## Define a page type
 
@@ -69,10 +69,9 @@ A page type can hold these fields:
 | `minOutgoingLinks` | The fewest other built pages that the page's content must link to. |
 | `minIncomingLinks` | The fewest other built pages whose content must link to the page. |
 
-Frontmatter is normalized before the checks run. If a project uses
-`seoKeywords`, contentbit also exposes it as `keywords`, so a contract can
-require the source field, `seoKeywords.primary`, or the normalized field,
-`keywords.primary`.
+Frontmatter is normalized before the checks run. A project that uses
+`seoKeywords` also gets it as `keywords`, so a contract can require
+`seoKeywords.primary` or `keywords.primary`.
 
 ## Give each page its type
 
@@ -127,19 +126,15 @@ Markdown findings
   Warnings  3
 ```
 
-The link contract counts the links on the built pages, between built pages.
-A link in the header, nav, aside, or footer does not count, so a related-posts
-list in an aside does not satisfy `minOutgoingLinks`. A frontmatter `linksTo`
-that the page does not render does not count either.
+The link contract counts content links between built pages. A related-posts
+list in an aside does not satisfy `minOutgoingLinks`, and neither does a
+frontmatter `linksTo` that the page does not render. A Markdown file with no
+built page, and a run with no build, are held to the link contract through
+frontmatter `linksTo` instead, and report the `CB_SEO_` codes in
+[Finding codes](/docs/reference/finding-codes#seo-contract-findings).
 
-A Markdown file with no built page, and a run with no build, are held to the
-link contract through frontmatter `linksTo`, and report `CB_SEO_LINK_REQUIRED`,
-`CB_SEO_OUTGOING_LINKS_MIN`, and `CB_SEO_INCOMING_LINKS_MIN` instead.
-[Finding codes](/docs/reference/finding-codes#seo-contract-findings) lists
-every contract code.
-
-Contract findings are warnings, so `check` still exits 0. To fail a CI job on
-them, run `contentbit check --strict-seo`. See [Run check in CI](/docs/guides/ci).
+Contract findings are warnings, so `check` still exits 0. Run
+`contentbit check --strict-seo` to fail a CI job on them.
 
 ## Give the contract to an agent
 
@@ -166,9 +161,7 @@ Related pages: Proofing dough, Shaping a loaf, Scoring a loaf.
 ```
 
 Above the contract, the page context lists the findings that break it, so an
-agent sees both what the page must do and what it does not do yet. The
-[agent skills](/docs/guides/agents) that `contentbit agents` installs read the
-contract as the structure brief of the page.
+agent sees both what the page must do and what it does not do yet.
 
 ## Plan a page before it exists
 
@@ -220,12 +213,11 @@ Planned links: shaping, baking.
 Related pages: Baking in a Dutch oven, Proofing dough, Shaping a loaf.
 ```
 
-The name of a `pages` entry is the page's key when the entry sets none. The
-name can also be a file path, such as `'content/blog/scoring.md'`. A file takes
-over a plan when its key, its slug, or its path matches it, so every localized
-file that shares the key of the plan counts as the created page. Contentbit
-then merges the plan with the frontmatter, and the frontmatter wins for facts
-such as `title`, `slug`, `key`, `intent`, `keywords`, and `linksTo`.
+The name of a `pages` entry is the page's key when the entry sets none, or a
+file path such as `'content/blog/scoring.md'`. A file takes over a plan when
+its key, its slug, or its path matches it, so every localized file that shares
+the key of the plan counts as the created page. The plan and the frontmatter
+then merge, and the frontmatter wins.
 
 Each page has one SEO id: its key, or its slug when it has no key, with the
 locale added for a localized page. When two pages have the same id, both stay
@@ -252,17 +244,14 @@ keywords:
 When one file or more declares a `slug`, `validate` and `check` check every
 `linksTo` target against the slugs, keys, and aliases of the other files. They
 report a target that matches no page, two pages with the same slug, an alias
-that two pages claim, and a page that no other page names in `linksTo`. These
-checks read `linksTo` alone. A link in the page body does not count for them,
-so a site that declares slugs and no `linksTo` gets a `CB_LINK_ORPHAN` warning
-on every page. Validate the full content glob, so the check sees every page:
+that two pages claim, and a page that no other page names in `linksTo`. A link
+in the page body does not count for these checks, so a site that declares
+slugs and no `linksTo` gets a `CB_LINK_ORPHAN` warning on every page. Validate
+the full content glob, so the check sees every page:
 
 ```bash
 contentbit validate "content/**/*.md"
 ```
-
-The links that the pages render are on the built pages. `contentbit context`
-lists them for each page, with the pages that no content link reaches.
 
 ## Keep translated pages apart
 
@@ -279,7 +268,9 @@ linksTo:
 ---
 ```
 
-Set one link strategy for every command in `contentbit.config.ts`:
+Then set `links.resolve` to `same-locale-key`, with the
+[link resolver fields](/docs/reference/configuration#link-resolver-fields) that
+name the locale, key, and slug:
 
 ```ts
 links: {
@@ -290,20 +281,7 @@ links: {
 },
 ```
 
-| `resolve` | Use when |
-| --- | --- |
-| `global-slug` | Slugs are unique across the site. This is the default. |
-| `same-locale-slug` | Each locale has its own set of slugs. |
-| `same-locale-key` | Translations share a key and have their own slugs. |
-| `prefer-same-locale-key-fallback-slug` | Links name keys, and some older links still name slugs. |
-
 Contentbit keeps each localized page separate and resolves a link within the
 page's own locale. A `linksTo` target that exists only in another locale is an
-error, `CB_LINK_LOCALE_MISSING`. A required link names a page in the page's own
-locale too.
-
-## Review contracts in Studio
-
-[Studio](/docs/guides/studio) shows the contract of each page with its
-findings. Each Markdown document also has a Brief view, with copy and download
-actions for Markdown and JSON.
+error, `CB_LINK_LOCALE_MISSING`, and a required link names a page in the
+page's own locale too.

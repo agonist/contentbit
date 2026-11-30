@@ -3,37 +3,26 @@ title: Content Studio
 description: Browse a site's built pages, page context, template findings, and Markdown previews in a read-only local web app.
 ---
 
-`contentbit studio` opens a local dashboard over your site as
+`contentbit studio` opens a local dashboard of your site as
 [`contentbit check`](/docs/guides/check) and
-[`contentbit context`](/docs/guides/context) see it. It reads the site through
-the same loader: the build folder, the Markdown attached to its pages through
-page routes, and the findings of both. `check` prints the findings, and
-`context` prints a page's context for an agent. Studio lets a person browse
-the same things, page by page, without jumping between files.
+[`contentbit context`](/docs/guides/context) read it: the build folder, the
+Markdown attached to its pages, and the findings of both. It lets a person
+browse page by page what `check` and `context` print.
 
-New projects created with `contentbit init` include:
+`contentbit init` adds a `studio` script, which reads `contentbit.config.ts`:
 
 ```bash
 pnpm studio
 ```
 
-The generated `contentbit.config.ts` supplies the content glob and registry, so
-the script expands to:
-
-```bash
-contentbit studio
-```
-
-Run the command directly when you want a custom glob, registry, or build
-folder:
+Run the command directly for a custom glob, registry, or build folder:
 
 ```bash
 contentbit studio "content/**/*.md" --registry ./blocks/registry.ts --build ./dist --no-open
 ```
 
-Studio is a separate development package so the base CLI stays lightweight.
-`init` installs it automatically; for manual setups run
-`pnpm add -D @contentbit/studio`.
+Studio is a separate development package, so the base CLI stays light. `init`
+installs it. For a manual setup, run `pnpm add -D @contentbit/studio`.
 
 ## What you get
 
@@ -54,15 +43,7 @@ guidance** lists it, here and on Documents, and both counts include it, as
 `check` does.
 
 Open a page to see its context, the same as `contentbit context <page>`
-prints:
-
-- what it serves: title, description, canonical, language, robots, hreflang
-  alternates, and structured data types
-- what its source declares: title, description, type, intent, and keywords
-- its outline, with each section's words and text
-- its links out, with where each one resolves, and its links in, each with
-  its placement, `content` or `layout`
-- its findings, its Markdown findings, and the contract of its SEO page type
+prints, with the contract of its SEO page type.
 
 **Template findings** lists the findings that a layout or shared component
 renders, each once with every page it affects and the target on each page.
@@ -80,33 +61,20 @@ a document to inspect:
 - validation, link, and content-health findings
 - the built page it is the source of
 
-A document's findings are the Markdown findings `check` reports: when the
-built page has one, a problem it reports itself, such as a duplicate title, is
-reported on the page and not on the document.
-
 A site with no Markdown gets every built-page view. A project with no build
 gets the Documents view, and Pages says where Studio looked for a build and the
 command that makes one. Build the site and press Refresh.
 
-Studio renders previews through `@contentbit/react`. Blocks are validated from
-your registry, and Studio automatically looks for project React components next
-to the registry (`blocks/components.tsx` from `contentbit init`,
-or `components.ts`, `preview.tsx`, and `renderers.tsx`). If no component exists,
-Studio falls back to a safe labelled block that shows the body as Markdown.
-This includes Astro-only renderers: `.astro` files render in the Astro app, while
-Studio needs a React preview renderer or uses the labelled fallback.
+Studio renders previews through `@contentbit/react`. It looks for your React
+block components next to the registry: `blocks/components.tsx` from
+`contentbit init`, or `components.ts`, `preview.tsx`, or `renderers.tsx`.
+A block with no component, including one with only an `.astro` renderer, shows
+as a labelled fallback with its body as Markdown.
 
 ## Options
 
-```bash
-contentbit studio [globs...] [--build <folder>] [--origin <url>] [--registry <module.ts>] [--port <n>] [--host <host>] [--no-open]
-```
-
-`--build` and `--origin` work as they do for `contentbit context`: the build
-folder defaults to `site.build` or the first of `dist/client`, `dist`, `out`,
-`build`, and `public` with an `index.html`, and the origin defaults to
-`site.origin` or the pages' canonicals. Link resolver options match
-`contentbit check`:
+`--build` and `--origin` work as they do for `contentbit context`, and the link
+resolver options match `contentbit check`:
 
 ```bash
 contentbit studio "content/**/*.md" \
@@ -128,27 +96,13 @@ Defaults:
 - generic blocks: definitions and preview components load automatically unless
   `--no-generic-blocks` is passed
 
-Studio reads the site once before it starts, so it stops where `check` would,
-with the same message: a build folder that `--build` or `site.build` names but
-that does not exist, or a registry that fails to load. It exits 2 when it finds
-neither a build nor Markdown.
-
-Use `--no-generic-blocks` when your registry intentionally owns the whole block
-set, including names such as `quick-ref` that exist in the generic pack.
-For the full option list, see the [CLI reference](/docs/reference/cli).
-
-To hold every page of a family to one page type, see
-[SEO contracts](/docs/guides/seo-contracts).
+The [CLI reference](/docs/reference/cli#studio) lists every option and when
+Studio stops before it starts.
 
 ## Read-only scope
 
-Studio never mutates content. It does not:
-
-- rewrite source files
-- build the site
-- watch files or refresh automatically
-
-Use the Refresh button after editing files or rebuilding the site. Refresh
-reads the build, the content, the registry module, and the SEO config again.
-Restart Studio after changing `contentbit.config.ts`, or a module that the
-registry or the SEO config imports.
+Studio never rewrites source files, builds the site, or watches files. Press
+Refresh after you edit files or rebuild the site, and it reads the build, the
+content, the registry module, and the SEO config again. Restart Studio after
+you change `contentbit.config.ts`, or a module that the registry or the SEO
+config imports.
