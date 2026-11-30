@@ -7,20 +7,7 @@ import { LandingFooter } from '@/components/landing-footer'
 import { SectionHeading } from '@/components/section-heading'
 import { SeoWorkflowDemo } from '@/components/seo-workflow-demo'
 import { SiteHeader } from '@/components/site-header'
-import {
-  ArrowRight,
-  BookOpen,
-  Boxes,
-  Check,
-  GitBranch,
-  Languages,
-  ListChecks,
-  MapPin,
-  Network,
-  PanelsTopLeft,
-  Search,
-  Sparkles,
-} from 'lucide-react'
+import { ArrowRight, BookOpen, Boxes, Check, GitBranch, MapPin, PanelsTopLeft } from 'lucide-react'
 import Link from 'next/link'
 
 export const metadata: Metadata = {
@@ -61,22 +48,17 @@ const FAQS = [
   {
     question: 'Does contentbit generate the pages?',
     answer:
-      'No. Your writers, scripts, or coding agents write the pages. contentbit gives them the contract and the page context before they write, and checks the built pages after.',
+      'No. Your writers, scripts or agents write them, and contentbit gives them the contract before and checks the built pages after.',
   },
   {
     question: 'Does it work with a CMS?',
     answer:
-      'Yes. contentbit check reads the HTML your build writes, so a site whose content lives in a CMS gets every built-page check. Markdown in the repository adds source lines, frontmatter comparisons, and contracts for each file.',
-  },
-  {
-    question: 'Can every page family have its own requirements?',
-    answer:
-      'Yes. Each page type can require its own frontmatter, sections, blocks, and links. Path defaults give existing folders their type, and planned pages carry their contract before the file exists.',
+      'Yes. contentbit check reads the HTML your build writes, so CMS pages get every built-page check, and Markdown in the repository adds contracts.',
   },
   {
     question: 'Does it support multilingual sites?',
     answer:
-      'Yes. Translations share a stable key and keep their own slugs, so links and required links resolve in the right locale. check also reports hreflang alternates that do not link back.',
+      "Yes. Translations share a stable key and keep their own slugs, and required links resolve in the page's own locale.",
   },
 ]
 
@@ -109,9 +91,8 @@ export default function ProgrammaticSeoPage() {
                 className="text-muted-foreground animate-rise mt-6 max-w-2xl text-base leading-relaxed text-pretty sm:text-lg"
                 style={{ animationDelay: '160ms' }}
               >
-                Write the structure your alternatives, glossary, or location pages repeat as a page
-                type. contentbit checks each built page against it, and gives the contract to your
-                agents before they write the next page.
+                Write down once what your alternatives, glossary or location pages repeat, and
+                contentbit checks every built page against it.
               </p>
               <div
                 className="animate-rise mt-8 flex flex-col items-start gap-3 sm:flex-row"
@@ -168,7 +149,7 @@ export default function ProgrammaticSeoPage() {
             index="01"
             eyebrow="Page families"
             title="Write down what should repeat"
-            body="A page type is the contract of one page family. Start with the search formats that already matter to your business."
+            body="A page type is the contract of one page family."
           />
           <div className="mt-9 grid border sm:grid-cols-2 lg:grid-cols-4">
             {PAGE_FAMILIES.map(({ icon: Icon, name, example, requirements }, index) => (
@@ -195,7 +176,7 @@ export default function ProgrammaticSeoPage() {
               index="02"
               eyebrow="The loop"
               title="Plan the page. Hand over the contract. Check the build."
-              body="contentbit context prints the contract before the page exists. contentbit check holds the built page to it after every build, and fails CI when it breaks."
+              body="contentbit context gives your agent the contract before the page exists, and contentbit check holds the built page to it."
             />
             <div className="reveal-on-scroll mt-9">
               <Frame>
@@ -205,108 +186,25 @@ export default function ProgrammaticSeoPage() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-6 py-16 sm:py-20">
-          <div className="grid gap-10 lg:grid-cols-[0.78fr_1.22fr] lg:items-center">
-            <div>
-              <SectionHeading
-                index="03"
-                eyebrow="For agents"
-                title="Give the agent the contract, not a vague prompt"
-                body="contentbit context gives an agent the page it writes: the contract of its type, the findings that break it, and every page it can link to."
-              />
-            </div>
-            <div className="grid gap-3 font-mono text-xs sm:grid-cols-2">
-              {[
-                [Search, 'the primary keyword each page declares'],
-                [ListChecks, 'the acceptance checks of the page type'],
-                [Network, 'the links in and out of every page'],
-                [Sparkles, 'the authoring guide for typed blocks'],
-              ].map(([Icon, text]) => (
-                <div key={text as string} className="flex items-center gap-3 border px-4 py-3">
-                  <Icon className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                  {text as string}
-                </div>
-              ))}
-            </div>
+        <section className="mx-auto grid max-w-6xl gap-10 px-6 py-16 sm:py-20 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+          <div className="lg:order-2">
+            <SectionHeading
+              index="03"
+              eyebrow="Internal linking"
+              title="Count the links readers see"
+              body="A link contract counts content links between built pages, so a related-posts list in an aside does not count."
+            />
           </div>
-        </section>
-
-        <section className="border-y">
-          <div className="mx-auto grid max-w-6xl gap-10 px-6 py-16 sm:py-20 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
-            <div className="reveal-on-scroll">
-              <Frame>
-                <ContentGraphDemo />
-              </Frame>
-            </div>
-            <div>
-              <SectionHeading
-                index="04"
-                eyebrow="Internal linking"
-                title="Count the links readers see"
-                body="A link contract counts content links between built pages. A related-posts list in an aside does not count, so each page links to its hub from the text. contentbit context lists the pages that no content link reaches."
-              />
-              <div className="mt-6 flex items-start gap-3 border-t pt-5 text-sm">
-                <Languages className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <div>
-                  <p className="font-medium">Built for sites in several languages</p>
-                  <p className="text-muted-foreground mt-1 leading-relaxed">
-                    Translations share a stable key and keep their own slugs, and required links
-                    resolve in the page's own locale.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="mx-auto max-w-6xl px-6 py-16 sm:py-20">
-          <SectionHeading
-            index="05"
-            eyebrow="Fits the codebase"
-            title="Contracts your team can review in git"
-            body="No hosted editor and no account. The SEO config and the Markdown stay versioned next to the application that publishes them."
-            align="center"
-          />
-          <div className="mt-10 grid border md:grid-cols-3">
-            {[
-              [
-                '01',
-                'Configuration',
-                'Page types, path defaults, and planned pages live in contentbit.seo.config.ts.',
-              ],
-              [
-                '02',
-                'Studio',
-                'Browse each built page with its context, its contract, and its findings, locally.',
-              ],
-              [
-                '03',
-                'Automation',
-                'A strict check fails CI on a broken contract, and the JSON report gives scripts every finding.',
-              ],
-            ].map(([index, title, body], itemIndex) => (
-              <div
-                key={title}
-                className={`p-6 ${itemIndex > 0 ? 'border-t md:border-t-0 md:border-l' : ''}`}
-              >
-                <span className="font-mono text-[10px] tracking-widest text-emerald-600 dark:text-emerald-400">
-                  {index}
-                </span>
-                <h3 className="mt-6 text-base font-semibold">{title}</h3>
-                <p className="text-muted-foreground mt-2 text-sm leading-relaxed">{body}</p>
-              </div>
-            ))}
+          <div className="reveal-on-scroll min-w-0 lg:order-1">
+            <Frame>
+              <ContentGraphDemo />
+            </Frame>
           </div>
         </section>
 
         <section className="border-y">
           <div className="mx-auto max-w-3xl px-6 py-16 sm:py-20">
-            <SectionHeading
-              index="06"
-              eyebrow="Questions"
-              title="Where contentbit fits"
-              body="contentbit sits between the plan for a page family, the writer or agent, and the build that publishes it."
-            />
+            <SectionHeading index="04" eyebrow="Questions" title="Where contentbit fits" />
             <div className="mt-8 border-t">
               {FAQS.map(({ question, answer }) => (
                 <details key={question} className="group border-b">
@@ -328,16 +226,9 @@ export default function ProgrammaticSeoPage() {
         <section className="relative overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,color-mix(in_oklab,var(--color-foreground)_6%,transparent),transparent_62%)]" />
           <div className="relative mx-auto max-w-3xl px-6 py-20 text-center sm:py-28">
-            <p className="font-mono text-xs tracking-widest text-emerald-600 uppercase dark:text-emerald-400">
-              One command, one page family
-            </p>
-            <h2 className="mt-4 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+            <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
               Put a contract around your next page family.
             </h2>
-            <p className="text-muted-foreground mx-auto mt-4 max-w-xl text-sm leading-relaxed sm:text-base">
-              One command writes the config and a starter SEO config. Adapt the page types to the
-              families your site publishes.
-            </p>
             <div className="mx-auto mt-8 max-w-lg">
               <InstallTabs command="contentbit@latest init --seo" />
             </div>
