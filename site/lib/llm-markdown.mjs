@@ -1,3 +1,5 @@
+import { SETUP_PROMPT } from './setup-prompt.mjs'
+
 export function parseFrontmatter(raw) {
   const match = raw.match(/^---\n([\s\S]*?)\n---\n/)
   if (!match) return { meta: {}, body: raw }
@@ -9,9 +11,10 @@ export function parseFrontmatter(raw) {
   return { meta, body: raw.slice(match[0].length) }
 }
 
-/** MDX → plain markdown an LLM can read: Live blocks become fences, tabs unwrap. */
+/** MDX → plain markdown an LLM can read: Live blocks become fences, tabs unwrap, the setup prompt becomes a quote. */
 export function mdxToMarkdown(body) {
   return body
+    .replace(/<SetupPrompt\s*\/>/g, `> ${SETUP_PROMPT}`)
     .replace(/<Live>\s*\{`\n?([\s\S]*?)\n?`\}\s*<\/Live>/g, (_, src) => `\`\`\`md\n${src}\n\`\`\``)
     .replace(/<Tabs[^>]*>/g, '')
     .replace(/<\/Tabs>/g, '')

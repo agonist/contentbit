@@ -7,6 +7,7 @@ import { InstallTabs } from '@/components/install-tabs'
 import { LandingFooter } from '@/components/landing-footer'
 import { SectionHeading } from '@/components/section-heading'
 import { SeoCheckDemo } from '@/components/seo-check-demo'
+import { SetupChoice } from '@/components/setup-prompt'
 import { SiteHeader } from '@/components/site-header'
 import { TerminalDemo } from '@/components/terminal-demo'
 import { ArrowRight, Blocks, Layers } from 'lucide-react'
@@ -84,7 +85,7 @@ export default function Home() {
               get.
             </p>
             <div className="animate-rise mx-auto mt-8 max-w-lg" style={{ animationDelay: '240ms' }}>
-              <InstallTabs command="contentbit@latest init" />
+              <SetupChoice />
             </div>
             <div
               className="animate-rise mt-5 flex justify-center"
