@@ -37,6 +37,13 @@ export default function BlocksPage() {
             >
               generated block reference
             </Link>
+            {' · '}
+            <Link
+              href="/playground"
+              className="text-foreground underline underline-offset-4 transition-colors hover:text-emerald-600 dark:hover:text-emerald-400"
+            >
+              try them in the playground
+            </Link>
           </p>
         </header>
 

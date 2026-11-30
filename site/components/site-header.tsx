@@ -27,21 +27,11 @@ export function SiteHeader() {
           <Link href="/docs" className="hover:text-foreground transition-colors">
             Docs
           </Link>
-          <Link href="/programmatic-seo" className="hover:text-foreground transition-colors">
-            <span className="sm:hidden">SEO</span>
-            <span className="hidden sm:inline">Programmatic SEO</span>
-          </Link>
-          <Link href="/blocks" className="hover:text-foreground hidden transition-colors lg:block">
+          <Link href="/blocks" className="hover:text-foreground transition-colors">
             Blocks
           </Link>
-          <Link href="/blog" className="hover:text-foreground hidden transition-colors lg:block">
+          <Link href="/blog" className="hover:text-foreground hidden transition-colors sm:block">
             Blog
-          </Link>
-          <Link
-            href="/playground"
-            className="hover:text-foreground hidden transition-colors md:block"
-          >
-            Playground
           </Link>
         </nav>
         <div className="ml-auto flex items-center gap-1">

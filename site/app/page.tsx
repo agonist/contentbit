@@ -24,7 +24,7 @@ const MORE = [
     icon: Layers,
     title: 'SEO contracts',
     body: 'Hold every page of a family to the same keywords, frontmatter and links.',
-    href: '/docs/guides/seo-contracts',
+    href: '/programmatic-seo',
   },
   {
     icon: Blocks,
