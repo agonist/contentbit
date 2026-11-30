@@ -5,7 +5,8 @@ description: Move a 1.x project from doctor to check, and from links, stats, sna
 
 Contentbit 2.0 checks the pages your build wrote. `contentbit check` replaces
 `doctor`, and `contentbit context` replaces `links`, `stats`, `snapshot`, and
-`brief`. Each removed command exits 2 and names its replacement.
+`brief`. Each removed command exits 2 and names its replacement. Both
+commands read a build folder. Checking a running server comes later.
 
 ## Replace doctor with check
 
@@ -100,8 +101,3 @@ Markdown. `CB_MARKDOWN_LINK_UNRESOLVED` still reports a relative `.md` or
 - `links.routes` and `links.hostRoutes` attach Markdown files to their built
   pages and list the paths the host serves. See
   [Page routes](/docs/reference/configuration#page-routes).
-
-## Known limitations
-
-`check` and `context` read a build folder. Checking a running server comes
-later.
