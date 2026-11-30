@@ -6,35 +6,14 @@ import { createBlockRegistry } from '@contentbit/core'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
+import { mdxToMarkdown, parseFrontmatter } from '../lib/llm-markdown.mjs'
+import { SETUP_GUIDE_URL } from '../lib/setup-prompt.mjs'
+
 const SITE_URL = 'https://contentbit.dev'
 const ROOT = new URL('..', import.meta.url).pathname
 const DOCS_DIR = path.join(ROOT, 'content/docs')
 const BLOG_DIR = path.join(ROOT, 'content/blog')
 const OUT_DIR = path.join(ROOT, 'public')
-
-function parseFrontmatter(raw) {
-  const match = raw.match(/^---\n([\s\S]*?)\n---\n/)
-  if (!match) return { meta: {}, body: raw }
-  const meta = {}
-  for (const line of match[1].split('\n')) {
-    const i = line.indexOf(':')
-    if (i > 0) meta[line.slice(0, i).trim()] = line.slice(i + 1).trim()
-  }
-  return { meta, body: raw.slice(match[0].length) }
-}
-
-/** MDX → plain markdown an LLM can read: Live blocks become fences, tabs unwrap. */
-function mdxToMarkdown(body) {
-  return body
-    .replace(/<Live>\s*\{`\n?([\s\S]*?)\n?`\}\s*<\/Live>/g, (_, src) => `\`\`\`md\n${src}\n\`\`\``)
-    .replace(/<Tabs[^>]*>/g, '')
-    .replace(/<\/Tabs>/g, '')
-    .replace(/<Tab[^>]*>/g, '')
-    .replace(/<\/Tab>/g, '')
-    .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-}
 
 async function collect(dir, ext) {
   const out = []
@@ -82,6 +61,7 @@ const llms = `# contentbit
 
 ## Start here
 
+- [Set up contentbit](${SETUP_GUIDE_URL}): the steps a coding agent follows to set contentbit up in a project, check it, and report what is left
 - [Get started](${SITE_URL}/docs): init, build, check, and context on a site that already builds
 - [Finding codes](${SITE_URL}/docs/reference/finding-codes): every code check reports, with its severity
 - [Authoring rules](${SITE_URL}/contentbit-guide.md): the generated block-authoring instructions; paste them into a system prompt before writing contentbit Markdown
