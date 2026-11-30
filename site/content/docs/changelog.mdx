@@ -12,8 +12,8 @@ Terse by design - each release links its announcement post when there is one.
 
 - **One command checks a site.** `contentbit check` reads the built pages and
   the Markdown content, and replaces `contentbit doctor`. Three Markdown codes
-  that guessed at the rendered page are removed. See the
-  [v2 upgrade notes](/docs/maintainers/v2-upgrade).
+  that guessed at the rendered page are removed. See
+  [Upgrade from 1.x](/docs/guides/upgrade).
 - **Page context for agents.** `contentbit context` prints what a built page
   serves, says, and links, or the whole site, for an agent to read before it
   writes. It replaces `links`, `stats`, `snapshot`, and `brief`. See
@@ -99,8 +99,8 @@ Terse by design - each release links its announcement post when there is one.
   and `keywords`, derives backlinks, validates broken slug references, and
   heals alias references with `--fix`. `contentbit validate` runs link checks
   automatically when matched files declare slugs. `contentbit context`
-  replaced the command in 2.0. See the
-  [v2 upgrade notes](/docs/maintainers/v2-upgrade).
+  replaced the command in 2.0. See
+  [Upgrade from 1.x](/docs/guides/upgrade).
 - **LLM link context.** `contentbit agents` teaches generated skills and
   `AGENTS.md` blocks to load the link index, choose existing slugs, and validate
   the full graph when authoring linked content.

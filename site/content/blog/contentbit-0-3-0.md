@@ -185,7 +185,7 @@ like agents and pipelines.
 
 The terse version of all this lives in the [changelog](/docs/changelog).
 Contentbit 2.0 removed the `links` command, and the
-[v2 upgrade notes](/docs/maintainers/v2-upgrade) say what replaces it.
+[upgrade notes](/docs/guides/upgrade) say what replaces it.
 
 :::callout{type="note" title="Written under its own rules"}
 This post is a contentbit document, and its frontmatter links to the 0.2.0
