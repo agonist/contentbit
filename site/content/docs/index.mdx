@@ -5,10 +5,8 @@ description: Set contentbit up on a site you already build, fix what check repor
 
 This tutorial adds contentbit to a site that builds to static HTML, such as an
 Astro site, a Next.js static export, or an Eleventy site, with its Markdown in
-`content/`. You will set the project up with `init`, build the site, fix what
-`check` reports, and print the context of one page.
-
-The examples come from a small Astro blog with three posts in `content/blog/`.
+`content/`. The examples come from a small Astro blog with three posts in
+`content/blog/`.
 
 ## 1. Set up the project
 
@@ -42,10 +40,9 @@ yarn dlx contentbit@latest init
 
 </Tabs>
 
-`init` detects the framework and the package manager, installs contentbit, and
-writes the files the other commands read. Add `-y` to accept the detected
-defaults. The blog had been built once, so `init` found its build and proposed
-page routes:
+`init` installs contentbit and writes the files the other commands read. The
+blog had been built once, so `init` found its build and attached each post to
+its built page:
 
 <TerminalDemo
   title="~/bakery"
@@ -68,50 +65,19 @@ page routes:
   ]}
 />
 
-`contentbit.config.ts` is the file every command reads:
-
-```ts
-import { defineContentConfig } from '@contentbit/core'
-
-export default defineContentConfig({
-  content: 'content/**/*.{md,mdx}',
-  registry: './blocks/registry.ts',
-  genericBlocks: true,
-  links: {
-    routes: {
-      'content/blog': '/blog/{path}',
-    },
-  },
-})
-```
-
-`links.routes` gives each Markdown file the URL of its built page, so a finding
-on a built page can point at the Markdown line that wrote it. `init` proposes
-routes only when it finds a build. If the site had no build yet, build it and
-run `contentbit adopt`, which proposes the routes for you to add. See
-[Adopt an existing site](/docs/guides/adoption).
-
-If your Markdown lives somewhere other than `content/`, change `content` in the
-config.
-
-The remaining examples run the `contentbit` binary directly. If your shell does
-not find local package binaries, prefix the commands with `pnpm exec`, `npx`,
-`bunx`, or `yarn exec`.
+If the site has no build yet, `init` writes no page routes. Build it, then run
+[`contentbit adopt`](/docs/guides/adoption) to propose them.
 
 ## 2. Build the site
 
 `check` and `context` read the HTML that the build writes, not the pages of a
-dev server. Build the site:
+dev server:
 
 ```bash
 pnpm run build
 ```
 
-`check` reads the first of `dist/client`, `dist`, `out`, `build`, and `public`
-that has an `index.html`. When the framework writes somewhere else, such as
-Eleventy's `_site`, `init` writes `site.build` in the config.
-
-## 3. Check the built pages
+## 3. Check the built pages and fix them
 
 Run the `content:check` script that `init` added:
 
@@ -138,15 +104,11 @@ Built-page findings
   Warnings  0
 ```
 
-The first finding is a template finding. The same `nav a` element links to
-`/about/` on all 5 pages, and the build has no `/about/` page. The fix belongs
-in the layout, so `check` reports it once, with the pages it affects.
+The first is a template finding. The layout's nav links to `/about/` on all 5
+pages, and the build has no `/about/` page, so `check` reports it once. The
+second gives the line and column of a link in a post.
 
-The second finding comes from one post. The link `/blog/shaping/#pre-shape`
-points to an id that the shaping page does not have. `content/blog/proofing.md:15:44`
-is the line and column of the link in the Markdown.
-
-Fix both findings:
+Fix both:
 
 1. Remove the `/about/` link from the layout's nav, or add the page.
 2. In `content/blog/proofing.md`, change the link to `/blog/shaping/#preshape`,
@@ -170,18 +132,17 @@ contentbit check
   Warnings  0
 ```
 
-`check` exits 1 when it reports an error, so the same command can fail a CI
-job. [Run check in CI](/docs/guides/ci) sets the job up.
+`check` exits 1 when it reports an error, so the same script can fail a CI job.
 
 ## 4. Print a page's context
 
 Before an agent edits a page, give it the page as the build serves it:
 
 ```bash
-contentbit context /blog/proofing/
+pnpm run content:context /blog/proofing/
 ```
 
-The output is Markdown for the agent to read. It starts like this:
+The output is Markdown. It starts like this:
 
 ```md
 # Page context: /blog/proofing/
@@ -198,42 +159,17 @@ The output is Markdown for the agent to read. It starts like this:
 - Robots: index, follow
 - Hreflang: none
 - Structured data: none
-
-## Declared
-
-- Title: Proofing dough
-- Description: How long to proof bread dough, and how to tell when it is ready to shape.
-- Type: none
-- Intent: none
-- Primary keyword: none
-
-## Outline, 111 words
-
-- h1 Proofing dough, 33 words
-  Proofing is the rest that lets yeast fill the dough with gas. A dough that proofs too little bakes dense, and a dough that proofs too long collapses in the oven.
-  - h2 Read the dough #read-the-dough, 41 words
-    Press the dough with a floured finger. When the dent springs back slowly and leaves a small mark, the dough is ready. When it springs back at once, give it more time. Then move on to the pre-shape.
 ```
 
-It goes on with the outline, the links in and out, and the findings of the
-page. Run `contentbit context` without a page to print the site context: every
-built page with its links in, the primary keywords that several pages declare,
-and the pages that no content link points to. On the blog, it lists `/blog/`
-as an unlinked page.
-
-## 5. Hand the loop to your agent
-
-`init` wrote a contentbit block in `AGENTS.md`. It tells a coding agent to read
-`contentbit context` before it edits a page, to validate what it writes, and
-to build the site before it runs `check`. Ask your agent to fix the next
-finding, or to audit the blog.
+It goes on with what the Markdown declares, the outline with each section's
+text, the links in and out, and the findings. Without a page, `context` prints
+the site context, which lists every built page and the pages that no content
+link points to.
 
 ## Next steps
 
-- [Check a site](/docs/guides/check) for the report, the options, and the JSON output.
-- [Give an agent a page's context](/docs/guides/context) for every part of the page and site context.
+- [Check a site](/docs/guides/check) for the report and its options.
+- [Give an agent a page's context](/docs/guides/context) for every part of the context.
 - [Run check in CI](/docs/guides/ci) to fail a pull request on an error.
-- [Agent skills](/docs/guides/agents) for the files `contentbit agents` installs.
-- [SEO contracts](/docs/guides/seo-contracts) to hold every page of a family to one page type.
-- [Finding codes](/docs/reference/finding-codes) for every code `check` can report.
-- [Render documents](/docs/guides/renderers) for the typed Markdown blocks and their renderers.
+- [Agent skills](/docs/guides/agents) for the `AGENTS.md` block that `init` wrote, which tells your
+  coding agent to run these commands.
