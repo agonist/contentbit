@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { displayPath, formatRows, section } from '../cli-format.js'
+import { addCommand, detectPackageManager } from './package-manager.js'
 import type { LinkOptionValues } from '../link-options.js'
 import { loadConfiguredSite, parseFlagOrigin, type SiteFlags } from '../load-site.js'
 import { skillDriftFindings } from './skill-drift.js'
@@ -62,9 +63,11 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
       : import('@contentbit/studio'))) as typeof import('@contentbit/studio'))
   } catch (error) {
     if (!studioUrl && isMissingStudio(error)) {
-      throw new Error(
-        'Studio is installed separately to keep the base CLI lightweight. ' +
-          'Install it with your package manager, for example: pnpm add -D @contentbit/studio',
+      const cwd = config.cwd ?? process.cwd()
+      const name = detectPackageManager(cwd)
+      throw new CliError(
+        2,
+        `studio: Studio is a separate package, a local web app that the check does not need. Install it in this project with ${[name, ...addCommand(name, ['@contentbit/studio'], true)].join(' ')}, then run contentbit studio again.`,
       )
     }
     throw error
