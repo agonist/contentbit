@@ -5,12 +5,12 @@ declare module '@contentbit/studio' {
     globs: string[]
     registryPath?: string
     includeGenericBlocks?: boolean
+    blocks?: boolean
     cwd?: string
     host?: string
     port?: number
     open?: boolean
     linkOptions?: LinkResolverOptions
-    minSectionWords?: number
     build?: string
     origin?: string
     site?: { buildPath?: string; origin?: string; draftField?: string; dateField?: string }

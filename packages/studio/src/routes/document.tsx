@@ -370,10 +370,6 @@ function SeoBriefView({ brief }: { brief: SeoBrief }) {
         </div>
         <div className="space-y-4">
           <BriefList title="Required Links" items={brief.requiredLinksTo} />
-          <BriefList
-            title="Current Findings"
-            items={brief.findings.map((finding) => `${finding.code}: ${finding.message}`)}
-          />
           <RelatedPages pages={brief.relatedPages} />
           <BriefList
             title="Acceptance"

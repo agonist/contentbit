@@ -107,7 +107,7 @@ contentbit check
 
   Build     dist, 6 pages
   Origin    https://bakery.example (inferred from canonicals)
-  Markdown  4 files
+  Markdown  4 files, 4 with a built page
 
 Built-page findings
   warning CB_PAGE_LINK_REQUIRED  1 finding on 1 page
@@ -128,10 +128,8 @@ Markdown findings
 
 The link contract counts content links between built pages. A related-posts
 list in an aside does not satisfy `minOutgoingLinks`, and neither does a
-frontmatter `linksTo` that the page does not render. A Markdown file with no
-built page, and a run with no build, are held to the link contract through
-frontmatter `linksTo` instead, and report the `CB_SEO_` codes in
-[Finding codes](/docs/reference/finding-codes#seo-contract-findings).
+frontmatter `linksTo` that the page does not render. Only a built page is
+held to the link contract.
 
 Contract findings are warnings, so `check` still exits 0. Run
 `contentbit check --strict-seo` to fail a CI job on them.
@@ -241,9 +239,9 @@ keywords:
 ---
 ```
 
-When one file or more declares a `slug`, `validate` and `check` check every
-`linksTo` target against the slugs, keys, and aliases of the other files. They
-report a target that matches no page, two pages with the same slug, an alias
+When one file or more declares a `slug`, `validate` checks every `linksTo`
+target against the slugs, keys, and aliases of the other files. It reports a
+target that matches no page, two pages with the same slug, an alias
 that two pages claim, and a page that no other page names in `linksTo`. A link
 in the page body does not count for these checks, so a site that declares
 slugs and no `linksTo` gets a `CB_LINK_ORPHAN` warning on every page. Validate

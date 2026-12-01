@@ -62,7 +62,8 @@ concept earns a name, add it here.
 - **Unpublished document** — a source document that is a draft or is dated
   after today, read from the frontmatter fields `site.draftField` (default
   `draft`) and `site.dateField` (default `date`). The site does not publish it
-  yet, so `check` neither expects its built page nor compares it with one.
+  yet, so `check` neither expects its built page nor checks it, and the checks
+  across documents leave it out.
 - **Stale build** — a build folder older than some of its source documents:
   their files changed after its root `index.html`, or its newest page without
   one. `check` says how many and to rebuild, and reports the source findings
@@ -85,8 +86,8 @@ concept earns a name, add it here.
   pages, and the template findings. `contentbit context` prints it.
 - **Link contract** — the links a page's SEO page type asks for:
   `requiredLinksTo`, `minOutgoingLinks`, and `minIncomingLinks`. `check` counts
-  them on a built page as content links between built pages; a source document
-  with no built page is held to them through its frontmatter `linksTo`.
+  them on a built page as content links between built pages, and nowhere else:
+  the built pages are the one source of truth for links.
 
 ## CLI
 
@@ -109,8 +110,10 @@ concept earns a name, add it here.
   without publishing another runtime package.
 - **Loaded site** — the bundle `loadSite()` in `@contentbit/project` returns:
   the build folder read, the loaded content project, the source documents its
-  page routes attach to built pages, and the findings of both, with the
-  Markdown findings a built-page check owns removed. `check`, `context` and
+  page routes attach to built pages, and the findings of both. Its Markdown
+  findings leave out the frontmatter link graph, block findings in a project
+  that defines no blocks, and, with a build, every Markdown check that a
+  built-page check owns. `check`, `context` and
   Studio all read the site through it; with a build it is the input of the
   page context and site context. The CLI resolves the contentbit config into
   its input.

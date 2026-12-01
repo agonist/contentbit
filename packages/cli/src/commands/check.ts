@@ -34,10 +34,7 @@ export interface CheckCommandInput extends LinkOptionValues {
   strict?: boolean
   strictSeo?: boolean
   watch?: boolean
-  minSectionWords?: string
   origin?: string
-  registry?: string
-  noGenericBlocks?: boolean
   seoConfig?: string
   noSeo?: boolean
 }
@@ -46,7 +43,6 @@ interface CheckSettings {
   startDir: string
   target?: string
   origin?: string
-  minSectionWords?: number
 }
 
 interface CheckRun {
@@ -71,7 +67,6 @@ export async function checkCommand(input: CheckCommandInput, io: Io): Promise<nu
     startDir: process.cwd(),
     target: input.target === undefined ? undefined : resolve(input.target),
     origin: input.origin,
-    minSectionWords: parseMinSectionWords(input.minSectionWords),
   }
   const first = await checkOnce(input, settings, io)
   if (!input.watch) return first.exitCode
@@ -85,12 +80,7 @@ async function checkOnce(
 ): Promise<CheckRun> {
   const loaded = await loadSite(
     'check',
-    {
-      ...input,
-      build: settings.target,
-      origin: settings.origin,
-      minSectionWords: settings.minSectionWords,
-    },
+    { ...input, build: settings.target, origin: settings.origin },
     settings.startDir,
   )
   const { root, searched, site, markdown } = loaded
@@ -111,6 +101,11 @@ async function checkOnce(
   } else if (check.staleSources) {
     io.stderr(
       `check: ${plural(check.staleSources.length, 'Markdown file')} changed after the build in ${displayPath(site.root)}, so its pages may not show them yet. Rebuild the site with ${await buildCommand(root)} and check again.`,
+    )
+  }
+  if (site && check.content && check.content.attached === 0) {
+    io.stderr(
+      `check: none of the ${plural(check.content.files, 'Markdown file')} has a built page, so no finding points at a Markdown line. Run contentbit adopt to propose the links.routes that attach them.`,
     )
   }
 
@@ -208,14 +203,6 @@ function contentFolders(files: string[]): string[] {
   return [shared.join(sep) || sep]
 }
 
-function parseMinSectionWords(value: string | undefined): number | undefined {
-  if (value === undefined) return undefined
-  if (!/^\d+$/.test(value)) {
-    throw new CliError(2, 'check: --min-section-words must be a non-negative integer.')
-  }
-  return Number(value)
-}
-
 function formatCheck(check: SiteCheck): string {
   const { input, origin, findings, content, summary } = check
   const lines = [section('contentbit check'), '']
@@ -233,7 +220,17 @@ function formatCheck(check: SiteCheck): string {
         label: 'Origin',
         value: origin ? `${origin.url} (${ORIGIN_SOURCES[origin.source]})` : 'unknown',
       },
-      ...(content ? [{ label: 'Markdown', value: plural(content.files, 'file') }] : []),
+      ...(content
+        ? [
+            {
+              label: 'Markdown',
+              value:
+                input.kind === 'folder'
+                  ? `${plural(content.files, 'file')}, ${content.attached} with a built page`
+                  : plural(content.files, 'file'),
+            },
+          ]
+        : []),
     ]),
   )
   if (findings.length > 0) {

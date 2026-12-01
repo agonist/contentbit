@@ -86,7 +86,7 @@ lists. `check` prints them after the built-page findings.
 
 ### Block validation
 
-`validate`, `check`, and Studio report these for the directive blocks of a Markdown file.
+`validate` reports these for the directive blocks of a Markdown file. `check`, `context`, and Studio report them in a project that defines blocks: its config names a `registry` or sets `genericBlocks: true`.
 
 | Code | Severity | Reported when |
 | --- | --- | --- |
@@ -115,7 +115,7 @@ lists. `check` prints them after the built-page findings.
 
 ### Frontmatter links
 
-`validate`, `check`, and Studio report these for the `slug`, `key`, `linksTo`, and `aliases` frontmatter, when at least one file declares a slug.
+`validate` reports these for the `slug`, `key`, `linksTo`, and `aliases` frontmatter, when at least one file declares a slug. `check`, `context`, and Studio read links from the built pages instead.
 
 | Code | Severity | Reported when |
 | --- | --- | --- |
@@ -132,17 +132,17 @@ lists. `check` prints them after the built-page findings.
 
 ### Content integrity
 
-`check` and Studio report these across the Markdown files. For a file with a built page, `check` reports four of them on the built page instead, with the code the table names.
+`check` and Studio report these across the Markdown files. With a build, `check` reports four of them from the built pages instead, with the code the table names.
 
 | Code | Severity | Reported when |
 | --- | --- | --- |
-| `CB_TITLE_DUPLICATE` | warning | Two files have the same frontmatter title. With a built page: `CB_PAGE_TITLE_DUPLICATE`. |
-| `CB_DESCRIPTION_DUPLICATE` | warning | Two files have the same frontmatter description. With a built page: `CB_PAGE_DESCRIPTION_DUPLICATE`. |
-| `CB_H1_MULTIPLE` | warning | A file has more than one `#` heading. With a built page: `CB_PAGE_H1_MULTIPLE`. |
+| `CB_TITLE_DUPLICATE` | warning | Two files have the same frontmatter title. With a build: `CB_PAGE_TITLE_DUPLICATE`. |
+| `CB_DESCRIPTION_DUPLICATE` | warning | Two files have the same frontmatter description. With a build: `CB_PAGE_DESCRIPTION_DUPLICATE`. |
+| `CB_H1_MULTIPLE` | warning | A file has more than one `#` heading. With a build: `CB_PAGE_H1_MULTIPLE`. |
 | `CB_HEADING_LEVEL_SKIPPED` | warning | A heading is more than one level deeper than the heading before it. |
 | `CB_LOCALE_KEY_MISSING` | warning | In a project with two or more locales, a localized page with a slug has no key. |
 | `CB_LOCALE_KEY_INCOMPLETE` | warning | A key that localized pages share has no page in one or more of the locales. |
-| `CB_MARKDOWN_LINK_UNRESOLVED` | warning | A relative link to a `.md` or `.mdx` file matches no scanned file. With a built page: `CB_LINK_FILE_MISSING`. |
+| `CB_MARKDOWN_LINK_UNRESOLVED` | warning | A relative link to a `.md` or `.mdx` file matches no scanned file. With a build: `CB_LINK_FILE_MISSING`. |
 
 ### Content suggestions
 
@@ -150,13 +150,11 @@ lists. `check` prints them after the built-page findings.
 
 | Code | Severity | Reported when |
 | --- | --- | --- |
-| `CB_THIN_SECTION` | info | A section has fewer words than `--min-section-words`, 25 by default. |
-| `CB_BLOCKLESS_DOCUMENT` | info | A document has 250 words or more and no block. |
-| `CB_IMAGE_ALT_MISSING` | info | A Markdown image has no alt text. |
+| `CB_IMAGE_ALT_MISSING` | info | A Markdown image has no alt text. With a build: `CB_PAGE_IMAGE_ALT_MISSING`. |
 
 ### SEO contract findings
 
-`check` and Studio report these when the project has an SEO config. For a file with a built page, `check` counts links on the built page, and reports the three link codes as their `CB_PAGE_` counterparts.
+`check` and Studio report these when the project has an SEO config. The links that a page type asks for are counted on the built pages, and reported with the `CB_PAGE_` codes.
 
 | Code | Severity | Reported when |
 | --- | --- | --- |
@@ -168,9 +166,6 @@ lists. `check` prints them after the built-page findings.
 | `CB_SEO_SECTION_MISSING` | warning | The outline has none of the headings of a `requiredSections` entry. |
 | `CB_SEO_BLOCK_REQUIRED` | warning | The page does not use a block that `requiredBlocks` names. |
 | `CB_SEO_BLOCK_RECOMMENDED` | info | The page does not use a block that `recommendedBlocks` names. |
-| `CB_SEO_LINK_REQUIRED` | warning | The frontmatter `linksTo` lacks a target that `requiredLinksTo` names. With a built page: `CB_PAGE_LINK_REQUIRED`. |
-| `CB_SEO_OUTGOING_LINKS_MIN` | warning | The frontmatter `linksTo` has fewer targets than `minOutgoingLinks`. With a built page: `CB_PAGE_OUTGOING_LINKS_MIN`. |
-| `CB_SEO_INCOMING_LINKS_MIN` | warning | Fewer pages name this page in `linksTo` than `minIncomingLinks`. With a built page: `CB_PAGE_INCOMING_LINKS_MIN`. |
 
 ### Agent guidance
 

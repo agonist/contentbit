@@ -21,8 +21,9 @@ contentbit check site/out
 ```
 
 When `contentbit.config.ts` lists `content`, `check` also runs the Markdown
-checks on those files. A site without Markdown needs no `content`, and a site
-without a build gets the Markdown checks alone.
+checks on those files, and checks their blocks when the config names a
+`registry` or sets `genericBlocks: true`. A site without Markdown needs no
+`content`, and a site without a build gets the Markdown checks alone.
 
 ## Set the build folder and the origin
 
@@ -75,7 +76,7 @@ contentbit check
 
   Build     dist, 5 pages
   Origin    https://bakery.example (inferred from canonicals)
-  Markdown  3 files
+  Markdown  3 files, 3 with a built page
 
 Built-page findings
   error CB_LINK_PAGE_MISSING  nav a on 5 pages: / (/about/), /blog/ (/about/), /blog/baking/ (/about/) and 2 more
@@ -87,13 +88,13 @@ Built-page findings
      /blog/  The page has no meta description.
 
 Markdown findings
-  1. info stats CB_THIN_SECTION
+  1. warning integrity CB_HEADING_LEVEL_SKIPPED
      at content/blog/baking.md:20:1
-     section "Cool the loaf" has 10 words
-     hint Add detail or merge it with a nearby section. Threshold: 25 words.
+     heading "Cool the loaf" jumps from h2 to h4
+     hint Insert an h3 heading or lower this heading level.
 
   Errors    2
-  Warnings  1
+  Warnings  2
 ```
 
 Built-page findings come first, grouped by code with errors before warnings.
@@ -111,23 +112,26 @@ A finding points at the place to fix it:
   listing page that the layout renders, so `check` names the page.
 
 [Finding codes](/docs/reference/finding-codes) lists every code `check` can
-report, with its severity. `info` findings, such as `CB_THIN_SECTION`, are
-suggestions and never change the exit code.
+report, with its severity. `info` findings are suggestions and never change
+the exit code.
 
-Each problem is reported once. When a Markdown file has a built page, the
-built page reports duplicate titles and descriptions, several h1 headings, and
-links to missing `.md` files, and the Markdown checks for those four stay
-silent on that file. A Markdown file with no built page keeps them.
+Each problem is reported once. With a build, the built pages report duplicate
+titles and descriptions, several h1 headings, links to missing `.md` files,
+and images without alt text, and the Markdown checks for those five do not
+run. Without a build, the Markdown checks report them.
 
 ## Notices
 
-`check` writes a notice to stderr in two cases:
+`check` writes a notice to stderr in three cases:
 
 - No build folder was found. Only the Markdown checks ran, and the notice names
   the build command when `package.json` shows Astro, Next.js, or Eleventy.
 - Markdown files changed after the build. The notice gives their number and
   asks you to rebuild. Their findings against the built pages become warnings,
   since a rebuild may clear them.
+- No Markdown file has a built page. The notice points to
+  [`contentbit adopt`](/docs/guides/adoption), which proposes the page routes
+  that attach them.
 
 ## Watch while editing
 
@@ -154,7 +158,7 @@ without the page finding on `/blog/`:
   "schemaVersion": "contentbit.site-check.v1",
   "input": { "kind": "folder", "path": "/repo/dist" },
   "origin": { "url": "https://bakery.example", "source": "canonicals" },
-  "summary": { "pages": 5, "errors": 2, "warnings": 1 },
+  "summary": { "pages": 5, "errors": 2, "warnings": 2 },
   "findings": [
     {
       "code": "CB_LINK_PAGE_MISSING",
@@ -193,16 +197,17 @@ without the page finding on `/blog/`:
   ],
   "content": {
     "files": 3,
+    "attached": 3,
     "findings": [
       {
-        "severity": "info",
-        "source": "stats",
-        "code": "CB_THIN_SECTION",
+        "source": "integrity",
+        "severity": "warning",
+        "code": "CB_HEADING_LEVEL_SKIPPED",
         "file": "/repo/content/blog/baking.md",
         "line": 20,
         "column": 1,
-        "message": "section \"Cool the loaf\" has 10 words",
-        "hint": "Add detail or merge it with a nearby section. Threshold: 25 words."
+        "message": "heading \"Cool the loaf\" jumps from h2 to h4",
+        "hint": "Insert an h3 heading or lower this heading level."
       }
     ]
   }
@@ -212,8 +217,9 @@ without the page finding on `/blog/`:
 `findings` holds the built-page findings. A finding's `origin` is `page` with
 the page path, `source` with the document's `file` and `line`, or `template`
 with every page it affects and an `occurrences` entry for each.
-`content.findings` holds the Markdown findings, and `content` is absent when no
-Markdown was read. `pages` lists every built page with its `path`, its `file`
+`content.findings` holds the Markdown findings, `content.attached` counts the
+Markdown files with a built page, and `content` is absent when no Markdown was
+read. `pages` lists every built page with its `path`, its `file`
 in the build, and its `source` document when routes give it one.
 `staleSources` lists the Markdown files that changed after the build. Without
 a build, `input` has `kind` `none` and the folders `check` searched, and

@@ -19,7 +19,6 @@ Change each script and CI step:
 | `contentbit doctor --strict-warnings` | `contentbit check --strict` |
 | `contentbit doctor --strict-seo` | `contentbit check --strict-seo` |
 | `contentbit doctor --watch` | `contentbit check --watch` |
-| `contentbit doctor --min-section-words <n>` | `contentbit check --min-section-words <n>` |
 
 Then review these differences:
 
@@ -27,6 +26,9 @@ Then review these differences:
   runs the Markdown checks alone and says so on stderr.
 - `check` takes a build folder as its argument, not content globs. Move the
   globs of a `content:doctor` script into `content` in `contentbit.config.ts`.
+- `check` reads the block registry from the config, and has no `--registry`
+  or `--no-generic-blocks`. It checks blocks only when the config names a
+  `registry` or sets `genericBlocks: true`.
 - `--json` prints a `contentbit.site-check.v1` report. The Markdown findings
   that `doctor --json` printed in `findings` are in `content.findings`, with
   the same fields. The report has no `linkGraph`, `seo`, or `suggestions`
@@ -57,14 +59,20 @@ Then review these differences:
   `serializeLinkIndex`, `aliasReplacementsForPage`, `linkGraphSummary`, or the
   `SerializedLinkIndex` and `LinkAliasEntry` types, and a `LinkIndex` has no
   `aliases` or `aliasEntries`. `scanContentProject` still returns the link
-  index and its diagnostics.
+  index and its diagnostics. An `SeoBrief` has no `findings`, an `SeoPage` no
+  `linkedFrom`, and `evaluateSeoProject` takes no `linkIndex`.
 
-## Link minimums count built-page links
+## Links are checked on the built pages
 
-For a Markdown file with a built page, `requiredLinksTo`, `minOutgoingLinks`,
-and `minIncomingLinks` count content links between built pages. A link in the
-header, nav, aside, or footer does not count, and neither does a frontmatter
-`linksTo` the page does not render. The findings change code:
+`check`, `context`, and Studio read links from the built pages only. They no
+longer report the frontmatter link findings, such as `CB_LINK_ORPHAN`,
+`CB_LINK_UNRESOLVED`, or `CB_KEY_DUPLICATE` on translations that share a key,
+and `check` has no `--link-resolve`. `validate` still reports them.
+
+`requiredLinksTo`, `minOutgoingLinks`, and `minIncomingLinks` count content
+links between built pages. A link in the header, nav, aside, or footer does
+not count, and neither does a frontmatter `linksTo` the page does not render.
+The findings change code:
 
 | Markdown finding | Built-page finding |
 | --- | --- |
@@ -72,8 +80,9 @@ header, nav, aside, or footer does not count, and neither does a frontmatter
 | `CB_SEO_OUTGOING_LINKS_MIN` | `CB_PAGE_OUTGOING_LINKS_MIN` |
 | `CB_SEO_INCOMING_LINKS_MIN` | `CB_PAGE_INCOMING_LINKS_MIN` |
 
-A file with no built page, and a run without a build, keep the Markdown
-findings. `--strict-seo` fails on both.
+A Markdown file with no built page, and a run without a build, get no link
+finding. In `context --json`, `contract` no longer carries `findings`: the
+page's findings are in `findings` and `contentFindings`.
 
 ## Removed Markdown findings
 
@@ -90,6 +99,10 @@ The two link findings are errors, where the Markdown codes were warnings. A
 run with no build no longer checks internal URLs or `#anchor` links in
 Markdown. `CB_MARKDOWN_LINK_UNRESOLVED` still reports a relative `.md` or
 `.mdx` link to a file that does not exist.
+
+The suggestions about blocks and section length are gone too:
+`CB_BLOCKLESS_DOCUMENT`, `CB_THIN_SECTION`, and the `--min-section-words`
+option of `check` and `studio`.
 
 ## Configuration
 
