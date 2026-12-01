@@ -110,6 +110,9 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   let hasMain = false
   let h1OutsideMain = false
   const regions = (frame: Frame | undefined) => (frame?.main ? [page, main] : [page])
+  // A link to the content heading just before it, with no text between them, is that heading's
+  // permalink, as Starlight renders it beside each heading with a hidden label.
+  let permalink: string | undefined
 
   const capture = (finish: Capture['finish'], { visibleOnly = false, imageAlts = false } = {}) =>
     captures.push({ depth: stack.length - 1, parts: [], visibleOnly, imageAlts, finish })
@@ -146,7 +149,8 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
             visible &&
             name !== 'pre' &&
             (parent?.content ?? true) &&
-            !(landmark && LAYOUT_LANDMARKS.has(landmark)),
+            !(landmark && LAYOUT_LANDMARKS.has(landmark)) &&
+            !(name === 'a' && attribs.href !== undefined && attribs.href === permalink),
           main: own === 'main' || (parent?.main ?? false),
           heading: level !== undefined || (parent?.heading ?? false),
         }
@@ -162,6 +166,7 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
           facts.headings.push(heading)
           if (frame.content && !parent?.heading) {
             for (const region of regions(frame)) region.push({ heading, parts: [] })
+            permalink = attribs.id === undefined ? undefined : `#${attribs.id}`
           }
           if (level === 1 && frame.content && !frame.main) h1OutsideMain = true
           capture(
@@ -228,6 +233,7 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
         for (const open of captures) if (visible || !open.visibleOnly) append(open.parts, text)
         if ((frame?.content ?? true) && !frame?.heading) {
           for (const region of regions(frame)) append(region.at(-1)!.parts, text)
+          if (text.trim() !== '') permalink = undefined
         }
         wordBreak = false
         closed = false

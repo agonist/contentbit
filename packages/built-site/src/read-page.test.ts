@@ -307,6 +307,16 @@ test('a page whose h1 sits above its main element keeps the whole page as conten
   ])
 })
 
+test("a link to the heading just before it is the heading's permalink, not section text", () => {
+  const facts = readRenderedPageFacts(
+    '<main><div class="sl-heading-wrapper"><h2 id="install">Install</h2><a class="sl-anchor-link" href="#install"><span class="sr-only">Section titled “Install”</span></a></div><p>Install it. See <a href="#install">this step</a>.</p></main>',
+  )
+  expect(facts.headings.map(({ text, body }) => ({ text, body }))).toStrictEqual([
+    { text: 'Install', body: 'Install it. See this step.' },
+  ])
+  expect(facts.links.map(({ text }) => text)).toEqual(['Section titled “Install”', 'this step'])
+})
+
 test('a main element that does not render leaves the whole page as content', () => {
   const facts = readRenderedPageFacts('<template><main><p>Card</p></main></template><p>Text.</p>')
   expect(facts.intro).toBe('Text.')
