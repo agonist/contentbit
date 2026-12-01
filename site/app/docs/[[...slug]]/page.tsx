@@ -26,17 +26,26 @@ export default async function Page(props: PageParams) {
   const MDX = page.data.body
   const markdownUrl = getPageMarkdownUrl(page)
 
+  // fumadocs renders the page as an article with no landmarks in it. The roles make it the main
+  // landmark and put the breadcrumb, the page actions and the previous and next links in nav
+  // landmarks, so that contentbit context counts only the page's own text.
   return (
-    <DocsPage toc={page.data.toc} full={page.data.full}>
+    <DocsPage
+      toc={page.data.toc}
+      full={page.data.full}
+      role="main"
+      breadcrumb={{ role: 'navigation', 'aria-label': 'Breadcrumb' }}
+      footer={{ role: 'navigation', 'aria-label': 'Previous and next page' }}
+    >
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription className="mb-0">{page.data.description}</DocsDescription>
-      <div className="flex flex-row items-center gap-2 border-b pb-6">
+      <nav aria-label="Page actions" className="flex flex-row items-center gap-2 border-b pb-6">
         <MarkdownCopyButton markdownUrl={markdownUrl} />
         <ViewOptionsPopover
           markdownUrl={markdownUrl}
           githubUrl={`${GITHUB_URL}/blob/main/site/content/docs/${page.path}`}
         />
-      </div>
+      </nav>
       <DocsBody>
         <MDX
           components={getMDXComponents({
