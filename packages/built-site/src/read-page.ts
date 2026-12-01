@@ -28,8 +28,7 @@ const LANDMARK_ROLES = new Map<string, Landmark>([
   ['contentinfo', 'footer'],
 ])
 const HIDDEN_TEXT_TAGS = new Set(['head', 'title', 'script', 'style', 'template', 'noscript'])
-// Leaves out a, though it is inline: menus and tables of contents set links side by side with
-// no whitespace between them and leave the gap to CSS.
+// Leaves out a, though it is inline: a link's edges always separate words.
 const INLINE_TAGS = new Set([
   'abbr',
   'b',
@@ -104,13 +103,16 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
 
   const capture = (finish: Capture['finish'], { visibleOnly = false, imageAlts = false } = {}) =>
     captures.push({ depth: stack.length - 1, parts: [], visibleOnly, imageAlts, finish })
-  let linkEdge = false
+  // A link's edges, and the gap between two elements with no text between them, separate words:
+  // cards and menus set spans and links side by side and leave the gap to CSS.
+  let wordBreak = false
+  let closed = false
   const breakText = () => {
     for (const open of captures) if (open.parts.at(-1) !== ' ') open.parts.push(' ')
     if (sectionParts.at(-1) !== ' ') sectionParts.push(' ')
   }
   const append = (parts: string[], text: string) => {
-    if (linkEdge && WORD_START.test(text) && WORD_END.test(parts.at(-1) ?? '')) parts.push(' ')
+    if (wordBreak && WORD_START.test(text) && WORD_END.test(parts.at(-1) ?? '')) parts.push(' ')
     parts.push(text)
   }
   const closeSection = () => {
@@ -145,8 +147,8 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
             !(landmark && LAYOUT_LANDMARKS.has(landmark)),
           heading: level !== undefined || (parent?.heading ?? false),
         }
-        if (name === 'a') linkEdge = true
-        else if (!INLINE_TAGS.has(name)) breakText()
+        if (name !== 'a' && !INLINE_TAGS.has(name)) breakText()
+        else if (name === 'a' || closed) wordBreak = true
         stack.push(frame)
         if (attribs.id) ids.add(attribs.id)
 
@@ -221,7 +223,8 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
         const visible = frame?.visible ?? true
         for (const open of captures) if (visible || !open.visibleOnly) append(open.parts, text)
         if ((frame?.content ?? true) && !frame?.heading) append(sectionParts, text)
-        linkEdge = false
+        wordBreak = false
+        closed = false
         if (!visible) return
         for (let index = 0; index < text.length; index++) {
           if (isWhitespace(text.charCodeAt(index))) {
@@ -234,8 +237,9 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
       },
       onclosetag(name) {
         stack.pop()
-        if (name === 'a') linkEdge = true
+        if (name === 'a') wordBreak = true
         else if (!INLINE_TAGS.has(name)) breakText()
+        closed = true
         const open = captures.at(-1)
         if (open?.depth === stack.length) {
           captures.pop()

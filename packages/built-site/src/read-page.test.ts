@@ -223,6 +223,19 @@ test('a link reads its text with the alt of the images inside it, and block elem
   ])
 })
 
+test('elements that touch with no text between them are separate words, markup inside a word is not', () => {
+  const facts = readRenderedPageFacts(
+    '<main><a href="/docs/"><span class="hidden sm:inline">Documentation</span><span class="sm:hidden">Docs</span></a><a href="/prices"><span><strong>Prices</strong><small>What each site costs.</small></span></a><p><button><span>Tip</span><span>Rice is mushy</span></button> H<sub>2</sub>O, un<em>believ</em>able, super<wbr>califragilistic</p></main>',
+  )
+  expect(facts.links.map(({ text }) => text)).toEqual([
+    'Documentation Docs',
+    'Prices What each site costs.',
+  ])
+  expect(facts.intro).toBe(
+    'Documentation Docs Prices What each site costs. Tip Rice is mushy H2O, unbelievable, supercalifragilistic',
+  )
+})
+
 test('link and heading text is visible text, and an empty link falls back to its aria-label', () => {
   const facts = readRenderedPageFacts(
     '<main><h2>Run<script>var a = 1</script></h2><a href="/x">Go<script>var a = 1</script><noscript>Enable JS</noscript></a><a href="/gh" aria-label="GitHub"><svg><title>Logo</title><path d=""/></svg></a><p>un<label>believ</label>able super<wbr>califragilistic</p></main>',
