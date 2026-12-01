@@ -43,7 +43,7 @@ export interface BlockDefinition<
 }
 
 export type BlockData<TDefinition extends BlockDefinition> =
-  TDefinition extends BlockDefinition<infer TData, BlockProps> ? TData : never
+  TDefinition extends BlockDefinition<infer TData> ? TData : never
 export type BlockPropsOf<TDefinition extends BlockDefinition> =
   TDefinition extends BlockDefinition<unknown, infer TProps> ? TProps : never
 export type BlockName<TDefinition extends BlockDefinition> = TDefinition['name']

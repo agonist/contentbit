@@ -216,9 +216,8 @@ export function createSeoBrief(
 ): SeoBrief {
   const target =
     typeof targetKeyOrSlug === 'string'
-      ? findSeoPage(evaluation.pages, targetKeyOrSlug)
+      ? findSeoPageOrThrow(evaluation.pages, targetKeyOrSlug)
       : targetKeyOrSlug
-  if (!target) throw new Error(`SEO brief target not found: ${targetKeyOrSlug}`)
   const contract = target.type ? evaluation.config.pageTypes[target.type] : undefined
   const requiredSections = normalizeRequiredSections(contract?.requiredSections ?? [])
   const requiredBlocks = contract?.requiredBlocks ?? []
@@ -521,6 +520,12 @@ function severityRank(severity: Diagnostic['severity']): number {
   if (severity === 'error') return 0
   if (severity === 'warning') return 1
   return 2
+}
+
+function findSeoPageOrThrow(pages: SeoPage[], target: string): SeoPage {
+  const page = findSeoPage(pages, target)
+  if (!page) throw new Error(`SEO brief target not found: ${target}`)
+  return page
 }
 
 function findSeoPage(pages: SeoPage[], target: string): SeoPage | undefined {

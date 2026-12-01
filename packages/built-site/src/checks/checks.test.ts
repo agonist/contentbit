@@ -505,11 +505,11 @@ test('findings come sorted by page path, then code', () => {
     builtPage('/c/', { title: 'Shared' }),
   ])
 
-  expect(check(site).map(({ page, code }) => `${page} ${code}`)).toEqual([
-    '/a/ CB_PAGE_DESCRIPTION_MISSING',
-    '/a/ CB_PAGE_H1_MISSING',
-    '/b/ CB_LINK_PAGE_MISSING',
-    '/b/ CB_PAGE_TITLE_DUPLICATE',
-    '/c/ CB_PAGE_TITLE_DUPLICATE',
+  expect(check(site).map(({ page, code }) => [page, code])).toEqual([
+    ['/a/', 'CB_PAGE_DESCRIPTION_MISSING'],
+    ['/a/', 'CB_PAGE_H1_MISSING'],
+    ['/b/', 'CB_LINK_PAGE_MISSING'],
+    ['/b/', 'CB_PAGE_TITLE_DUPLICATE'],
+    ['/c/', 'CB_PAGE_TITLE_DUPLICATE'],
   ])
 })
