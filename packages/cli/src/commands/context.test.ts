@@ -177,6 +177,56 @@ test('a page context reports what check reports: its links come from the built p
   expect(result.contract.target).not.toHaveProperty('linkedFrom')
 })
 
+test("a page context's contract holds what the page type asks, with the fields that name each page", async () => {
+  const root = await project({
+    ...bakery,
+    'content/blog/sourdough.md':
+      '---\nslug: sourdough\nkey: bread/sourdough\ntitle: Sourdough\nreviewer: Anna\nlinksTo: [rye, about]\nkeywords:\n  primary: Sourdough bread\n---\n\n# Sourdough\n\nFlour and water.\n',
+    'contentbit.seo.config.ts': `export default {
+      pageTypes: { recipe: { requiredLinksTo: ['rye'] } },
+      pageDefaults: [{ pathPrefix: 'content/blog/', type: 'recipe' }],
+      pages: { focaccia: { type: 'recipe', title: 'Focaccia' } },
+    }`,
+  })
+
+  const { out } = await context(root, ['/blog/sourdough/'])
+  expect(out).toContain('- Document links to rye.')
+  expect(out).not.toContain('Planned links')
+  expect(out).toContain('Related pages: Focaccia (planned), Rye, Unbuilt.')
+
+  const { contract } = JSON.parse((await context(root, ['/blog/sourdough/', '--json'])).out)
+  expect(contract.schemaVersion).toBe('contentbit.seo.brief.v2')
+  expect(contract.requiredLinksTo).toEqual(['rye'])
+  expect(contract.target).toEqual({
+    id: 'bread/sourdough',
+    source: 'existing',
+    path: 'content/blog/sourdough.md',
+    key: 'bread/sourdough',
+    slug: 'sourdough',
+    title: 'Sourdough',
+    type: 'recipe',
+  })
+  expect(contract.relatedPages).toEqual([
+    { id: 'focaccia', source: 'planned', key: 'focaccia', title: 'Focaccia', type: 'recipe' },
+    {
+      id: 'rye',
+      source: 'existing',
+      path: 'content/blog/rye.md',
+      slug: 'rye',
+      title: 'Rye',
+      type: 'recipe',
+    },
+    {
+      id: 'unbuilt',
+      source: 'existing',
+      path: 'content/blog/unbuilt.md',
+      slug: 'unbuilt',
+      title: 'Unbuilt',
+      type: 'recipe',
+    },
+  ])
+})
+
 test('a page context in JSON gives paths relative to the project, and a template finding as this page has it', async () => {
   const built = (path: string, title: string) =>
     `<title>${title}</title><meta name="description" content="${title}."><link rel="canonical" href="https://bakery.example${path}"><header><nav><a class="menu" href="/gone${path}">Old</a></nav></header><main><h1>${title}</h1></main>`
@@ -386,14 +436,14 @@ test('a key that only the SEO config plans gives the contract of the page before
   expect(byKey.out).toContain('- Primary keyword: focaccia')
   expect(byKey.out).toContain('Page type: recipe. Acceptance checks:')
   expect(byKey.out).toContain('- Create the Markdown source file for this planned page.')
-  expect(byKey.out).toContain('Planned links: sourdough.')
+  expect(byKey.out).not.toContain('Planned links')
 
   const json = JSON.parse((await context(root, ['--json', 'focaccia'])).out)
   expect(json).toMatchObject({
     schemaVersion: 'contentbit.page-context.v1',
     planned: { key: 'bread/focaccia', slug: 'focaccia' },
     declared: { title: 'Focaccia', type: 'recipe' },
-    contract: { target: { source: 'planned' }, requiredLinksTo: ['sourdough'] },
+    contract: { target: { source: 'planned' }, requiredLinksTo: [] },
   })
   expect(json.page).toBeUndefined()
 

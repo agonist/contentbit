@@ -86,6 +86,7 @@ export {
   type NormalizedSeoSection,
   type ParseSeoConfigResult,
   type SeoBrief,
+  type SeoBriefPage,
   type SeoConfig,
   type SeoConfigDiagnostic,
   type SeoConfigInput,

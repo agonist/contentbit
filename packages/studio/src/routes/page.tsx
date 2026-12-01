@@ -392,8 +392,6 @@ function LinkTarget({ href, target }: { href: string; target: LinkOutTarget }) {
 }
 
 function Contract({ contract }: { contract: NonNullable<PageContext['contract']> }) {
-  const typeLinks = contract.contract?.requiredLinksTo ?? []
-  const plannedLinks = contract.requiredLinksTo.filter((link) => !typeLinks.includes(link))
   return (
     <div className="space-y-3 text-sm">
       <p>
@@ -413,7 +411,6 @@ function Contract({ contract }: { contract: NonNullable<PageContext['contract']>
           </ul>
         )}
       </div>
-      {plannedLinks.length > 0 && <p>Planned links: {plannedLinks.join(', ')}.</p>}
       {contract.recommendedBlocks.length > 0 && (
         <p>Recommended blocks: {contract.recommendedBlocks.join(', ')}.</p>
       )}

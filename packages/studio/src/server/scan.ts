@@ -1,9 +1,6 @@
 import {
-  compareContentProjectFindings,
-  createLinkGraphView,
   createSeoBrief,
   readContentPageFacts,
-  type ContentProjectFinding,
   type ContentProjectScan,
   type DocumentStats,
   type SeoPage,
@@ -18,9 +15,6 @@ import type {
   StudioDocument,
   StudioFileSummary,
   StudioFinding,
-  StudioGraph,
-  StudioGraphEdge,
-  StudioGraphNode,
   StudioOptions,
   StudioProject,
   StudioSeverity,
@@ -33,7 +27,6 @@ interface ScanContext {
   scan?: ContentProjectScan
   findings: StudioFinding[]
   summaries: StudioFileSummary[]
-  index?: ContentProjectScan['linkIndex']
   pagesOfFile: Map<string, string[]>
 }
 
@@ -80,7 +73,6 @@ export async function scanProject(options: StudioOptions): Promise<StudioProject
       withPrimary,
       withSecondary,
     },
-    ...(context.scan?.linkGraph ? { linkGraph: context.scan.linkGraph } : {}),
     ...(context.scan?.seo
       ? {
           seo: {
@@ -114,9 +106,6 @@ export async function scanDocument(
     (await options.previewComponents?.()) ?? {},
     { includeGenericComponents: options.includeGenericBlocks !== false },
   )
-  const page = context.index
-    ? [...context.index.pages.values()].find((entry) => entry.path === file)
-    : undefined
   const seoPage = context.scan.seo?.pages.find((entry) => entry.path === file)
   const seoBrief =
     context.scan.seo && seoPage ? createSeoBrief(context.scan.seo, seoPage.id) : undefined
@@ -127,35 +116,10 @@ export async function scanDocument(
     frontmatter: scanned.frontmatter,
     stats: scanned.stats,
     findings: context.findings.filter((finding) => finding.file === file),
-    linksTo: page ? (page.linkRefs.length > 0 ? page.linkRefs : page.linksTo) : [],
-    linkedFrom: page
-      ? page.linkedFromRefs.length > 0
-        ? page.linkedFromRefs
-        : page.linkedFrom
-      : [],
     ...(seoBrief ? { seoBrief } : {}),
     previewHtml,
     pages: context.pagesOfFile.get(file) ?? [],
   }
-}
-
-export async function scanGraph(options: StudioOptions): Promise<StudioGraph> {
-  const context = await scanContext(options)
-  if (!context.index) return { nodes: [], edges: [] }
-
-  const summaryByPath = new Map(context.summaries.map((summary) => [summary.path, summary]))
-  const view = createLinkGraphView(context.index, context.scan?.linkDiagnostics ?? [])
-  const nodes: StudioGraphNode[] = view.nodes.map((node) => ({
-    id: node.id,
-    label: node.label,
-    path: node.path,
-    status: summaryByPath.get(node.path)?.status ?? 'healthy',
-    slug: node.slug,
-    ...(node.key ? { key: node.key } : {}),
-    ...(node.locale ? { locale: node.locale } : {}),
-  }))
-  const edges: StudioGraphEdge[] = view.edges
-  return { nodes, edges }
 }
 
 async function scanContext(options: StudioOptions): Promise<ScanContext> {
@@ -163,9 +127,28 @@ async function scanContext(options: StudioOptions): Promise<ScanContext> {
   const loaded = await loadSiteOrJoinInFlight(options)
   const files = loaded.markdown?.files ?? []
   const scan = loaded.markdown?.scan
-  const findings = loaded.contentFindings
-    .map((finding) => findingFromProjectFinding(finding, cwd))
-    .sort(compareFindings)
+  const findings = [
+    ...(loaded.findings ?? []).flatMap(({ severity, code, message, hint, origin }) =>
+      origin.kind === 'source'
+        ? [
+            studioFinding(
+              {
+                severity,
+                source: 'page',
+                code,
+                file: origin.file,
+                line: origin.line,
+                column: origin.column,
+                message,
+                hint,
+              },
+              cwd,
+            ),
+          ]
+        : [],
+    ),
+    ...loaded.contentFindings.map((finding) => studioFinding(finding, cwd)),
+  ]
   const summaries = (scan?.files ?? []).map((file) =>
     fileSummary(
       file.path,
@@ -183,12 +166,11 @@ async function scanContext(options: StudioOptions): Promise<ScanContext> {
     scan,
     findings,
     summaries,
-    index: scan?.linkIndex,
     pagesOfFile: pagesByFile(loaded.sources),
   }
 }
 
-function findingFromProjectFinding(finding: ContentProjectFinding, cwd: string): StudioFinding {
+function studioFinding(finding: Omit<StudioFinding, 'relativePath'>, cwd: string): StudioFinding {
   return {
     severity: finding.severity,
     source: finding.source,
@@ -270,16 +252,6 @@ function findAllowedFile(context: ScanContext, cwd: string, requestedPath: strin
     context.files.find(
       (file) => file === requestedPath || relativePath(cwd, file) === requestedPath,
     ) ?? null
-  )
-}
-
-function compareFindings(a: StudioFinding, b: StudioFinding): number {
-  return (
-    compareContentProjectFindings(a, b) ||
-    a.relativePath.localeCompare(b.relativePath) ||
-    (a.line ?? 0) - (b.line ?? 0) ||
-    (a.column ?? 0) - (b.column ?? 0) ||
-    a.code.localeCompare(b.code)
   )
 }
 

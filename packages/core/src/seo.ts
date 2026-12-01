@@ -9,7 +9,7 @@ import {
   type ContentPageKeywords,
 } from './page-facts.js'
 
-export const SEO_BRIEF_SCHEMA_VERSION = 'contentbit.seo.brief.v1'
+export const SEO_BRIEF_SCHEMA_VERSION = 'contentbit.seo.brief.v2'
 export const SEO_RESULT_SCHEMA_VERSION = 'contentbit.seo.v1'
 
 const KeywordsSchema = z.object({
@@ -130,15 +130,23 @@ export interface SeoProjectEvaluation {
   config: SeoConfig
 }
 
+/** A page as a brief names it: its ids, its Markdown file, its title and its type. */
+export type SeoBriefPage = Pick<
+  SeoPage,
+  'id' | 'source' | 'path' | 'key' | 'slug' | 'locale' | 'title' | 'type'
+>
+
 export interface SeoBrief {
   schemaVersion: typeof SEO_BRIEF_SCHEMA_VERSION
-  target: SeoPage
+  target: SeoBriefPage
   contract?: SeoPageTypeContract
   requiredSections: NormalizedSeoSection[]
   requiredBlocks: string[]
   recommendedBlocks: string[]
+  /** The pages the page type requires a link to, by key or slug. */
   requiredLinksTo: string[]
-  relatedPages: SeoPage[]
+  /** Up to 10 other pages of the same type. */
+  relatedPages: SeoBriefPage[]
   acceptanceChecks: string[]
 }
 
@@ -215,28 +223,25 @@ export function createSeoBrief(
   const requiredSections = normalizeRequiredSections(contract?.requiredSections ?? [])
   const requiredBlocks = contract?.requiredBlocks ?? []
   const recommendedBlocks = contract?.recommendedBlocks ?? []
-  const requiredLinksTo = [...(contract?.requiredLinksTo ?? []), ...plannedLinks(target)]
   const relatedPages = evaluation.pages
-    .filter((page) => page.id !== target.id)
-    .filter((page) => page.type === target.type || sharesLinks(page, target))
+    .filter((page) => page.id !== target.id && page.type === target.type)
     .slice(0, 10)
 
   return {
     schemaVersion: SEO_BRIEF_SCHEMA_VERSION,
-    target: publicSeoPage(target),
+    target: briefPage(target),
     ...(contract ? { contract } : {}),
     requiredSections,
     requiredBlocks,
     recommendedBlocks,
-    requiredLinksTo: unique(requiredLinksTo),
-    relatedPages: relatedPages.map(publicSeoPage),
+    requiredLinksTo: unique(contract?.requiredLinksTo ?? []),
+    relatedPages: relatedPages.map(briefPage),
     acceptanceChecks: acceptanceChecks(target, contract),
   }
 }
 
-function publicSeoPage(page: SeoPage): SeoPage {
-  const { stats: _stats, ...publicPage } = page
-  return publicPage
+function briefPage({ id, source, path, key, slug, locale, title, type }: SeoPage): SeoBriefPage {
+  return { id, source, path, key, slug, locale, title, type }
 }
 
 export function formatSeoBriefMarkdown(brief: SeoBrief): string {
@@ -248,17 +253,8 @@ export function formatSeoBriefMarkdown(brief: SeoBrief): string {
   lines.push(`- Page ID: ${brief.target.id}`)
   if (brief.target.source) lines.push(`- Status: ${brief.target.source}`)
   if (brief.target.type) lines.push(`- Page type: ${brief.target.type}`)
-  if (brief.target.intent) lines.push(`- Intent: ${brief.target.intent}`)
   if (brief.target.key) lines.push(`- Key: ${brief.target.key}`)
   if (brief.target.slug) lines.push(`- Slug: ${brief.target.slug}`)
-  if (brief.target.keywords?.primary)
-    lines.push(`- Primary keyword: ${brief.target.keywords.primary}`)
-  if ((brief.target.keywords?.secondary?.length ?? 0) > 0) {
-    lines.push(`- Secondary keywords: ${brief.target.keywords!.secondary!.join(', ')}`)
-  }
-  if ((brief.target.keywords?.lsi?.length ?? 0) > 0) {
-    lines.push(`- LSI keywords: ${brief.target.keywords!.lsi!.join(', ')}`)
-  }
 
   addList(
     lines,
@@ -492,10 +488,6 @@ function pageToFrontmatter(
   }
 }
 
-function stringArray(value: unknown): string[] | undefined {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : undefined
-}
-
 function getPath(record: Record<string, unknown>, path: string): unknown {
   let current: unknown = record
   for (const part of path.split('.')) {
@@ -573,14 +565,6 @@ function normalizePath(path: string): string {
 
 function seoPageId(facts: { locale?: string }, identity: string): string {
   return facts.locale ? `${identity}:${facts.locale}` : identity
-}
-
-function plannedLinks(page: SeoPage): string[] {
-  return stringArray(page.frontmatter.linksTo) ?? []
-}
-
-function sharesLinks(a: SeoPage, b: SeoPage): boolean {
-  return a.linksTo.some((link) => b.linksTo.includes(link))
 }
 
 function acceptanceChecks(target: SeoPage, contract: SeoPageTypeContract | undefined): string[] {

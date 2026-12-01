@@ -15,10 +15,9 @@ export type {
   StudioDocument,
   StudioFileSummary,
   StudioFinding,
-  StudioGraph,
   StudioProject,
 } from './types.js'
-export { scanDocument, scanGraph, scanProject } from './scan.js'
+export { scanDocument, scanProject } from './scan.js'
 
 export interface StudioServer {
   url: string

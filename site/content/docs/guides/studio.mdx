@@ -51,16 +51,14 @@ prints, with the contract of its SEO page type.
 renders, each once with every page it affects and the target on each page.
 
 **Documents** is the Markdown dashboard: search and status filters, a sortable
-file table, block usage, keyword coverage, and the internal-link summary. Open
-a document to inspect:
+file table, block usage, and keyword coverage. Open a document to inspect:
 
 - rendered preview using the React renderer
 - source Markdown
 - word, section, image, link, and reading-time stats
-- outgoing links and backlinks
 - keywords
 - the SEO brief when `contentbit.seo.config.ts` is loaded
-- its Markdown findings, as `check` reports them
+- the findings `check` puts at the file, from its built page and its Markdown
 - the built page it is the source of
 
 A site with no Markdown gets every built-page view. A project with no build
@@ -75,14 +73,13 @@ as a labelled fallback with its body as Markdown.
 
 ## Options
 
-`--build` and `--origin` work as they do for `contentbit context`, and the link
-resolver options match `contentbit validate`:
+`--build` and `--origin` work as they do for `contentbit context`, and the
+frontmatter field options match `contentbit check`:
 
 ```bash
 contentbit studio "content/**/*.md" \
   --registry ./blocks/registry.ts \
   --seo-config ./contentbit.seo.config.ts \
-  --link-resolve prefer-same-locale-key-fallback-slug \
   --locale-field locale \
   --key-field key \
   --slug-field slug \

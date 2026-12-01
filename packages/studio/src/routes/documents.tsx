@@ -5,7 +5,6 @@ import {
   Blocks,
   FileText,
   Filter,
-  Link2,
   RefreshCw,
   Search,
   ChevronsUpDown,
@@ -16,8 +15,8 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { FileFindings, StudioNav } from '../components/studio'
 import { Button } from '../components/ui/button'
-import { fetchGraph, fetchProject } from '../lib/api'
-import type { StudioFileSummary, StudioGraph, StudioProject, StudioStatus } from '../server/types'
+import { fetchProject } from '../lib/api'
+import type { StudioFileSummary, StudioProject, StudioStatus } from '../server/types'
 
 type StatusFilter = 'all' | StudioStatus
 type SortKey = 'document' | 'status' | 'blocks' | 'keywords' | 'findings'
@@ -44,7 +43,6 @@ function Dashboard() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: '/documents' })
   const [project, setProject] = useState<StudioProject | null>(null)
-  const [graph, setGraph] = useState<StudioGraph | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
 
@@ -52,9 +50,7 @@ function Dashboard() {
     setRefreshing(true)
     setError(null)
     try {
-      const [project, graph] = await Promise.all([fetchProject(), fetchGraph()])
-      setProject(project)
-      setGraph(graph)
+      setProject(await fetchProject())
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -119,7 +115,7 @@ function Dashboard() {
           </div>
 
           {project && (
-            <div className="grid gap-px overflow-hidden rounded-sm border bg-border md:grid-cols-4">
+            <div className="grid gap-px overflow-hidden rounded-sm border bg-border md:grid-cols-3">
               <Metric
                 label="files"
                 value={project.summary.files}
@@ -139,15 +135,6 @@ function Dashboard() {
                 label="blocks"
                 value={project.summary.blocks}
                 icon={<Blocks className="size-4" />}
-              />
-              <Metric
-                label="graph"
-                value={
-                  project.linkGraph
-                    ? `${project.linkGraph.pages}/${project.linkGraph.links}`
-                    : 'off'
-                }
-                icon={<Link2 className="size-4" />}
               />
             </div>
           )}
@@ -249,37 +236,6 @@ function Dashboard() {
               </div>
             </Panel>
           )}
-
-          <Panel title="Link graph">
-            {project?.linkGraph ? (
-              <div className="grid grid-cols-3 gap-px overflow-hidden border bg-border text-center">
-                <TinyMetric value={project.linkGraph.pages} label="pages" />
-                <TinyMetric value={project.linkGraph.links} label="links" />
-                <TinyMetric value={project.linkGraph.orphans} label="orphans" />
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No slug frontmatter detected.</p>
-            )}
-            {graph && graph.edges.length > 0 && (
-              <ul className="mt-3 flex max-h-56 flex-col gap-2 overflow-auto text-xs">
-                {graph.edges.slice(0, 12).map((edge, index) => (
-                  <li
-                    key={`${edge.from}-${edge.target}-${index}`}
-                    className="flex items-center gap-2"
-                  >
-                    <span
-                      className={
-                        edge.status === 'unresolved' ? 'text-destructive' : 'text-muted-foreground'
-                      }
-                    >
-                      {edge.status}
-                    </span>
-                    <span className="truncate">{edge.target}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
 
           <Panel title="Block usage">
             {project && Object.keys(project.blockUsage).length > 0 ? (

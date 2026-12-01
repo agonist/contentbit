@@ -2,7 +2,6 @@ import type {
   ContentbitCheckConfig,
   ContentProjectFinding,
   DocumentStats,
-  LinkReference,
   LinkResolverOptions,
   SeoBrief,
 } from '@contentbit/core'
@@ -10,7 +9,8 @@ import type { BlockComponent } from '@contentbit/react'
 
 export type StudioSeverity = 'error' | 'warning' | 'info'
 export type StudioStatus = 'error' | 'warning' | 'suggestion' | 'healthy'
-export type StudioFindingSource = 'validation' | 'links' | 'stats' | 'integrity' | 'seo'
+/** `page` marks a built-page finding that check puts at a line of a Markdown file. */
+export type StudioFindingSource = 'validation' | 'links' | 'stats' | 'integrity' | 'seo' | 'page'
 
 export type AgentGuidanceFinding = Omit<ContentProjectFinding, 'source'> & { source: 'agents' }
 
@@ -73,7 +73,6 @@ export interface StudioProject {
   }
   blockUsage: Record<string, number>
   keywordCoverage: { total: number; withPrimary: number; withSecondary: number }
-  linkGraph?: { pages: number; links: number; orphans: number }
   seo?: {
     schemaVersion: string
     pages: number
@@ -90,35 +89,12 @@ export interface StudioDocument {
   source: string
   frontmatter: Record<string, unknown>
   stats: DocumentStats
+  /** The findings check puts at this file: its built-page findings, then its Markdown findings. */
   findings: StudioFinding[]
-  linksTo: string[] | LinkReference[]
-  linkedFrom: string[] | LinkReference[]
   seoBrief?: SeoBrief
   previewHtml: string
   /** The paths of the built pages this file is the source of. */
   pages: string[]
-}
-
-export interface StudioGraphNode {
-  id: string
-  label: string
-  path: string
-  status: StudioStatus
-  slug?: string
-  key?: string
-  locale?: string
-}
-
-export interface StudioGraphEdge {
-  from: string
-  to?: string
-  target: string
-  status: 'resolved' | 'unresolved' | 'cross-locale' | 'self'
-}
-
-export interface StudioGraph {
-  nodes: StudioGraphNode[]
-  edges: StudioGraphEdge[]
 }
 
 export interface StudioOptions {

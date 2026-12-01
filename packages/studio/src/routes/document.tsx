@@ -1,4 +1,4 @@
-import { formatSeoBriefMarkdown, type SeoBrief, type SeoPage } from '@contentbit/core'
+import { formatSeoBriefMarkdown, type SeoBrief, type SeoBriefPage } from '@contentbit/core'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
   AlertTriangle,
@@ -12,7 +12,6 @@ import {
   FileJson,
   FileText,
   ListChecks,
-  Link2,
   RefreshCw,
   Search,
   Target,
@@ -146,7 +145,7 @@ function DocumentDetail() {
 
               {document.seoBrief && (
                 <Panel title="Brief" icon={<Target className="size-4" />}>
-                  <SeoBriefView brief={document.seoBrief} />
+                  <SeoBriefView brief={document.seoBrief} intent={document.file.seo?.intent} />
                 </Panel>
               )}
 
@@ -172,11 +171,6 @@ function DocumentDetail() {
                   ['external', document.stats.links.external],
                 ]}
               />
-            </Panel>
-
-            <Panel title="Links" icon={<Link2 className="size-4" />}>
-              <LinkList title="Outgoing" items={document.linksTo} />
-              <LinkList title="Backlinks" items={document.linkedFrom} />
             </Panel>
 
             <Panel title="Keywords" icon={<Braces className="size-4" />}>
@@ -266,7 +260,7 @@ function MetricGrid({ items }: { items: Array<[string, number | string]> }) {
 
 type BriefFormat = 'markdown' | 'json'
 
-function SeoBriefView({ brief }: { brief: SeoBrief }) {
+function SeoBriefView({ brief, intent }: { brief: SeoBrief; intent?: string }) {
   const [rawFormat, setRawFormat] = useState<BriefFormat>('markdown')
   const [copiedFormat, setCopiedFormat] = useState<BriefFormat | null>(null)
   const markdown = useMemo(() => formatSeoBriefMarkdown(brief), [brief])
@@ -297,7 +291,7 @@ function SeoBriefView({ brief }: { brief: SeoBrief }) {
           <div className="flex flex-wrap gap-1">
             <Badge>{brief.target.source}</Badge>
             {brief.target.type && <Badge>{brief.target.type}</Badge>}
-            {brief.target.intent && <Badge>{brief.target.intent}</Badge>}
+            {intent && <Badge>{intent}</Badge>}
           </div>
           <h3 className="mt-2 break-words text-xl font-semibold">
             {brief.target.title ?? brief.target.key ?? brief.target.slug ?? brief.target.id}
@@ -306,7 +300,6 @@ function SeoBriefView({ brief }: { brief: SeoBrief }) {
             <BriefMeta label="id" value={brief.target.id} />
             <BriefMeta label="key" value={brief.target.key} />
             <BriefMeta label="slug" value={brief.target.slug} />
-            <BriefMeta label="primary" value={brief.target.keywords?.primary} />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -359,8 +352,6 @@ function SeoBriefView({ brief }: { brief: SeoBrief }) {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="space-y-4">
-          <KeywordList title="Secondary Keywords" items={brief.target.keywords?.secondary} />
-          <KeywordList title="LSI Keywords" items={brief.target.keywords?.lsi} />
           <BriefList
             title="Required Sections"
             items={brief.requiredSections.map((section) => section.headings.join(' / '))}
@@ -424,20 +415,6 @@ function BriefMeta({ label, value }: { label: string; value?: string }) {
   )
 }
 
-function KeywordList({ title, items }: { title: string; items?: string[] }) {
-  if (!items?.length) return null
-  return (
-    <div>
-      <p className="mb-2 text-xs uppercase text-muted-foreground">{title}</p>
-      <div className="flex flex-wrap gap-1">
-        {items.map((item) => (
-          <Badge key={item}>{item}</Badge>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 function BriefList({ title, items, icon }: { title: string; items: string[]; icon?: ReactNode }) {
   if (items.length === 0) return null
   return (
@@ -457,7 +434,7 @@ function BriefList({ title, items, icon }: { title: string; items: string[]; ico
   )
 }
 
-function RelatedPages({ pages }: { pages: SeoPage[] }) {
+function RelatedPages({ pages }: { pages: SeoBriefPage[] }) {
   if (pages.length === 0) return null
   return (
     <div>
@@ -474,28 +451,6 @@ function RelatedPages({ pages }: { pages: SeoPage[] }) {
           </li>
         ))}
       </ul>
-    </div>
-  )
-}
-
-function LinkList({ title, items }: { title: string; items: StudioDocument['linksTo'] }) {
-  return (
-    <div className="mb-4 last:mb-0">
-      <p className="mb-2 text-xs uppercase text-muted-foreground">{title}</p>
-      {items.length > 0 ? (
-        <ul className="space-y-1 text-sm">
-          {items.map((item, index) => (
-            <li
-              key={`${linkLabel(item)}-${index}`}
-              className="truncate border bg-muted/40 px-2 py-1"
-            >
-              {linkLabel(item)}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted-foreground">None</p>
-      )}
     </div>
   )
 }
@@ -521,12 +476,7 @@ function FindingItem({ finding }: { finding: StudioFinding }) {
   )
 }
 
-function linkLabel(item: StudioDocument['linksTo'][number]): string {
-  if (typeof item === 'string') return item
-  return item.target ?? item.key ?? item.slug
-}
-
-function pageLabel(page: SeoPage): string {
+function pageLabel(page: SeoBriefPage): string {
   return page.title ?? page.key ?? page.slug ?? page.id
 }
 

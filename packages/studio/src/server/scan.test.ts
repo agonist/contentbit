@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterEach, expect, test } from 'vitest'
 
-import { scanDocument, scanGraph, scanProject } from './scan'
+import { scanDocument, scanProject } from './scan'
 import { startStudio, type StudioServer } from './index'
 
 const root = fileURLToPath(new URL('../../../..', import.meta.url))
@@ -14,7 +14,7 @@ afterEach(async () => {
   await Promise.all(runningServers.splice(0).map((server) => server.close()))
 })
 
-test('scanProject returns health, block, keyword, and link summaries', async () => {
+test('scanProject returns health, block and keyword summaries, and no frontmatter link graph', async () => {
   const dir = await fixture({
     'content/a.md': `---
 slug: alpha
@@ -57,7 +57,7 @@ This second page closes the loop and keeps the graph free of dangling links.
   expect(project.blockUsage.callout).toBe(1)
   expect(project.keywordCoverage.withPrimary).toBe(2)
   expect(project.keywordCoverage.withSecondary).toBe(1)
-  expect(project.linkGraph).toMatchObject({ pages: 2, links: 2, orphans: 0 })
+  expect(project).not.toHaveProperty('linkGraph')
 })
 
 test('scanProject ranks validation findings before stats findings, and lists no frontmatter link finding, as check does', async () => {
@@ -221,21 +221,17 @@ Project-owned quick reference content.
   expect(document?.previewHtml).toContain('data-cb-custom="quick-ref"')
 })
 
-test('scanGraph returns resolved and unresolved edges', async () => {
+test('a document lists no frontmatter links or backlinks, since links are judged on the built pages', async () => {
   const dir = await fixture({
     'content/a.md': '---\nslug: alpha\nlinksTo:\n  - beta\n  - missing\n---\n\n# Alpha\n\nBody.',
-    'content/b.md': '---\nslug: beta\n---\n\n# Beta\n\nBody.',
+    'content/b.md': '---\nslug: beta\nlinksTo:\n  - alpha\n---\n\n# Beta\n\nBody.',
   })
 
-  const graph = await scanGraph({ globs: ['content/*.md'], cwd: dir })
+  const document = await scanDocument({ globs: ['content/*.md'], cwd: dir }, 'content/a.md')
 
-  expect(graph.nodes).toHaveLength(2)
-  expect(graph.edges.some((edge) => edge.status === 'resolved' && edge.target === 'beta')).toBe(
-    true,
-  )
-  expect(
-    graph.edges.some((edge) => edge.status === 'unresolved' && edge.target === 'missing'),
-  ).toBe(true)
+  expect(document).not.toHaveProperty('linksTo')
+  expect(document).not.toHaveProperty('linkedFrom')
+  expect(document?.findings).toEqual([])
 })
 
 test('scanProject and scanDocument expose SEO status and briefs', async () => {
@@ -297,7 +293,7 @@ Useful overview body.
     'content/a.md',
   )
   expect(document?.seoBrief).toMatchObject({
-    schemaVersion: 'contentbit.seo.brief.v1',
+    schemaVersion: 'contentbit.seo.brief.v2',
     target: { id: 'alpha-alternatives' },
   })
   expect(document?.seoBrief?.acceptanceChecks).toContain(
@@ -335,24 +331,13 @@ test('scanProject and scanDocument cover a Cookwise-style multilingual SEO fixtu
 
   const document = await scanDocument(options, 'content/blog/cooking-oil-smoke-points/fr.md')
   expect(document?.seoBrief).toMatchObject({
-    schemaVersion: 'contentbit.seo.brief.v1',
+    schemaVersion: 'contentbit.seo.brief.v2',
     target: {
       id: 'blog/cooking-oil-smoke-points:fr',
       key: 'blog/cooking-oil-smoke-points',
       locale: 'fr',
-      keywords: { primary: 'point de fumee huile cuisson' },
     },
   })
-  expect(document?.linksTo).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        target: 'blog/butter-vs-oil',
-        locale: 'fr',
-        slug: 'beurre-ou-huile',
-        key: 'blog/butter-vs-oil',
-      }),
-    ]),
-  )
   expect(document?.seoBrief?.acceptanceChecks).toContain('Document includes section: Overview.')
 })
 
@@ -373,10 +358,12 @@ test('startStudio serves read-only local API responses on port 0', async () => {
   }
   const blocked = await fetch(new URL('/api/document?path=../secret.md', server.url))
   const write = await fetch(new URL('/api/project', server.url), { method: 'POST' })
+  const graph = await fetch(new URL('/api/graph', server.url))
 
   expect(project.summary.files).toBe(1)
   expect(blocked.status).toBe(404)
   expect(write.status).toBe(405)
+  expect(graph.status).toBe(404)
 })
 
 test('startStudio with port 0 listens on an OS-assigned port and reports it', async () => {

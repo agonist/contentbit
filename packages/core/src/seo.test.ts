@@ -147,7 +147,7 @@ test('createSeoBrief works for planned pages', () => {
   const brief = createSeoBrief(evaluation, 'semrush-alternatives')
 
   expect(brief).toMatchObject({
-    schemaVersion: 'contentbit.seo.brief.v1',
+    schemaVersion: 'contentbit.seo.brief.v2',
     target: {
       id: 'semrush-alternatives',
       source: 'planned',
@@ -160,6 +160,48 @@ test('createSeoBrief works for planned pages', () => {
     'comparison',
   ])
   expect(brief.acceptanceChecks).toContain('Create the Markdown source file for this planned page.')
+})
+
+test('a brief asks for the links of the page type, and relates the pages of that type', () => {
+  const evaluation = evaluateSeoProject({
+    config: defineSeoConfig({
+      pageTypes: { guide: { requiredLinksTo: ['basics'] }, note: {} },
+      pages: { planned: { type: 'guide', title: 'Planned', linksTo: ['elsewhere'] } },
+    }),
+    files: [
+      {
+        path: 'content/proofing.md',
+        frontmatter: {
+          slug: 'proofing',
+          type: 'guide',
+          title: 'Proofing',
+          keywords: { primary: 'proofing' },
+          linksTo: ['shaping'],
+          reviewer: 'Anna',
+        },
+        stats: analyzeDocument('# Proofing\n'),
+      },
+      {
+        path: 'content/shaping.md',
+        frontmatter: { slug: 'shaping', type: 'note', title: 'Shaping', linksTo: ['shaping'] },
+        stats: analyzeDocument('# Shaping\n'),
+      },
+    ],
+  })
+
+  const brief = createSeoBrief(evaluation, 'proofing')
+  expect(brief.target).toEqual({
+    id: 'proofing',
+    source: 'existing',
+    path: 'content/proofing.md',
+    slug: 'proofing',
+    title: 'Proofing',
+    type: 'guide',
+  })
+  expect(brief.requiredLinksTo).toEqual(['basics'])
+  expect(brief.relatedPages).toEqual([
+    { id: 'planned', source: 'planned', key: 'planned', title: 'Planned', type: 'guide' },
+  ])
 })
 
 test('acceptance checks count one linked page in the singular', () => {
@@ -255,8 +297,6 @@ Useful overview text.
     secondary: ['oil smoke point chart'],
     lsi: ['avocado oil smoke point'],
   })
-  const brief = createSeoBrief(scan.seo!, 'blog/cooking-oil-smoke-points')
-  expect(brief.target.keywords?.primary).toBe('cooking oil smoke points')
 })
 
 test('SEO page facts honor configured identity fields and keyword aliases', () => {

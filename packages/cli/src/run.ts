@@ -52,7 +52,7 @@ Common:
   check [folder] [--origin <url>] [--watch] [--strict] [--strict-seo] [--json] [--seo-config <module.ts>] [--no-seo]
   context [target] [--build <folder>] [--origin <url>] [--seo-config <module.ts>] [--no-seo] [--json]
   validate [globs...] [--registry <module.ts>] [--no-generic-blocks] [--strict-warnings] [--link-resolve <mode>]
-  studio [globs...] [--build <folder>] [--origin <url>] [--registry <module.ts>] [--port <n>] [--host <host>] [--no-open] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
+  studio [globs...] [--build <folder>] [--origin <url>] [--registry <module.ts>] [--port <n>] [--host <host>] [--no-open] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo]
   render <file> [--target markdown] [--registry <module.ts>] [--no-generic-blocks] [--out <file>]
   instructions [--audience llm|human] [--no-examples] [--registry <module.ts>] [--no-generic-blocks] [--out <file>]
   docs [--registry <module.ts>] [--no-generic-blocks] [--out <file>]`
@@ -330,7 +330,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     .option('--no-generic-blocks', 'Do not include generic blocks or previews')
     .option('--seo-config <module>', 'Load SEO contracts from this module')
     .option('--no-seo', 'Disable SEO config discovery and findings')
-  addLinkOptions(studio)
+  addPageFieldOptions(studio)
   studio.action(async (globs: string[], rawOptions: Command | OptionValues) => {
     const options = optionsFrom(rawOptions)
     const { studioCommand } = await import('./commands/studio.js')

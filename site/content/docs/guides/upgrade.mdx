@@ -72,7 +72,9 @@ Then review these differences:
 `check`, `context`, and Studio read links from the built pages only. They no
 longer report the frontmatter link findings, such as `CB_LINK_ORPHAN`,
 `CB_LINK_UNRESOLVED`, or `CB_KEY_DUPLICATE` on translations that share a key,
-and `check` has no `--link-resolve`. `validate` still reports them.
+and `check` and `studio` have no `--link-resolve`. `validate` still reports
+them. Studio's Documents view has no link graph, and a document lists no
+frontmatter links or backlinks: its built page lists the links in and out.
 
 `requiredLinksTo`, `minOutgoingLinks`, and `minIncomingLinks` count content
 links between built pages. A link in the header, nav, aside, or footer does
@@ -87,7 +89,12 @@ The findings change code:
 
 A Markdown file with no built page, and a run without a build, get no link
 finding. In `context --json`, `contract` no longer carries `findings`: the
-page's findings are in `findings` and `contentFindings`.
+page's findings are in `findings` and `contentFindings`. It is a
+`contentbit.seo.brief.v2`. Its `requiredLinksTo` holds the page type's links
+only, not the frontmatter `linksTo`, and its `relatedPages` are the pages of
+the same type. `target` and each related page keep `id`, `source`, `path`,
+`key`, `slug`, `locale`, `title`, and `type`, and drop the rest of the
+frontmatter.
 
 ## Removed Markdown findings
 
