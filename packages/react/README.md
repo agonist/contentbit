@@ -1,6 +1,8 @@
 # @contentbit/react
 
-Headless React renderer for [Content Blocks](https://contentbit.dev) documents.
+Headless React renderer for documents written with the typed Markdown blocks of
+[contentbit](https://contentbit.dev), the SEO content check for agents. Typed
+blocks are opt-in.
 
 ```tsx
 import { defineBlockComponent, defineBlockComponents, ContentBlocks } from '@contentbit/react'
@@ -24,4 +26,4 @@ and reject misspelled component-map keys.
 available through the shadcn registry, where files are copied into your app:
 `pnpm dlx shadcn@latest add @contentbit/generic-pack`.
 
-Docs: [contentbit.dev/docs](https://contentbit.dev/docs)
+Docs: [render documents](https://contentbit.dev/docs/guides/renderers)

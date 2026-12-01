@@ -5,74 +5,67 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 
 import type { Io } from '../run.js'
 
+import { repositoryRoot, type PackageManagerSetup } from './package-manager.js'
+
 export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun'
 
 export const WORKFLOW_PATH = '.github/workflows/contentbit.yml'
 
-interface PackageManagerSetup {
-  /** Steps that put the package manager on PATH. They run before actions/setup-node, whose `cache: pnpm` calls pnpm to find its store. */
-  setup: string[]
+interface Install {
   /** actions/setup-node's `cache` input, which takes only npm, yarn and pnpm. */
   cache?: string
-  lockfile: string
-  install: string
+  frozen: string
+  plain: string
 }
 
-const PACKAGE_MANAGERS: Record<PackageManager, PackageManagerSetup> = {
-  npm: { setup: [], cache: 'npm', lockfile: 'package-lock.json', install: 'npm ci' },
-  pnpm: {
-    setup: ['- uses: pnpm/action-setup@v6'],
-    cache: 'pnpm',
-    lockfile: 'pnpm-lock.yaml',
-    install: 'pnpm install --frozen-lockfile',
-  },
-  yarn: {
-    setup: [],
-    cache: 'yarn',
-    lockfile: 'yarn.lock',
-    install: 'yarn install --frozen-lockfile',
-  },
-  bun: {
-    setup: ['- uses: oven-sh/setup-bun@v2'],
-    lockfile: 'bun.lock',
-    install: 'bun install --frozen-lockfile',
-  },
-}
-
-export interface PackageJson {
-  packageManager?: string
-  devEngines?: { packageManager?: { name?: string; version?: string } }
+const INSTALLS: Record<PackageManager, Install> = {
+  npm: { cache: 'npm', frozen: 'npm ci', plain: 'npm install' },
+  pnpm: { cache: 'pnpm', frozen: 'pnpm install --frozen-lockfile', plain: 'pnpm install' },
+  yarn: { cache: 'yarn', frozen: 'yarn install --frozen-lockfile', plain: 'yarn install' },
+  bun: { frozen: 'bun install --frozen-lockfile', plain: 'bun install' },
 }
 
 export interface CheckJob {
-  pm: PackageManager
-  packageJson: PackageJson
+  pm: PackageManagerSetup
   hasBuildScript: boolean
 }
 
-/** Actions read files from the repository root, so the steps for a project in a folder below it,
- * dir, name the project's files by their path from the root. */
-function checkSteps(
-  { pm, packageJson, hasBuildScript }: CheckJob,
-  cwd: string,
-  dir?: string,
-): string[] {
-  const { setup, cache, lockfile, install } = PACKAGE_MANAGERS[pm]
-  const ownLockfile = dir !== undefined && existsSync(join(cwd, lockfile))
+export interface WrittenWorkflow {
+  /** The workflow file, from the project folder. */
+  path: string
+  branch: string
+}
+
+/** Actions read paths from the repository root, so the steps name the lockfile and the
+ * package.json that pins pnpm by their path from it. */
+function checkSteps({ pm, hasBuildScript }: CheckJob, root: string): string[] {
+  const fromRoot = (path: string) => relative(root, path).split(sep).join('/')
+  const { cache, frozen, plain } = INSTALLS[pm.name]
+  const lockfile = pm.lockfile
   return [
     '- uses: actions/checkout@v7',
-    ...setup,
-    ...(pm === 'pnpm' ? withInputs(pnpmInputs(packageJson, dir)) : []),
+    ...(pm.name === 'pnpm'
+      ? ['- uses: pnpm/action-setup@v6', ...withInputs(pnpmInputs(pm, root))]
+      : []),
+    ...(pm.name === 'bun' ? ['- uses: oven-sh/setup-bun@v2'] : []),
+    // Yarn 2 and later run through corepack. setup-node's yarn cache calls yarn, so it comes first.
+    ...(pm.berry ? ['- run: corepack enable'] : []),
     '- uses: actions/setup-node@v7',
     ...withInputs([
       'node-version: 24',
-      ...(cache ? [`cache: ${cache}`] : []),
-      ...(cache && ownLockfile ? [`cache-dependency-path: ${dir}/${lockfile}`] : []),
+      ...(lockfile === undefined
+        ? ['package-manager-cache: false']
+        : [
+            ...(cache ? [`cache: ${cache}`] : []),
+            ...(cache && dirname(lockfile) !== root
+              ? [`cache-dependency-path: ${fromRoot(lockfile)}`]
+              : []),
+          ]),
     ]),
-    `- run: ${install}`,
-    ...(hasBuildScript ? ['- name: Build the site', `  run: ${pm} run build`] : []),
-    '- name: Check the built pages and the Markdown',
-    `  run: ${pm} run content:check`,
+    `- run: ${lockfile === undefined ? plain : pm.berry ? 'yarn install --immutable' : frozen}`,
+    ...(hasBuildScript ? ['- name: Build the site', `  run: ${pm.name} run build`] : []),
+    '- name: Check the built pages',
+    `  run: ${pm.name} run content:check`,
   ]
 }
 
@@ -80,15 +73,13 @@ function withInputs(inputs: string[]): string[] {
   return inputs.length === 0 ? [] : ['  with:', ...inputs.map((input) => `    ${input}`)]
 }
 
-function pnpmInputs({ packageManager, devEngines }: PackageJson, dir?: string): string[] {
-  const pinned =
-    packageManager?.startsWith('pnpm@') ||
-    (devEngines?.packageManager?.name === 'pnpm' && Boolean(devEngines.packageManager.version))
-  if (!pinned) return [`version: ${localPnpmMajor()}`]
-  return dir === undefined ? [] : [`package_json_file: ${dir}/package.json`]
+/** pnpm/action-setup reads the pnpm version from the root package.json, and fails when it pins none. */
+function pnpmInputs({ pinnedBy }: PackageManagerSetup, root: string): string[] {
+  if (pinnedBy === undefined) return [`version: ${localPnpmMajor()}`]
+  if (pinnedBy === join(root, 'package.json')) return []
+  return [`package_json_file: ${relative(root, pinnedBy).split(sep).join('/')}`]
 }
 
-/** pnpm/action-setup fails without a `version` input unless package.json pins pnpm in `packageManager` or `devEngines.packageManager`. */
 function localPnpmMajor(): string {
   const result = spawnSync('pnpm', ['--version'], {
     encoding: 'utf8',
@@ -97,12 +88,14 @@ function localPnpmMajor(): string {
   return /^(\d+)\./.exec(result.stdout ?? '')?.[1] ?? 'latest'
 }
 
-function githubWorkflow(steps: string[]): string {
+function githubWorkflow(steps: string[], branch: string, dir: string): string {
+  const defaults =
+    dir === '' ? '' : `    defaults:\n      run:\n        working-directory: ${dir}\n`
   return `name: contentbit
 
 on:
   push:
-    branches: [main]
+    branches: [${branch}]
   pull_request:
 
 permissions:
@@ -111,43 +104,52 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    steps:
+${defaults}    steps:
 ${steps.map((line) => `      ${line}`).join('\n')}
 `
 }
 
-export async function writeGithubWorkflow(cwd: string, job: CheckJob, io: Io): Promise<boolean> {
+/** Write the workflow at the repository root, where GitHub reads it, running in the project's folder. */
+export async function writeGithubWorkflow(
+  cwd: string,
+  job: CheckJob,
+  io: Io,
+): Promise<WrittenWorkflow | undefined> {
   const folder = resolve(cwd)
-  const root = gitRoot(folder)
-  if (root !== undefined && root !== folder) {
-    const dir = relative(root, folder).split(sep).join('/')
-    io.stdout(
-      `skipped: ${WORKFLOW_PATH}, since GitHub reads workflows only at the repository root. Add these steps to a job there, with working-directory: ${dir}`,
-    )
-    for (const line of checkSteps(job, cwd, dir)) io.stdout(`  ${line}`)
-    return false
-  }
-  const steps = checkSteps(job, cwd)
-  const path = join(cwd, WORKFLOW_PATH)
-  if (existsSync(path)) {
-    io.stdout(`skipped: ${WORKFLOW_PATH} already exists. Add these steps to its job:`)
+  const root = repositoryRoot(folder) ?? folder
+  const dir = relative(root, folder).split(sep).join('/')
+  const steps = checkSteps(job, root)
+  const file = join(root, WORKFLOW_PATH)
+  const path = relative(folder, file).split(sep).join('/')
+  if (existsSync(file)) {
+    const where = dir === '' ? '' : `, with working-directory: ${dir}`
+    io.stdout(`skipped: ${path} already exists. Add these steps to its job${where}:`)
     for (const line of steps) io.stdout(`  ${line}`)
-    return false
+    return undefined
   }
-  await mkdir(dirname(path), { recursive: true })
-  await writeFile(path, githubWorkflow(steps), 'utf8')
-  io.stdout(`created: ${WORKFLOW_PATH}`)
+  const branch = defaultBranch(root)
+  await mkdir(dirname(file), { recursive: true })
+  await writeFile(file, githubWorkflow(steps, branch, dir), 'utf8')
+  io.stdout(`created: ${path}${dir === '' ? '' : `, which runs in ${dir}`}`)
   if (!job.hasBuildScript) {
     io.stdout(
       `  package.json has no build script, so the workflow checks the Markdown alone. Add the site's build before content:check.`,
     )
   }
-  return true
+  return { path, branch }
 }
 
-function gitRoot(dir: string): string | undefined {
-  for (let current = dir; ; current = dirname(current)) {
-    if (existsSync(join(current, '.git'))) return current
-    if (dirname(current) === current) return undefined
+/** The branch origin/HEAD names, or a local main or master, or main. */
+function defaultBranch(root: string): string {
+  const head = git(root, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'])
+  if (head.ok && head.out !== '') return head.out.replace(/^origin\//, '')
+  for (const branch of ['main', 'master']) {
+    if (git(root, ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]).ok) return branch
   }
+  return 'main'
+}
+
+function git(cwd: string, args: string[]): { ok: boolean; out: string } {
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8' })
+  return { ok: result.status === 0, out: (result.stdout ?? '').trim() }
 }

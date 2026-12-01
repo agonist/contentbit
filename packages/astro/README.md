@@ -1,7 +1,8 @@
 # @contentbit/astro
 
-Astro renderer for [Content Blocks](https://contentbit.dev): `.astro` components
-for rendering validated documents, with per-block component overrides.
+Astro renderer for documents written with the typed Markdown blocks of
+[contentbit](https://contentbit.dev), the SEO content check for agents:
+`.astro` components with per-block overrides. Typed blocks are opt-in.
 
 Load content with Astro's built-in `glob()` loader, then parse and validate
 with `@contentbit/core`:
@@ -37,8 +38,8 @@ const document = assertValidDocument(compileDocument(entry.body, registry), entr
 ```
 
 For static pages `assertValidDocument` throws formatted diagnostics, so invalid
-content fails the build. To validate every content file in CI with `file:line:col` diagnostics,
-run the CLI: `contentbit validate "content/**/*.md"`.
+content fails the build. In CI, run `contentbit check` after the build: it
+checks the built pages and reports invalid blocks with `file:line:col`.
 
 Render blocks with your own Astro components via
 `components={{ callout: MyCallout }}`. Components receive the block's validated
@@ -56,4 +57,5 @@ Pre-made block UI is distributed through the shadcn registry, where files are
 copied into your app as editable `.astro` source:
 `pnpm dlx shadcn@latest add @contentbit/astro-pack`.
 
-Docs: https://contentbit.dev/docs
+Docs: [render documents](https://contentbit.dev/docs/guides/renderers) ·
+[Astro guide](https://contentbit.dev/docs/guides/astro)

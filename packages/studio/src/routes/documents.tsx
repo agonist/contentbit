@@ -13,7 +13,7 @@ import {
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 
-import { AgentGuidanceFindings, StudioNav } from '../components/studio'
+import { FileFindings, StudioNav } from '../components/studio'
 import { Button } from '../components/ui/button'
 import { fetchProject } from '../lib/api'
 import type { StudioFileSummary, StudioProject, StudioStatus } from '../server/types'
@@ -219,7 +219,7 @@ function Dashboard() {
         <aside className="flex flex-col gap-4">
           {project && project.agentGuidanceFindings.length > 0 && (
             <Panel title="Agent guidance">
-              <AgentGuidanceFindings root={project.root} findings={project.agentGuidanceFindings} />
+              <FileFindings root={project.root} findings={project.agentGuidanceFindings} />
             </Panel>
           )}
 

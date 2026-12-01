@@ -1,4 +1,5 @@
 import type {
+  ContentbitCheckConfig,
   ContentProjectFinding,
   DocumentStats,
   LinkResolverOptions,
@@ -113,6 +114,8 @@ export interface StudioOptions {
   /** An http or https origin to use instead of site.origin or the pages' canonicals. */
   origin?: string
   site?: { buildPath?: string; origin?: string; draftField?: string; dateField?: string }
+  /** The check settings of the contentbit config at file, so Studio reports the findings check does. */
+  check?: ContentbitCheckConfig & { file: string }
   previewComponents?: () => Promise<Record<string, BlockComponent> | undefined>
 }
 

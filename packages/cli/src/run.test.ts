@@ -100,6 +100,21 @@ test('help prints usage and exits 0', async () => {
   expect(command.err).toEqual([])
 })
 
+test('usage and --help describe every command alike', async () => {
+  const usage = fakeIo()
+  await run([], usage)
+  const help = fakeIo()
+  await run(['--help'], help)
+  const helpText = help.out.join('\n').replace(/\s+/g, ' ')
+  const commands = usage.err.join('\n').split('Commands:\n')[1].split('\n\n')[0].split('\n')
+  expect(commands.length).toBeGreaterThan(5)
+  for (const line of commands) {
+    const [, name, description] = line.match(/^ {2}(\S+) +(.+)$/) ?? []
+    const words = description.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    expect(helpText).toMatch(new RegExp(` ${name}(?: \\[[^\\]]+\\])* ${words}`))
+  }
+})
+
 test.each(['--version', '-V'])('%s prints the package version and exits 0', async (flag) => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
   const io = fakeIo()

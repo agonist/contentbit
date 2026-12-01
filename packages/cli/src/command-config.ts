@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 
 import type { LinkResolverOptions } from '@contentbit/core'
-import type { SiteSettings } from '@contentbit/project'
+import type { CheckSettings, SiteSettings } from '@contentbit/project'
 
 import { linkResolverOptions, type LinkOptionValues } from './link-options.js'
 import { loadContentbitConfig } from './project-config.js'
@@ -21,6 +21,7 @@ interface ContentCommandDefaults extends LinkOptionValues {
   prefixDefaultLocale?: boolean
   hostRoutes?: string[]
   site?: SiteSettings
+  check?: CheckSettings
   source?: string
 }
 
@@ -42,6 +43,7 @@ export interface ResolvedContentCommandConfig {
   /** Whether the project defines blocks: its config names a registry or sets genericBlocks: true. */
   blocks: boolean
   site?: SiteSettings
+  check?: CheckSettings
   resolveLinkOptions(): LinkResolverOptions
   loadSeo(): Promise<LoadedSeoConfig>
 }
@@ -82,6 +84,7 @@ export async function resolveContentCommandConfig(
     includeGenericBlocks: !(input.noGenericBlocks || defaults.noGenericBlocks),
     blocks: registry !== undefined || defaults.genericBlocks === true,
     site: defaults.site,
+    check: defaults.check,
     resolveLinkOptions: () => ({ ...linkResolverOptions(links), ...routes }),
     loadSeo: () => loadSeoConfig(seo),
   }
@@ -126,6 +129,7 @@ async function discoverContentCommandDefaults(
           draftField: loadedConfig.config.site.draftField,
           dateField: loadedConfig.config.site.dateField,
         },
+        check: loadedConfig.check,
         source: loadedConfig.path,
       }
     : {}

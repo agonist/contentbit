@@ -53,6 +53,7 @@ export async function startStudio(options: StartStudioOptions): Promise<StudioSe
     build: options.build,
     origin: options.origin,
     site: options.site,
+    check: options.check,
   }
 
   const vite = await createServer({

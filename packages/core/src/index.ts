@@ -1,6 +1,9 @@
 export { VERSION } from './version.js'
 export {
   defineContentConfig,
+  type CheckIgnoreEntry,
+  type CheckSeverity,
+  type ContentbitCheckConfig,
   type ContentbitConfig,
   type ContentbitConfigInput,
   type ContentbitSiteConfig,

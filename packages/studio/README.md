@@ -1,6 +1,7 @@
 # @contentbit/studio
 
-Read-only local Studio for contentbit projects.
+The local read-only dashboard of [contentbit](https://contentbit.dev), the SEO
+content check for agents.
 
 Studio is launched by the `contentbit` CLI:
 
@@ -61,3 +62,5 @@ the next free port, and opens the browser unless `--no-open` is passed.
 address, because Studio is then reachable from your network.
 Studio loads the generic block definitions by default; pass `--no-generic-blocks`
 when your registry should own the full block set.
+
+Docs: [Content Studio](https://contentbit.dev/docs/guides/studio)

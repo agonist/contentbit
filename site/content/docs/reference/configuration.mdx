@@ -8,9 +8,9 @@ description: Fields, defaults, discovery, paths, and command overrides for conte
 `contentbit adopt` proposes one for an existing site.
 
 ```ts
-import { defineContentConfig } from '@contentbit/core'
+import type { ContentbitConfigInput } from 'contentbit'
 
-export default defineContentConfig({
+export default {
   content: 'content/**/*.{md,mdx}',
   registry: './blocks/registry.ts',
   genericBlocks: true,
@@ -26,8 +26,17 @@ export default defineContentConfig({
     build: 'dist',
     origin: 'https://example.com',
   },
-})
+  check: {
+    severity: { CB_SITE_HREFLANG_X_DEFAULT_MISSING: 'off' },
+    ignore: [{ code: 'CB_LINK_PAGE_MISSING', targets: '/shop/**', reason: 'Shopify serves it.' }],
+  },
+} satisfies ContentbitConfigInput
 ```
+
+The file default-exports a plain object. Its one import is a type, which Node
+leaves out, so the config loads with only `contentbit` installed.
+`defineContentConfig` from `@contentbit/core` still works where core is
+installed.
 
 ## File discovery
 
@@ -41,12 +50,13 @@ configuration file, not the shell's current directory.
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `content` | `string \| string[]` | None | One or more Markdown or MDX files/globs. `defineContentConfig` normalizes a string to an array. A site without Markdown can leave it out. |
+| `content` | `string \| string[]` | None | One or more Markdown or MDX files/globs. A string is read as a list of one. A site without Markdown can leave it out. |
 | `registry` | `string` | None | Module that default-exports custom block definitions. |
 | `genericBlocks` | `boolean` | `true` | Include the built-in generic block pack before the custom registry. |
 | `links` | `LinkResolverOptions` | Global slug resolution | Shared page identity and locale fields for the internal-link graph. |
 | `seo` | `string \| false` | Automatic SEO config discovery | Path to an SEO contract module, or `false` to disable discovery. |
 | `site` | `ContentbitSiteConfig` | None | The build folder and public origin that `contentbit check` reads. See [Site fields](#site-fields). |
+| `check` | `ContentbitCheckConfig` | None | Finding codes to ignore or give another severity. See [Check fields](#check-fields). |
 
 `validate` needs `content` or explicit globs. `check` and `context` read
 Markdown only from `content`, and read the built pages without it. They check
@@ -58,7 +68,7 @@ as Starlight's asides.
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `build` | `string` | The first of `dist/client`, `dist`, `out`, `build`, and `public` that has an `index.html` | The static build folder, relative to the config file. |
+| `build` | `string` | The first folder with an `index.html` among the framework's build folder, `dist/client`, `dist`, `out`, `build`, `_site`, and `public` | The static build folder, relative to the config file. When it is set, `check` and `context` fail while it is missing or holds no HTML page. |
 | `origin` | `string` | The origin most canonical URLs use | The site's public origin, such as `https://example.com`. It must be an absolute `http` or `https` URL. Only its origin is kept. |
 | `draftField` | `string` | `draft` | Frontmatter field that marks a document as a draft when it is `true`. |
 | `dateField` | `string` | `date` | Frontmatter field with a document's publication date. |
@@ -66,6 +76,29 @@ as Starlight's asides.
 `check` leaves out a draft and a document dated after today: it expects no
 built page for it, reports no finding on it, and the checks across files do
 not see it.
+
+## Check fields
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `severity` | `Record<string, 'off' \| 'info' \| 'warning' \| 'error'>` | Each code's own | The severity of each finding of a code. `off` ignores them all. |
+| `ignore` | `CheckIgnoreEntry[]` | None | Findings to ignore, by code and by where they are. |
+
+An entry of `ignore` takes these fields:
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `code` | `string \| string[]` | Required | One finding code, or several. |
+| `pages` | `string \| string[]` | Every page | Built page paths, as globs such as `/legal/**`. A trailing slash does not matter. |
+| `files` | `string \| string[]` | Every file | Markdown files, as globs relative to the config file. A built-page finding is in the source document of its page. |
+| `targets` | `string \| string[]` | Every target | What the finding is about, as globs: a link's or an image's URL as the page writes it, or the `target` of another finding. |
+| `reason` | `string` | None | Why the findings are ignored. `check` repeats it when the entry matches no finding. |
+
+A finding is ignored when its code is `off`, or when an entry names its code
+and every one of `pages`, `files` and `targets` that the entry gives matches
+it. `check`, `context` and Studio apply these settings, and `validate` does
+not. A code that [Finding codes](/docs/reference/finding-codes) does not list,
+or a field an entry does not have, is a config error.
 
 ## Link resolver fields
 
@@ -101,7 +134,7 @@ must continue to resolve.
 your host app serves, for example by file path:
 
 ```ts
-export default defineContentConfig({
+export default {
   content: 'content/**/*.{md,mdx}',
   links: {
     routes: {
@@ -110,7 +143,7 @@ export default defineContentConfig({
     },
     hostRoutes: ['/pricing', '/playground'],
   },
-})
+} satisfies ContentbitConfigInput
 ```
 
 Each key is a directory relative to the config file. A page takes its URL from

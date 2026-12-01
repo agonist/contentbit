@@ -84,7 +84,7 @@ async function cli(dir, args, env) {
 }
 
 // pnpm add resolves explicit package versions before applying file overrides.
-// Serve real candidate metadata so init can install an unpublished RC. Other
+// Serve real candidate metadata so init can install an unpublished prerelease. Other
 // packages still come from npm; nothing is published by this test registry.
 async function candidateRegistry() {
   const server = createServer((request, response) => {
@@ -96,7 +96,7 @@ async function candidateRegistry() {
       response.end(
         JSON.stringify({
           name: path,
-          'dist-tags': { latest: artifact.version, rc: artifact.version },
+          'dist-tags': { latest: artifact.version, next: artifact.version },
           versions: {
             [artifact.version]: {
               ...artifact.manifest,
@@ -197,21 +197,24 @@ async function nextProject() {
     join(dir, 'src/app/layout.tsx'),
     'export default function Layout({ children }: { children: React.ReactNode }) { return <html lang="en"><body>{children}</body></html> }\n',
   )
+  // check reads static HTML, so the app exports its pages to out/.
+  await writeFile(join(dir, 'next.config.mjs'), "export default { output: 'export' }\n")
   await install(dir)
   const registry = await candidateRegistry()
   try {
-    await cli(dir, ['init', '--target', 'react', '--seo', '--no-agents', '--no-styled', '-y'], {
-      // pnpm 11 reads pnpm_config_*; retain npm_config_* for older pnpm versions.
-      pnpm_config_registry: registry.url,
-      npm_config_registry: registry.url,
-    })
+    await cli(
+      dir,
+      ['init', '--blocks', '--target', 'react', '--seo', '--no-agents', '--no-styled', '-y'],
+      {
+        // pnpm 11 reads pnpm_config_*; retain npm_config_* for older pnpm versions.
+        pnpm_config_registry: registry.url,
+        npm_config_registry: registry.url,
+      },
+    )
   } finally {
     await registry.close()
   }
   await cli(dir, ['validate'])
-  const check = JSON.parse(await cli(dir, ['check', '--json', '--strict-seo']))
-  assert.equal(check.content.files, 2)
-  assert.equal(check.summary.errors, 0)
   const rendered = await cli(dir, ['render', 'content/example.md'])
   assert(
     rendered.includes('The Analytical Engine weaves algebraic patterns'),
@@ -219,7 +222,11 @@ async function nextProject() {
   )
   assert(!rendered.includes(':::quote'), 'custom block was not rendered')
   await run(pnpm, ['exec', 'next', 'build', '--webpack'], dir)
-  const page = await readFile(join(dir, '.next/server/app/example.html'), 'utf8')
+  const check = JSON.parse(await cli(dir, ['check', '--json', '--strict-seo']))
+  assert.equal(basename(check.input.path), 'out')
+  assert.equal(check.content.files, 2)
+  assert.equal(check.summary.errors, 0)
+  const page = await readFile(join(dir, 'out/example.html'), 'utf8')
   assert(page.includes('Ada Lovelace'), 'generated Next page did not render the custom block')
   assert(page.includes('Hello, Content Blocks'), 'generated Next page did not render Markdown')
   await studio(dir, ['--quote'])

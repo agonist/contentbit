@@ -23,7 +23,10 @@ contentbit check site/out
 When `contentbit.config.ts` lists `content`, `check` also runs the Markdown
 checks on those files, and checks their blocks when the config names a
 `registry` or sets `genericBlocks: true`. A site without Markdown needs no
-`content`, and a site without a build gets the Markdown checks alone.
+`content`. A site that never names a build folder gets the Markdown checks
+alone when no build is found. A folder that `site.build` or the command line
+names must exist and hold an HTML page, or `check` exits 2, so a CI job fails
+when the build writes no static HTML.
 
 ## Set the build folder and the origin
 
@@ -31,15 +34,15 @@ Name the build folder and the public origin in the config when detection does
 not find them:
 
 ```ts
-import { defineContentConfig } from '@contentbit/core'
+import type { ContentbitConfigInput } from 'contentbit'
 
-export default defineContentConfig({
+export default {
   content: 'content/**/*.md',
   site: {
     build: 'apps/web/dist',
     origin: 'https://example.com',
   },
-})
+} satisfies ContentbitConfigInput
 ```
 
 Without them, `check` takes the origin that most canonical URLs use, and the
@@ -52,13 +55,13 @@ Add page routes so `check` knows which built page each Markdown document
 becomes:
 
 ```ts
-export default defineContentConfig({
+export default {
   content: 'content/**/*.md',
   links: {
     routes: { 'content/blog': '/blog/{slug}/' },
     hostRoutes: ['/pricing'],
   },
-})
+} satisfies ContentbitConfigInput
 ```
 
 With routes, a finding that a document causes points at its line, such as the
@@ -82,7 +85,7 @@ Built-page findings
   error CB_LINK_PAGE_MISSING  nav a on 5 pages: / (/about/), /blog/ (/about/), /blog/baking/ (/about/) and 2 more
   error CB_LINK_ANCHOR_MISSING  1 finding on 1 page
      hint Point the link at an id the page has, or give the element it means that id.
-     content/blog/proofing.md:15:44  The link /blog/shaping/#pre-shape points to an id that /blog/shaping/ does not have.
+     content/blog/proofing.md:15:58  The link /blog/shaping/#pre-shape points to an id that /blog/shaping/ does not have.
   warning CB_PAGE_DESCRIPTION_MISSING  1 finding on 1 page
      hint Add a <meta name="description"> that sums up the page in a sentence or two.
      /blog/  The page has no meta description.
@@ -120,6 +123,37 @@ titles and descriptions, several h1 headings, links to missing `.md` files,
 and images without alt text, and the Markdown checks for those five do not
 run. Without a build, the Markdown checks report them.
 
+## Ignore a finding or change its severity
+
+Some findings are there on purpose: a site with no `x-default` alternate, a
+path that another app serves on the same domain, a page that is short by
+design. Say so in `check` in the config, and keep the CI gate:
+
+```ts
+import type { ContentbitConfigInput } from 'contentbit'
+
+export default {
+  check: {
+    severity: { CB_SITE_HREFLANG_X_DEFAULT_MISSING: 'off' },
+    ignore: [
+      { code: 'CB_LINK_PAGE_MISSING', targets: '/shop/**', reason: 'Shopify serves the shop.' },
+      { code: 'CB_PAGE_BROWSER_RENDERED', pages: '/thanks/', reason: 'Short on purpose.' },
+    ],
+  },
+} satisfies ContentbitConfigInput
+```
+
+`severity` gives a code another severity, or `off`. An `ignore` entry ignores
+its codes on some `pages`, in some `files`, or about some `targets`, such as a
+link's URL. [Check fields](/docs/reference/configuration#check-fields) lists
+every field.
+
+The report ends with the number of findings ignored, and `--json` gives it as
+`summary.ignored`. An ignore entry that matches no finding is a
+`CB_CONFIG_IGNORE_UNUSED` warning, so stale entries show. A template finding
+keeps the pages the settings leave, and counts once. `--strict` fails on the
+warnings left, and `context`, `adopt` and Studio leave out the same findings.
+
 ## Notices
 
 `check` writes a notice to stderr in three cases:
@@ -127,7 +161,7 @@ run. Without a build, the Markdown checks report them.
 - No build folder was found. Only the Markdown checks ran, and the notice names
   the build command when `package.json` shows Astro, Next.js, or Eleventy.
 - Markdown files changed after the build. The notice gives their number and
-  asks you to rebuild. Every built-page finding at those files or on their
+  asks you to rebuild. Every built-page error at those files or on their
   pages becomes a warning, since a rebuild may clear it. Drafts don't count.
 - No Markdown file has a built page. The notice points to
   [`contentbit adopt`](/docs/guides/adoption), which proposes the page routes
@@ -158,7 +192,7 @@ every path relative to the project root. For the blog above, without its
   "schemaVersion": "contentbit.site-check.v1",
   "input": { "kind": "folder", "path": "dist" },
   "origin": { "url": "https://bakery.example", "source": "canonicals" },
-  "summary": { "pages": 5, "errors": 2, "warnings": 2 },
+  "summary": { "pages": 5, "errors": 2, "warnings": 2, "ignored": 0 },
   "findings": [
     {
       "code": "CB_LINK_PAGE_MISSING",
@@ -190,7 +224,7 @@ every path relative to the project root. For the blog above, without its
         "kind": "source",
         "file": "content/blog/proofing.md",
         "line": 15,
-        "column": 44,
+        "column": 58,
         "page": "/blog/proofing/"
       }
     }
@@ -219,7 +253,8 @@ the page path, `source` with the document's `file` and `line`, or `template`
 with every page it affects and an `occurrences` entry for each.
 `content.findings` holds the Markdown findings, `content.attached` counts the
 Markdown files with a built page, and `content` is absent when no Markdown was
-read. `pages` lists every built page with its `path`, its `file`
+read. `configFindings` holds the findings about the `check` settings, and is
+absent when there are none. `pages` lists every built page with its `path`, its `file`
 in the build, and its `source` document when routes give it one.
 `staleSources` lists the Markdown files that changed after the build. Without
 a build, `input` has `kind` `none` and the folders `check` searched, and

@@ -10,30 +10,38 @@ import {
   type DiscoveredContentPageFacts,
   type LinkResolveMode,
 } from '@contentbit/core'
-import type { BuiltSite } from '@contentbit/built-site'
+import { isUnpublished, type BuiltSite } from '@contentbit/built-site'
 import {
   buildCommand,
+  checkedMarkdownFindings,
   buildFolders,
-  detectBuildFolder,
   findBuildFolder,
   readBuild,
 } from '@contentbit/project'
 
 import { CliError, type Io } from '../run.js'
 
-import { color, displayPath, formatRows, section } from '../cli-format.js'
+import {
+  color,
+  displayPath,
+  formatFinding,
+  formatRows,
+  reportJson,
+  section,
+} from '../cli-format.js'
 import { resolveContentCommandConfig } from '../command-config.js'
 import { loadContentProject, withCliErrors } from '../content-project.js'
 import {
+  configFile,
+  contentConfig,
   linksConfig,
   proposePageRoutes,
   siteBuildConfig,
-  singleQuoted,
   type PageRouteProposal,
   type RouteFile,
 } from './adopt-routes.js'
+import { findMarkdown } from './find-markdown.js'
 
-const DEFAULT_ADOPT_GLOBS = ['content/**/*.{md,mdx}']
 const ADOPTION_SCHEMA_VERSION = 'contentbit.adoption.v1'
 
 export interface AdoptCommandInput {
@@ -41,7 +49,6 @@ export interface AdoptCommandInput {
   build?: string
   registry?: string
   noGenericBlocks?: boolean
-  dryRun?: boolean
   json?: boolean
 }
 
@@ -94,7 +101,7 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
     startDir,
   )
   const root = config.cwd ?? startDir
-  const globs = config.globs.length > 0 ? config.globs : DEFAULT_ADOPT_GLOBS
+  const globs = config.globs.length > 0 ? config.globs : (await findMarkdown(root)).globs
   const project = await loadContentProject({
     cmd: 'adopt',
     positionals: globs,
@@ -109,16 +116,29 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
     config.site,
   )
   if (project.files.length === 0 && buildPath === undefined) {
-    throw new CliError(2, `adopt: no files matched ${globs.join(' ')}`)
+    throw new CliError(
+      2,
+      globs.length === 0
+        ? 'adopt: no Markdown files in the project, and no build folder. Build the site first, or pass globs: contentbit adopt "docs/**/*.md"'
+        : `adopt: no files matched ${globs.join(' ')}`,
+    )
   }
   const site =
-    buildPath === undefined ? undefined : await withCliErrors(() => readBuild('adopt', buildPath))
+    buildPath === undefined
+      ? undefined
+      : await withCliErrors(() => readBuild('adopt', buildPath, root))
   const frontmatters = project.scan.files.map((file) => file.frontmatter)
   const linkResolve = inferLinkResolution(frontmatters)
   // Re-run the shared scan with the strategy we just inferred. This avoids
   // treating legitimate localized slugs as duplicates in the adoption report.
+  const publishing = {
+    draftField: config.site?.draftField,
+    dateField: config.site?.dateField,
+    now: new Date(),
+  }
   const scan = scanContentProject(project.sources, project.registry, {
     linkOptions: { resolve: linkResolve },
+    isUnpublished: ({ frontmatter }) => isUnpublished(frontmatter, publishing),
   })
   const linkOptions = config.resolveLinkOptions()
   const pageRoutes = await pageRoutesReport(
@@ -133,14 +153,19 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
   const report = createAdoptionReport(
     globs,
     project.files.length,
-    scan.findings,
+    await checkedMarkdownFindings({ ...project, scan, linkOptions }, site, {
+      root,
+      blocks: config.blocks,
+      check: config.check,
+      site: config.site,
+    }),
     scan.files,
     root,
     pageRoutes,
-    site && site.root !== detectBuildFolder(root) ? fromRoot(root, site.root) : undefined,
+    site && fromRoot(root, site.root),
   )
 
-  if (input.json) io.stdout(JSON.stringify(report, null, 2))
+  if (input.json) io.stdout(reportJson(report, root, site?.root))
   else io.stdout(formatAdoptionReport(report))
   return 0
 }
@@ -161,7 +186,12 @@ async function pageRoutesReport(
   }
   const build = { path: fromRoot(root, site.root), pages: site.pages.length }
   if (files.length === 0) {
-    return { build, ...none, reason: 'No Markdown files to attach to the built pages.' }
+    return {
+      build,
+      ...none,
+      reason:
+        'No Markdown files to attach to the built pages. Pass globs when the Markdown is outside the project or in a build folder: contentbit adopt "docs/**/*.md"',
+    }
   }
   const proposal = proposePageRoutes(site, files, { root, defaultLocale })
   return {
@@ -215,7 +245,7 @@ function createAdoptionReport(
     findings,
     proposals: {
       contentbitConfig,
-      frontmatter: frontmatterProposals(scannedFiles, discovery.pages),
+      frontmatter: frontmatterProposals(scannedFiles, discovery.pages, root),
       ...(seoConfig ? { seoConfig } : {}),
     },
   }
@@ -301,20 +331,18 @@ function primaryKeyword(frontmatter: Record<string, unknown>): string | undefine
   return stringValue((keywords as Record<string, unknown>).primary)
 }
 
+/** A title for each file whose frontmatter has none, so check can compare it with the title its
+ * built page serves. Page routes attach a file by its path, so no file needs a slug. */
 function frontmatterProposals(
   files: ContentProjectFileScan[],
   pages: DiscoveredContentProjectPage[],
+  root: string,
 ): AdoptionReport['proposals']['frontmatter'] {
   const proposals: AdoptionReport['proposals']['frontmatter'] = []
   for (const file of files) {
     const discovered = pages.find((page) => page.sourcePath === file.path)?.facts
-    if (!discovered) continue
-    const add: Record<string, string> = {}
-    if (!stringValue(file.frontmatter.slug)) add.slug = discovered.slug.value
-    if (!stringValue(file.frontmatter.title)) {
-      add.title = discovered.title.value
-    }
-    if (Object.keys(add).length > 0) proposals.push({ path: file.path, add })
+    if (!discovered || stringValue(file.frontmatter.title)) continue
+    proposals.push({ path: fromRoot(root, file.path), add: { title: discovered.title.value } })
   }
   return proposals
 }
@@ -329,19 +357,11 @@ function contentbitConfigProposal(
   pageRoutes: PageRoutesReport,
   build: string | undefined,
 ): string {
-  const content =
-    globs.length === 1 ? singleQuoted(globs[0]) : `[${globs.map(singleQuoted).join(', ')}]`
-  const fields = [
-    `  content: ${content},`,
+  return configFile([
+    ...contentConfig(globs),
     ...linksConfig({ resolve, ...pageRoutes }),
     ...(build === undefined ? [] : siteBuildConfig(build)),
-  ]
-  return `import { defineContentConfig } from '@contentbit/core'
-
-export default defineContentConfig({
-${fields.join('\n')}
-})
-`
+  ])
 }
 
 function seoConfigProposal(contracts: ContractProposal[]): string {
@@ -396,6 +416,10 @@ function formatAdoptionReport(report: AdoptionReport): string {
     section('Inferred Link Strategy'),
     `  ${report.inferred.links.resolve}`,
   ]
+  if (report.findings.length > 0) {
+    lines.push('', section('Markdown Findings'))
+    report.findings.forEach((finding, index) => lines.push(...formatFinding(index + 1, finding)))
+  }
   lines.push('', ...formatPageRoutes(report.pageRoutes))
   if (report.localeCoverage.length > 0) {
     lines.push('', section('Locale Coverage'))

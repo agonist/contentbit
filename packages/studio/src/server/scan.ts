@@ -11,6 +11,7 @@ import { basename } from 'node:path'
 import { renderStudioPreview } from './preview.js'
 import { loadSiteOrJoinInFlight, pagesByFile } from './site.js'
 import type {
+  AgentGuidanceFinding,
   StudioDocument,
   StudioFileSummary,
   StudioFinding,
@@ -22,6 +23,7 @@ import type {
 
 interface ScanContext {
   files: string[]
+  agentGuidanceFindings: AgentGuidanceFinding[]
   scan?: ContentProjectScan
   findings: StudioFinding[]
   summaries: StudioFileSummary[]
@@ -50,8 +52,7 @@ export async function scanProject(options: StudioOptions): Promise<StudioProject
     }
   }
 
-  const agentGuidanceFindings =
-    context.files.length === 0 ? [] : ((await options.agentGuidanceFindings?.(context.files)) ?? [])
+  const { agentGuidanceFindings } = context
   const summary = summarize([...context.findings, ...agentGuidanceFindings])
   return {
     root: options.cwd ?? process.cwd(),
@@ -161,6 +162,7 @@ async function scanContext(options: StudioOptions): Promise<ScanContext> {
   )
   return {
     files,
+    agentGuidanceFindings: loaded.agentFindings,
     scan,
     findings,
     summaries,

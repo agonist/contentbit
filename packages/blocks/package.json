@@ -1,12 +1,14 @@
 {
   "name": "@contentbit/blocks",
   "version": "1.0.0",
-  "description": "The generic block pack for Content Blocks: callout, steps, comparison, tabs, faq, and more.",
+  "description": "Generic typed Markdown blocks for contentbit: callout, steps, comparison, tabs, faq, and more.",
   "keywords": [
     "components",
-    "content-blocks",
-    "llm",
-    "markdown"
+    "contentbit",
+    "directives",
+    "faq",
+    "markdown",
+    "seo"
   ],
   "homepage": "https://contentbit.dev",
   "bugs": "https://github.com/agonist/contentbit/issues",

@@ -27,7 +27,7 @@ import {
 } from '../cli-format.js'
 import type { LinkOptionValues } from '../link-options.js'
 import { loadSite, ORIGIN_SOURCES } from '../load-site.js'
-import { skillDriftFindings } from './skill-drift.js'
+import { loadContentbitConfig } from '../project-config.js'
 
 export interface CheckCommandInput extends LinkOptionValues {
   target?: string
@@ -64,9 +64,10 @@ export async function checkCommand(input: CheckCommandInput, io: Io): Promise<nu
   if (input.watch && input.json) {
     throw new CliError(2, 'check: --watch cannot be combined with --json.')
   }
+  const target = input.target === undefined ? undefined : resolve(input.target)
   const settings: CheckSettings = {
-    startDir: process.cwd(),
-    target: input.target === undefined ? undefined : resolve(input.target),
+    startDir: await configStart(target),
+    target,
     origin: input.origin,
   }
   const first = await checkOnce(input, settings, io)
@@ -93,7 +94,7 @@ async function checkOnce(
     )
   }
 
-  const check = await siteCheck(loaded, skillDriftFindings)
+  const check = siteCheck(loaded)
   io.stdout(input.json ? reportJson(check, root, site?.root) : formatCheck(check))
   if (!site) {
     io.stderr(
@@ -123,6 +124,12 @@ async function checkOnce(
     exitCode: failed ? 1 : 0,
     folders: [...contentFolders(markdown?.files ?? []), ...(site ? [site.root] : [])],
   }
+}
+
+/** A folder passed to check belongs to the project around it, as from a monorepo root, so that
+ * project's config wins over the current directory's when it has one. */
+async function configStart(target: string | undefined): Promise<string> {
+  return target !== undefined && (await loadContentbitConfig(target)) ? target : process.cwd()
 }
 
 function watchCheck(rerun: () => Promise<CheckRun>, folders: string[], io: Io): Promise<number> {
@@ -205,7 +212,7 @@ function contentFolders(files: string[]): string[] {
 }
 
 function formatCheck(check: SiteCheck): string {
-  const { input, origin, findings, content, summary } = check
+  const { input, origin, findings, content, configFindings, summary } = check
   const lines = [section('contentbit check'), '']
   lines.push(
     ...formatRows([
@@ -241,6 +248,10 @@ function formatCheck(check: SiteCheck): string {
     lines.push('', section('Markdown findings'))
     content.findings.forEach((finding, index) => lines.push(...formatFinding(index + 1, finding)))
   }
+  if (configFindings) {
+    lines.push('', section('Config findings'))
+    configFindings.forEach((finding, index) => lines.push(...formatFinding(index + 1, finding)))
+  }
   lines.push('')
   lines.push(
     ...formatRows([
@@ -250,6 +261,14 @@ function formatCheck(check: SiteCheck): string {
         value: summary.warnings,
         tone: summary.warnings > 0 ? 'warning' : 'success',
       },
+      ...(summary.ignored > 0
+        ? [
+            {
+              label: 'Ignored',
+              value: `${plural(summary.ignored, 'finding')}, by check.severity and check.ignore`,
+            },
+          ]
+        : []),
     ]),
   )
   return lines.join('\n')
@@ -264,7 +283,7 @@ function formatSiteFindings(findings: SiteFinding[]): string[] {
     else groups.set(key, [finding])
   }
   const codes = Object.keys(DEFAULT_SEVERITY_BY_CODE) as SiteFindingCode[]
-  const ordered = (['error', 'warning'] as const).flatMap((severity) =>
+  const ordered = (['error', 'warning', 'info'] as const).flatMap((severity) =>
     codes.map((code) => ({ severity, code })),
   )
 

@@ -586,8 +586,8 @@ test('an --origin that is not an absolute http or https URL is an input error', 
   expect(err).toContain('--origin must be an absolute http or https URL')
 })
 
-test('detection takes the first of dist/client, dist, out, build and public with an index.html', async () => {
-  const folders = ['dist/client', 'dist', 'out', 'build', 'public']
+test('detection takes the first of dist/client, dist, out, build, _site and public with an index.html', async () => {
+  const folders = ['dist/client', 'dist', 'out', 'build', '_site', 'public']
   const root = await project(
     Object.fromEntries(folders.map((folder) => [`${folder}/index.html`, page()])),
   )
@@ -604,7 +604,23 @@ test('detection takes the first of dist/client, dist, out, build and public with
   const { code, err } = await check(root)
   expect(code).toBe(2)
   expect(err).toContain('check: nothing to check.')
-  expect(err).toContain('No build folder in dist/client, dist, out, build or public')
+  expect(err).toContain('No build folder in dist/client, dist, out, build, _site or public')
+})
+
+test.each([
+  ['@11ty/eleventy', '_site'],
+  ['next', 'out'],
+  ['astro', 'dist'],
+])('detection looks first where %s writes its build, %s', async (dependency, folder) => {
+  const root = await project({
+    'package.json': JSON.stringify({ devDependencies: { [dependency]: '1.0.0' } }),
+    'dist/client/index.html': page(),
+    [`${folder}/index.html`]: page(),
+  })
+
+  const { code, out } = await check(root, ['--json'])
+  expect(code).toBe(0)
+  expect(JSON.parse(out).input).toEqual({ kind: 'folder', path: folder })
 })
 
 test.each(['http://localhost:4321', 'https://example.com/'])(
@@ -623,7 +639,9 @@ test('a target that does not exist or is not a folder is an input error naming i
 
   const missing = await check(root, ['missing-build'])
   expect(missing.code).toBe(2)
-  expect(missing.err).toBe('check: build folder not found: missing-build')
+  expect(missing.err).toBe(
+    "check: the build folder missing-build does not exist. Build the site with your site's build command first, or set site.build in contentbit.config.ts to the folder its build writes.",
+  )
 
   const file = await check(root, ['notes.txt'])
   expect(file.code).toBe(2)
@@ -646,8 +664,76 @@ test('site.build resolves against the config file, not the current directory', a
   })
   const { code: missingCode, err } = await check(missing)
   expect(missingCode).toBe(2)
-  expect(err).toBe('check: build folder not found: gone')
+  expect(err).toBe(
+    "check: the build folder gone does not exist. Build the site with your site's build command first, or set site.build in contentbit.config.ts to the folder its build writes.",
+  )
 })
+
+test('a folder passed from a monorepo root is checked with the config of the app around it', async () => {
+  const root = await project({
+    'package.json': JSON.stringify({ private: true }),
+    'apps/web/package.json': '{}',
+    'apps/web/contentbit.config.mjs': `export default { content: 'content/*.md', links: { routes: { content: '/{path}' } } }`,
+    'apps/web/content/post.md': '# Post\n\nA [missing page](/gone/).\n',
+    'apps/web/out/index.html': page(),
+    'apps/web/out/post/index.html': page(
+      'https://example.com/post/',
+      '<h1>Post</h1><p>A <a href="/gone/">missing page</a>.</p>',
+    ),
+  })
+
+  const { code, out } = await check(root, ['apps/web/out'])
+  expect(code).toBe(1)
+  expect(out).toMatch(/Markdown\s+1 file/)
+  expect(out).toContain('apps/web/content/post.md:3:18  The link /gone/ points to no built page')
+})
+
+test('a configured build folder that holds no HTML page fails, and says how to build it', async () => {
+  const root = await project({
+    'package.json': JSON.stringify({ dependencies: { astro: '^5.0.0' } }),
+    'contentbit.config.mjs': `export default { content: 'content/*.md', site: { build: 'dist' } }`,
+    'content/post.md': '# Post\n',
+    'dist/_astro/app.js': '',
+  })
+
+  const { code, out, err } = await check(root)
+  expect(code).toBe(2)
+  expect(out).toBe('')
+  expect(err).toBe(
+    'check: the build folder dist holds no HTML page. Build the site with astro build first, or set site.build in contentbit.config.ts to the folder its build writes.',
+  )
+})
+
+test.each([
+  [
+    'next',
+    'next.config.mjs',
+    'export default { reactStrictMode: true }',
+    "Set output: 'export' in next.config",
+  ],
+  [
+    '@tanstack/react-start',
+    'vite.config.ts',
+    'export default defineConfig({ plugins: [tanstackStart()] })',
+    'Turn on prerendering in vite.config',
+  ],
+])(
+  'on a server-rendered %s site, a missing build folder fails and names the fix',
+  async (dependency, configFile, config, fix) => {
+    const root = await project({
+      'package.json': JSON.stringify({ dependencies: { [dependency]: '1.0.0' } }),
+      [configFile]: config,
+      'contentbit.config.mjs': `export default { content: 'content/*.md', site: { build: 'out' } }`,
+      'content/post.md': '# Post\n',
+    })
+
+    const { code, err } = await check(root)
+    expect(code).toBe(2)
+    expect(err).toContain('check: the build folder out does not exist.')
+    expect(err).toContain('renders this site on a server')
+    expect(err).toContain(fix)
+  },
+)
 
 test('without a build, the Markdown checks run alone and a notice names the build command', async () => {
   const root = await project({
@@ -675,7 +761,7 @@ test('without a build, the Markdown checks run alone and a notice names the buil
   expect(result).toMatchObject({
     input: {
       kind: 'none',
-      searched: ['dist/client', 'dist', 'out', 'build', 'public'],
+      searched: ['dist', 'dist/client', 'out', 'build', '_site', 'public'],
     },
     summary: { pages: 0, errors: 1, warnings: 1 },
     pages: [],
@@ -878,6 +964,154 @@ test('a Claude Code skill older than the one the CLI ships is a warning', async 
   expect(out).toContain('contentbit-author skill is stale')
   expect(out).toContain('Re-run contentbit agents')
   expect((await check(root, ['--strict'])).code).toBe(1)
+})
+
+const withCheckSettings = (settings: string, content = "'content/*.md'") =>
+  `export default { content: ${content}, links: { routes: { content: '/{path}/' } }, check: ${settings} }`
+
+const navSite = {
+  'content/a.md': '---\ntitle: Page a\n---\n\nSee the [old menu](/old-menu/).\n',
+  'content/legal.md': '---\ntitle: Legal\n---\n\n# Legal\n\n#### Article 1\n\nText.\n',
+  'dist/index.html':
+    '<html lang="en"><head><title>Home</title><meta name="description" content="Home."><link rel="canonical" href="https://example.com/"><link rel="alternate" hreflang="en" href="https://example.com/"><link rel="alternate" hreflang="fr" href="https://example.com/fr/"></head><body><h1>Home</h1></body></html>',
+  'dist/fr/index.html':
+    '<html lang="fr"><head><title>Accueil</title><meta name="description" content="Accueil."><link rel="canonical" href="https://example.com/fr/"><link rel="alternate" hreflang="en" href="https://example.com/"><link rel="alternate" hreflang="fr" href="https://example.com/fr/"></head><body><h1>Accueil</h1></body></html>',
+  ...Object.fromEntries(
+    ['a', 'b', 'c'].map((name) => [
+      `dist/${name}/index.html`,
+      `<title>Page ${name}</title><meta name="description" content="Page ${name}."><link rel="canonical" href="https://example.com/${name}/"><nav><a class="nav" href="/shop/">Shop</a></nav><main><h1>Page ${name}</h1>${name === 'a' ? '<p>See the <a href="/old-menu/">old menu</a>.</p>' : ''}</main>`,
+    ]),
+  ),
+  'dist/legal/index.html':
+    '<title>Legal</title><link rel="canonical" href="https://example.com/legal/"><main><h1>Legal</h1><h4>Article 1</h4><p>Text.</p></main>',
+}
+
+test('check.severity gives a code another severity or turns it off, and the report counts what it ignored', async () => {
+  const root = await project({ ...navSite, 'contentbit.config.mjs': withCheckSettings('{}') })
+  const before = JSON.parse((await check(root, ['--json'])).out)
+  expect(before.summary).toEqual({ pages: 6, errors: 2, warnings: 3, ignored: 0 })
+
+  await writeFile(
+    join(root, 'contentbit.config.mjs'),
+    withCheckSettings(
+      "{ severity: { CB_SITE_HREFLANG_X_DEFAULT_MISSING: 'off', CB_PAGE_DESCRIPTION_MISSING: 'error', CB_HEADING_LEVEL_SKIPPED: 'info' } }",
+    ),
+  )
+  const { code, out } = await check(root)
+  expect(code).toBe(1)
+  expect(out).not.toContain('CB_SITE_HREFLANG_X_DEFAULT_MISSING')
+  expect(out).toContain('error CB_PAGE_DESCRIPTION_MISSING  1 finding on 1 page')
+  expect(out).toContain('1. info integrity CB_HEADING_LEVEL_SKIPPED')
+  expect(out).toMatch(
+    /Errors\s+3\n\s+Warnings\s+0\n\s+Ignored\s+1 finding, by check\.severity and check\.ignore/,
+  )
+  const after = JSON.parse((await check(root, ['--json'])).out)
+  expect(after.summary).toEqual({ pages: 6, errors: 3, warnings: 0, ignored: 1 })
+  expect(
+    after.findings.find(({ code }: { code: string }) => code === 'CB_PAGE_DESCRIPTION_MISSING'),
+  ).toMatchObject({ severity: 'error' })
+})
+
+test('--strict fails on the warnings left after the check settings, so a code set to info never fails it', async () => {
+  const root = await project({
+    ...navSite,
+    'contentbit.config.mjs': withCheckSettings(
+      "{ severity: { CB_LINK_PAGE_MISSING: 'off', CB_SITE_HREFLANG_X_DEFAULT_MISSING: 'info', CB_PAGE_DESCRIPTION_MISSING: 'info', CB_HEADING_LEVEL_SKIPPED: 'info' } }",
+    ),
+  })
+
+  const { code, out } = await check(root, ['--strict'])
+  expect(code).toBe(0)
+  expect(out).toContain('info CB_SITE_HREFLANG_X_DEFAULT_MISSING  link[rel=alternate] on 2 pages')
+  expect(out).toMatch(/Errors\s+0\n\s+Warnings\s+0\n\s+Ignored\s+2 findings/)
+})
+
+test('an ignore entry matches findings by page, Markdown file or target, and a template finding keeps the pages left', async () => {
+  const root = await project({
+    ...navSite,
+    'contentbit.config.mjs': withCheckSettings(`{ ignore: [
+      { code: 'CB_LINK_PAGE_MISSING', pages: ['/a', '/b/'], reason: 'Old pages.' },
+      { code: ['CB_HEADING_LEVEL_SKIPPED'], files: 'content/legal.*' },
+    ] }`),
+  })
+
+  const { out } = await check(root)
+  expect(out).toContain('error CB_LINK_PAGE_MISSING  1 finding on 1 page')
+  expect(out).toContain('/c/  The link /shop/ points to no built page')
+  expect(out).not.toContain('nav a.nav on')
+  expect(out).not.toContain('CB_HEADING_LEVEL_SKIPPED')
+  // The ignored nav links on /a/ and /b/ count once, as the template finding check would report.
+  expect(JSON.parse((await check(root, ['--json'])).out).summary).toMatchObject({
+    errors: 1,
+    ignored: 3,
+  })
+
+  await writeFile(
+    join(root, 'contentbit.config.mjs'),
+    withCheckSettings(
+      "{ ignore: [{ code: 'CB_LINK_PAGE_MISSING', targets: ['/shop/**', '/old-menu'] }] }",
+    ),
+  )
+  const byTarget = JSON.parse((await check(root, ['--json'])).out)
+  expect(byTarget.findings.map(({ code }: { code: string }) => code)).not.toContain(
+    'CB_LINK_PAGE_MISSING',
+  )
+  expect(byTarget.summary).toMatchObject({ errors: 0, ignored: 2 })
+})
+
+test('an ignore entry that matches no finding is a warning at the config, which --strict fails on', async () => {
+  const root = await project({
+    ...navSite,
+    'contentbit.config.mjs': withCheckSettings(`{
+      severity: { CB_LINK_PAGE_MISSING: 'off', CB_SITE_HREFLANG_X_DEFAULT_MISSING: 'off', CB_PAGE_DESCRIPTION_MISSING: 'off', CB_HEADING_LEVEL_SKIPPED: 'off' },
+      ignore: [{ code: 'CB_PAGE_TITLE_DUPLICATE', pages: '/fr/**', reason: 'The French pages once shared a title.' }],
+    }`),
+  })
+
+  const { code, out } = await check(root)
+  expect(code).toBe(0)
+  expect(out).toContain(
+    [
+      'Config findings',
+      '  1. warning config CB_CONFIG_IGNORE_UNUSED',
+      '     at contentbit.config.mjs',
+      '     check.ignore[0] matches no finding: CB_PAGE_TITLE_DUPLICATE on pages /fr/**. Its reason: The French pages once shared a title.',
+    ].join('\n'),
+  )
+  expect(out).toMatch(/Warnings\s+1/)
+  expect((await check(root, ['--strict'])).code).toBe(1)
+  const report = JSON.parse((await check(root, ['--json'])).out)
+  expect(report.configFindings).toEqual([
+    expect.objectContaining({
+      code: 'CB_CONFIG_IGNORE_UNUSED',
+      severity: 'warning',
+      file: 'contentbit.config.mjs',
+    }),
+  ])
+
+  await rm(join(root, 'dist'), { recursive: true })
+  const withoutBuild = await check(root)
+  expect(withoutBuild.out).not.toContain('CB_CONFIG_IGNORE_UNUSED')
+})
+
+test('an unknown finding code or field in the check settings is a config error that names the closest one', async () => {
+  const root = await project({
+    ...navSite,
+    'contentbit.config.mjs': withCheckSettings("{ severity: { CB_PAGE_TITLE_MISING: 'off' } }"),
+  })
+  const code = await check(root)
+  expect(code.code).toBe(2)
+  expect(code.err).toMatch(
+    /^Contentbit config "check.severity" names CB_PAGE_TITLE_MISING, which is not a finding code: .*contentbit\.config\.mjs\. Did you mean CB_PAGE_TITLE_MISSING\?$/,
+  )
+
+  await writeFile(
+    join(root, 'contentbit.config.mjs'),
+    withCheckSettings("{ ignore: [{ code: 'CB_LINK_PAGE_MISSING', page: '/shop/' }] }"),
+  )
+  const field = await check(root)
+  expect(field.code).toBe(2)
+  expect(field.err).toMatch(/"check.ignore\[0\]" has no field "page": .*\. Did you mean "pages"\?$/)
 })
 
 test('--watch cannot be combined with --json', async () => {

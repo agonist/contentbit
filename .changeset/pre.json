@@ -1,0 +1,18 @@
+{
+  "mode": "pre",
+  "tag": "next",
+  "initialVersions": {
+    "@contentbit/astro": "1.0.0",
+    "@contentbit/blocks": "1.0.0",
+    "@contentbit/built-site": "0.0.0",
+    "contentbit": "1.0.0",
+    "@contentbit/core": "1.0.0",
+    "@contentbit/project": "0.6.0",
+    "@contentbit/react": "1.0.0",
+    "@contentbit/studio": "1.0.0",
+    "@contentbit/registry-src": "0.0.1",
+    "@contentbit/site": "0.0.1",
+    "@contentbit/video": "0.0.0"
+  },
+  "changesets": []
+}

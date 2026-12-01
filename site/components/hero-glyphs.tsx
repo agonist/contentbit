@@ -7,7 +7,7 @@ const ENTROPY = ':|{}-=".a~e*r+t%n?o/s<i>'
 const TARGET_LINES = [
   'contentbit check',
   'error CB_LINK_ANCHOR_MISSING',
-  '  content/blog/proofing.md:15:44',
+  '  content/blog/proofing.md:16:53',
   '',
   'contentbit context /blog/shaping/',
   '- h2 Preshape #preshape, 31 words',
