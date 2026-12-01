@@ -1,6 +1,6 @@
 {
   "name": "contentbit",
-  "version": "1.0.0",
+  "version": "2.0.0-next.0",
   "description": "An SEO content check for agents: report SEO and link problems on a site's built pages and Markdown before deploy, and give agents each page's context.",
   "keywords": [
     "agents",

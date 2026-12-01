@@ -1,5 +1,79 @@
 # contentbit
 
+## 2.0.0-next.0
+
+### Major Changes
+
+- e94065e: `contentbit check` replaces `contentbit doctor`. It reads the built pages in a site's build folder, and the Markdown files that `content` in the Contentbit config lists, and reports SEO and link problems before you deploy.
+
+  On the built pages, `check` reports a missing or duplicate title, meta description or h1, a canonical URL that is missing or points to another page, another origin or no built page, an image without alt text, JSON-LD that does not parse, and content that renders only in the browser. It checks every internal link, the hreflang alternates and the sitemap. When `links.routes` attaches a Markdown source document to its built page, a finding that the document causes points at its line. `check` then also warns when the page's title or meta description does not contain the frontmatter's, and reports a document whose route has no built page. A problem that the layout causes on several pages is one template finding that names the element. `check` skips drafts and documents dated after today. When the build is older than some Markdown files, it asks for a rebuild and reports their errors as warnings.
+
+  The Contentbit config gains two sections. `site` names the build folder, the public origin, and the frontmatter fields that mark drafts and publication dates. `check` sets the severity of a finding code, or turns the code off, and ignores a code's findings on some pages, files or targets. `content` is optional, so a site without Markdown can have a config. `links.prefixDefaultLocale: false` describes a site that serves its default locale without a locale prefix.
+
+  Breaking changes:
+
+  - `contentbit doctor` exits 2 and names `check`. `doctor --strict-warnings` is `check --strict`. `check` keeps `--strict-seo`, `--watch`, `--json`, `--seo-config`, `--no-seo`, `--key-field`, `--slug-field`, `--locale-field` and `--default-locale`.
+  - `check` takes a build folder as its argument, not content globs. It reads Markdown only from `content` in the Contentbit config, not from a `content:doctor` script. Build the site before `check` runs, in CI too. Without a build folder, `check` runs the Markdown checks alone and says so. A build folder that you pass or that `site.build` names must exist and hold an HTML page, or `check` exits 2.
+  - `check` has no `--registry` or `--no-generic-blocks`. It reports block findings only when the config names a `registry` or sets `genericBlocks: true`.
+  - `check` has no `--link-resolve`, and reports no frontmatter link finding, such as `CB_LINK_ORPHAN`, `CB_LINK_UNRESOLVED` or `CB_KEY_DUPLICATE`. `validate` still reports them.
+  - `check` has no `--min-section-words`, and nothing reports `CB_THIN_SECTION` or `CB_BLOCKLESS_DOCUMENT` any more.
+  - The Markdown checks no longer report `CB_H1_MISSING`, `CB_INTERNAL_URL_UNRESOLVED` or `CB_MARKDOWN_ANCHOR_UNRESOLVED`, which guessed at the built page. `check` reports `CB_PAGE_H1_MISSING`, `CB_LINK_PAGE_MISSING` and `CB_LINK_ANCHOR_MISSING` from the built pages instead, and the two link findings are errors. A run with no build checks no internal URL or `#anchor` link in Markdown.
+  - With a build folder, `check` reports `CB_PAGE_TITLE_DUPLICATE`, `CB_PAGE_DESCRIPTION_DUPLICATE`, `CB_PAGE_H1_MULTIPLE`, `CB_LINK_FILE_MISSING` and `CB_PAGE_IMAGE_ALT_MISSING` from the built pages, in place of the Markdown findings `CB_TITLE_DUPLICATE`, `CB_DESCRIPTION_DUPLICATE`, `CB_H1_MULTIPLE`, `CB_MARKDOWN_LINK_UNRESOLVED` and `CB_IMAGE_ALT_MISSING`.
+  - The SEO config's `requiredLinksTo`, `minOutgoingLinks` and `minIncomingLinks` count content links between built pages. A link in the page's header, nav, aside or footer landmarks does not count, and neither does a frontmatter `linksTo` that the page does not render. A `header` or `footer` inside `main`, an `article` or a `section` is content, so its links count. `CB_PAGE_LINK_REQUIRED`, `CB_PAGE_OUTGOING_LINKS_MIN` and `CB_PAGE_INCOMING_LINKS_MIN` replace `CB_SEO_LINK_REQUIRED`, `CB_SEO_OUTGOING_LINKS_MIN` and `CB_SEO_INCOMING_LINKS_MIN`, and a Markdown file with no built page gets none of them.
+  - `check --json` prints a `contentbit.site-check.v1` report. The Markdown findings that `doctor --json` printed in `findings` are in `content.findings`, with the same fields and with paths relative to the project root. The report has no `linkGraph` or `seo` section and no `suggestions` count, and the text report has no repair plan.
+
+- e94065e: `contentbit context` replaces `contentbit links`, `stats`, `snapshot` and `brief`. It prints what an agent needs before it writes or audits a page, read from the built pages.
+
+  `contentbit context <page>` prints the page context: what the built page serves, what its source document declares, the outline of its content with each section's text and word count, every link in and out with its placement, its findings, and its SEO contract. The intro and the sections add up to the page's word count. A link's placement is `layout` in the page's header, nav, aside or footer landmarks and `content` anywhere else. The target is a page path or URL, a Markdown file, or a page key or slug. A key that the SEO config plans before its Markdown file exists prints the planned page's declared facts and the contract of its type. Without a target, `context` prints the site context: every built page with its declared primary keyword and its links in, the primary keywords that several pages declare, the unlinked pages and the template findings. `--json` prints `contentbit.page-context.v1` or `contentbit.site-context.v1`. When the SEO config is invalid, `context` names its problems first.
+
+  Breaking changes:
+
+  - `contentbit links`, `stats`, `snapshot` and `brief` exit 2 and name what replaced them. `context` lists every page's links in and out, gives each page's outline and words, prints the site as JSON with `--json`, and carries a page's SEO brief as its contract.
+  - `context` reads the build folder, as `check` does, so build the site first. It takes `--build`, `--origin`, `--seo-config`, `--no-seo` and `--json`. It reads the registry and the link resolver fields from the Contentbit config, in place of `--registry`, `--no-generic-blocks`, `--link-resolve`, `--key-field`, `--slug-field`, `--locale-field` and `--default-locale`. `snapshot --revision`, `stats --no-validate` and `links --out` have no replacement.
+  - Nothing writes `.contentbit/link-index.json` any more, and `links --fix` has no replacement. An alias in `linksTo` still resolves to its page, and `validate` still reports a target that no page has.
+  - `snapshot` printed a `contentbit.project-snapshot.v1`. `context --json` prints a `contentbit.site-context.v1`, which is a different format.
+  - The page context's `contract` is a `contentbit.seo.brief.v2`, where `brief --json` printed a `contentbit.seo.brief.v1`. It has no `findings`, since the page's findings are in `findings` and `contentFindings`. Its `requiredLinksTo` holds the page type's links only, not the frontmatter `linksTo`, and its `relatedPages` are the pages of the same type. `target` and each related page keep `id`, `source`, `path`, `key`, `slug`, `locale`, `title` and `type`.
+
+- e94065e: `contentbit init` and `contentbit adopt` set a project up for `check` and `context` from its build, and the agent guidance teaches the loop they make. Typed Markdown blocks are opt-in.
+
+  `init` installs `contentbit` and writes the Contentbit config, the `content:check` and `content:context` scripts and the agent guidance. It finds the Markdown and the framework's build folder, such as `dist/client` for Astro with the Node or Cloudflare adapter, and writes `site.build`. When a build exists, the config also gets the `links.routes`, `defaultLocale` and `prefixDefaultLocale` that `adopt` proposes. When you run it again, `init` keeps your files and prints the settings that the config lacks. `init` and `agents` write each file to a temporary file next to it and rename it into place, so a run that stops early leaves no file half-written. When the reader of its output stops early, as in `init | head -4`, any command stops quietly and exits 141. `--ci github` writes a GitHub Actions workflow that builds the site and runs `content:check`. `--claude` installs the Claude Code skills and a `CLAUDE.md` that imports `AGENTS.md`, and in a monorepo adds the import to the root `CLAUDE.md` too. `init` and `check` say when a Next.js, TanStack Start or Astro site renders its pages on a server, and how to fix it.
+
+  `adopt` proposes `links.routes` from the build folder, or from `--build <folder>`. For each content directory it keeps the URL pattern under which the most files reach a built page. It also proposes `site.build`, `defaultLocale` and `prefixDefaultLocale`, and `--json` carries the routes as `pageRoutes`.
+
+  `contentbit agents` and `init` write guidance for one loop: check, read the page context, fix the source, rebuild, and check again, with the project's own scripts and package manager. The `contentbit-author` and `contentbit-audit` skills are version 10. The guidance mentions typed blocks only when the config names a `registry`, and `agents --check` reports it as stale when the scripts or the package manager change.
+
+  Breaking changes:
+
+  - `init` installs only `contentbit`. `init --blocks` sets up what 1.x `init` set up by default: the block registry, a renderer, Studio, the block guide and the example content. `--target`, `--md`, `--no-page` and `--no-styled` need `--blocks`.
+  - The `content:check` script that `init` writes runs `contentbit check`, not `contentbit validate`. `init` keeps an existing `content:check` script and prints a note, and writes no `content:links` or `content:doctor` script. Remove the scripts that run removed commands.
+  - `adopt` has no `--dry-run`, which did nothing, since `adopt` changes no file. It proposes a frontmatter `title` only where one is missing, and no `slug`. `adopt --json` prints a `contentbit.adoption.v2`, where 1.x printed a `contentbit.adoption.v1`. Its finding and proposal paths are relative to the project root, and it has no `dryRun` field.
+  - The agent guidance that 1.x installed tells agents to run removed commands. Run `contentbit agents` to replace it. `check` warns with `CB_SKILL_DRIFT` while an installed skill is older than version 10.
+
+- e94065e: Studio shows the site the way `check` and `context` see it. It opens on the built pages: the build, the origin, the counts that `check` gives, and every page with its source file, words, links in by placement and findings. A page opens its page context, template findings have their own view, and a panel shows the check settings and the number of findings they ignore. A document lists the built-page findings that `check` puts at its lines. `contentbit studio` takes `--build` and `--origin`, starts on a build with no Markdown, and stops where `check` would, with the same message. Without `@contentbit/studio` installed, it exits 2 and prints the install command.
+
+  Breaking changes:
+
+  - The Markdown dashboard moves to `/documents`. It has no link graph, and a document lists no frontmatter links or backlinks, since its built page lists the links in and out.
+  - `contentbit studio` has no `--link-resolve` or `--min-section-words`.
+  - `startStudio`, `scanProject` and `scanDocument` take `loadSeo`, a function that reads the SEO config, in place of `seoConfig` and `seoConfigPath`, and take no `minSectionWords`. `scanGraph` and the `StudioGraph` type are removed. A `StudioProject` has no `linkGraph`, and a `StudioDocument` has no `linksTo` or `linkedFrom`.
+
+- f8441ba: An unknown option, such as a flag that 2.0 removed, is a usage error and exits 2 in every command. It exited 1, the code `check` uses for a site with errors, so a CI script that kept a removed flag failed as if the site were broken.
+
+  `check <folder> --seo-config <path>` reads the path from the folder you run it in, as every other flag path. With a build folder of another project, it looked for the path inside that project.
+
+  `check` reports `CB_SKILL_DRIFT` on a site without Markdown too, so a project that only checks its built pages learns that its installed agent skills are out of date.
+
+### Patch Changes
+
+- 5c215db: `contentbit agents` leaves `AGENTS.md` alone when its block is already up to date, and prints `unchanged:` for it. It rewrote the file and printed `updated:` on every run.
+
+  `contentbit adopt` proposes `links.resolve` only when the Markdown files call for another mode than the default.
+
+- Updated dependencies [e94065e]
+- Updated dependencies [e94065e]
+  - @contentbit/core@2.0.0-next.0
+  - @contentbit/blocks@2.0.0-next.0
+
 ## 1.0.0
 
 ### Major Changes

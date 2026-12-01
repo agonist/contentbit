@@ -14,5 +14,14 @@
     "@contentbit/site": "0.0.1",
     "@contentbit/video": "0.0.0"
   },
-  "changesets": []
+  "changesets": [
+    "agents-and-adopt-leftovers",
+    "check-reads-built-pages",
+    "context-for-agents",
+    "core-api",
+    "init-and-adopt-set-up-check",
+    "renderers-move-together",
+    "studio-reads-built-pages",
+    "usage-errors-exit-2"
+  ]
 }

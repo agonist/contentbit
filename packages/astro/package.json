@@ -1,6 +1,6 @@
 {
   "name": "@contentbit/astro",
-  "version": "1.0.0",
+  "version": "2.0.0-next.0",
   "description": "Astro renderer for documents written with contentbit's typed Markdown blocks, with per-block component overrides.",
   "keywords": [
     "astro",
