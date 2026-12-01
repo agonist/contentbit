@@ -84,7 +84,7 @@ async function checkOnce(
     'check',
     {
       ...input,
-      seoConfig: input.seoConfig === undefined ? undefined : resolve(input.seoConfig),
+      seoConfig: input.seoConfig === undefined ? undefined : resolvePath(input.seoConfig),
       build: settings.target,
       origin: settings.origin,
     },
