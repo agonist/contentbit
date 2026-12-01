@@ -11,22 +11,22 @@ Terse by design - each release links its announcement post when there is one.
 ## 2.0.0
 
 - **Check the built pages.** `contentbit check` replaces `contentbit doctor`.
-  It reads the pages a build wrote and the Markdown behind them, and points
-  each finding at a Markdown line, a template element or a page. See
-  [Check a site](/docs/guides/check).
+  It reads the built pages and their Markdown, and points each finding at a
+  Markdown line, a template element or a page. `check.severity` and
+  `check.ignore` tune the findings. See [Check a site](/docs/guides/check).
 - **Page context for agents.** `contentbit context` prints what a built page
   serves, says, and links, or the whole site, and replaces `links`, `stats`,
-  `snapshot`, and `brief`. See
+  `snapshot`, and `brief`. The agent guidance teaches the loop of check,
+  context, fix and rebuild. See
   [Give an agent a page's context](/docs/guides/context).
 - **Set up from the build.** `init` and `adopt` propose the page routes that
   attach Markdown files to built pages, and `init --ci github` writes a
   workflow that runs `check`. See [Run check in CI](/docs/guides/ci).
 - **Typed blocks are opt-in.** `init` installs only `contentbit`, and
   `init --blocks` adds the block registry, a renderer and Studio.
-- **Studio on the built pages.** Studio opens on the built pages and shows
-  each page's context.
+- **Studio on the built pages.** Studio shows each built page's context.
 - **Breaking changes.** [Upgrade from 1.x](/docs/guides/upgrade) lists every
-  breaking change and its migration.
+  breaking change.
 
 ## 1.0.0
 
