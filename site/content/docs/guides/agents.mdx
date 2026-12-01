@@ -123,7 +123,10 @@ Each finding says where to fix it. A finding at a Markdown file and line is
 fixed in that file. A finding on an element across pages, such as
 `nav a on 4 pages`, comes from the layout or a shared component, so the agent
 fixes it once there. A finding on a page path alone has no Markdown file, so
-the fix goes in the template or the data that renders the page.
+the fix goes in the template or the data that renders the page. A finding
+that is there on purpose stays: the agent reports it with a
+[`check.ignore`](/docs/guides/check#ignore-a-finding-or-change-its-severity)
+entry and its reason, and adds the entry only when asked.
 
 Links are ordinary Markdown links, and the agent takes heading ids from the
 target page's context. When the page has an

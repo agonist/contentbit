@@ -7,6 +7,7 @@ contentbit checks the pages that this site's build writes for SEO and link probl
    - A finding on an element across pages, such as `nav a on 6 pages`, comes from the layout or a shared component. Fix it once, in that template.
    - A finding on a page path alone has no Markdown file. Fix the template or the data that renders that page.
    - A link to a missing page or id gets a target that exists, or goes. Write a new page only when you are asked to.
+   - A finding that is there on purpose, such as a page short by design or a link to a path another app serves, stays as it is. Report it with the `check.ignore` entry you propose and its reason, and add the entry only when you are asked to.
 4. **Rebuild and check again.** Rebuild with {{build}}, then run `{{check}}`. Repeat until no error or warning that you can fix remains, and report the ones left. Info findings are suggestions, so leave them unless you are asked to act on them.
 
 Write links as ordinary Markdown links to the page's URL, with `#id` for a heading. The context of the target page lists its heading ids. A contract's link minimums count the links in a page's content, not the links in the header, nav, aside or footer.
