@@ -130,7 +130,9 @@ path that another app serves on the same domain, a page that is short by
 design. Say so in `check` in the config, and keep the CI gate:
 
 ```ts
-export default defineContentConfig({
+import type { ContentbitConfigInput } from 'contentbit'
+
+export default {
   check: {
     severity: { CB_SITE_HREFLANG_X_DEFAULT_MISSING: 'off' },
     ignore: [
@@ -138,7 +140,7 @@ export default defineContentConfig({
       { code: 'CB_PAGE_BROWSER_RENDERED', pages: '/thanks/', reason: 'Short on purpose.' },
     ],
   },
-})
+} satisfies ContentbitConfigInput
 ```
 
 `severity` gives a code another severity, or `off`. An `ignore` entry ignores
