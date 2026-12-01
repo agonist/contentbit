@@ -167,6 +167,11 @@ const NEXT_PAGE = `import { readFile } from 'node:fs/promises'
 
 import { Content } from '../../components/content-blocks'
 
+export const metadata = {
+  title: 'Hello, Content Blocks',
+  description: 'An example page that renders validated Markdown blocks.',
+}
+
 export default async function ExamplePage() {
   const source = await readFile('content/example.md', 'utf8')
   return (

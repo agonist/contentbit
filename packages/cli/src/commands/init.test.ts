@@ -135,12 +135,19 @@ test('tanstack projects get the component and an example route in src/', async (
   )
 })
 
-test('next projects get an app-router page reading the file', async () => {
+test('next projects get an app-router page reading the file, with the title and description check asks for', async () => {
   const dir = await project({ name: 'x', dependencies: { react: '^19.0.0', next: '^16.0.0' } })
   await mkdir(join(dir, 'app'), { recursive: true })
-  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
+  const io = fakeIo()
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
+  expect(io.out.join('\n')).toContain(
+    'found Markdown: none, so init adds example content to content/',
+  )
+  expect(io.out.join('\n')).toContain('Check the built pages and the Markdown')
   const page = await readFile(join(dir, 'app/example/page.tsx'), 'utf8')
   expect(page).toContain('readFile')
+  expect(page).toContain("  title: 'Hello, Content Blocks',")
+  expect(page).toContain('  description: ')
   const component = await readFile(join(dir, 'components/content-blocks.tsx'), 'utf8')
   expect(component).toContain("'use client'")
 })

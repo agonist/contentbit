@@ -173,7 +173,9 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
     : markdown.files
   const site = await setUpSite(cwd, contentFiles)
   const examples = blocks !== undefined && contentFiles.length === 0
-  for (const line of siteSummary(site, configured ? undefined : markdown)) io.stdout(line)
+  for (const line of siteSummary(site, configured ? undefined : markdown, examples)) {
+    io.stdout(line)
+  }
 
   if (existing) {
     const missing = [
@@ -278,7 +280,7 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
         : []),
     ],
     [
-      `Check the built pages${hasMarkdown ? ' and the Markdown' : ''}: ${pm.name} run content:check`,
+      `Check the built pages${hasMarkdown || examples ? ' and the Markdown' : ''}: ${pm.name} run content:check`,
       workflow
         ? `${workflow.path} runs it in CI after the build, on pushes to ${workflow.branch} and on pull requests.`
         : input.ci
@@ -315,6 +317,7 @@ async function existingConfig(cwd: string, io: Io): Promise<LoadedContentbitConf
 function siteSummary(
   { framework, serverRendered, siteBuild, foundBuild, proposal }: SiteSetup,
   markdown: FoundMarkdown | undefined,
+  examples: boolean,
 ): string[] {
   const lines: string[] = []
   if (foundBuild) {
@@ -327,9 +330,11 @@ function siteSummary(
   if (markdown) {
     const count = markdown.files.length
     lines.push(
-      count === 0
-        ? 'found Markdown: none, so check reads the built pages alone'
-        : `found Markdown: ${count} ${count === 1 ? 'file' : 'files'} in ${markdown.globs.join(', ')}`,
+      count > 0
+        ? `found Markdown: ${count} ${count === 1 ? 'file' : 'files'} in ${markdown.globs.join(', ')}`
+        : examples
+          ? 'found Markdown: none, so init adds example content to content/'
+          : 'found Markdown: none, so check reads the built pages alone',
     )
   }
   if (proposal && proposal.routes.length > 0) {
