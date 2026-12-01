@@ -139,7 +139,7 @@ test('studio warns when it listens beyond the loopback interface', async () => {
   }
 })
 
-test('studio forwards link resolver and generic block flags', async () => {
+test('studio forwards page field and generic block flags, and has no --link-resolve, as check', async () => {
   studioMock.startStudio.mockResolvedValueOnce({
     url: 'http://127.0.0.1:3030',
     close: async () => {},
@@ -151,14 +151,7 @@ test('studio forwards link resolver and generic block flags', async () => {
   const io = fakeIo()
   expect(
     await run(
-      [
-        'studio',
-        join(dir, '*.md'),
-        '--no-open',
-        '--no-generic-blocks',
-        '--link-resolve',
-        'same-locale-key',
-      ],
+      ['studio', join(dir, '*.md'), '--no-open', '--no-generic-blocks', '--key-field', 'id'],
       io,
     ),
   ).toBe(0)
@@ -167,9 +160,15 @@ test('studio forwards link resolver and generic block flags', async () => {
     expect.objectContaining({
       includeGenericBlocks: false,
       open: false,
-      linkOptions: { resolve: 'same-locale-key' },
+      linkOptions: { keyField: 'id' },
     }),
   )
+
+  const unknown = fakeIo()
+  expect(
+    await run(['studio', join(dir, '*.md'), '--link-resolve', 'same-locale-key'], unknown),
+  ).toBe(1)
+  expect(unknown.err.join('\n')).toContain("Unknown option '--link-resolve'")
 })
 
 test('studio with no globs reuses package script defaults from nested cwd', async () => {

@@ -72,14 +72,13 @@ as a labelled fallback with its body as Markdown.
 
 ## Options
 
-`--build` and `--origin` work as they do for `contentbit context`, and the link
-resolver options match `contentbit validate`:
+`--build` and `--origin` work as they do for `contentbit context`, and the
+frontmatter field options match `contentbit check`:
 
 ```bash
 contentbit studio "content/**/*.md" \
   --registry ./blocks/registry.ts \
   --seo-config ./contentbit.seo.config.ts \
-  --link-resolve prefer-same-locale-key-fallback-slug \
   --locale-field locale \
   --key-field key \
   --slug-field slug \
