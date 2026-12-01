@@ -238,6 +238,45 @@ test('adopt lists the Markdown findings check reports, with their paths relative
   expect(await findings('check')).toEqual(await findings('adopt'))
 })
 
+test('adopt applies check.severity and check.ignore to its findings as check does', async () => {
+  const skip = (slug: string) =>
+    `---\nslug: ${slug}\ntitle: ${slug}\n---\n\n# ${slug}\n\n#### Deep\n`
+  const dir = await fixture({
+    'contentbit.config.mjs': `export default {
+      content: 'content/*.md',
+      links: { routes: { content: '/{slug}/' } },
+      site: { build: 'dist' },
+      check: {
+        severity: { CB_HEADING_LEVEL_SKIPPED: 'info' },
+        ignore: [
+          { code: 'CB_HEADING_LEVEL_SKIPPED', files: 'content/a.md' },
+          { code: 'CB_HEADING_LEVEL_SKIPPED', pages: '/b/' },
+        ],
+      },
+    }`,
+    'content/a.md': skip('a'),
+    'content/b.md': skip('b'),
+    'content/c.md': skip('c'),
+    'dist/index.html': page('Home'),
+    'dist/b/index.html': page('b'),
+  })
+  const findings = async (command: string) => {
+    const io = fakeIo()
+    await withCwd(dir, () => run([command, '--json'], io))
+    const report = JSON.parse(io.out.join('\n'))
+    return (report.content?.findings ?? report.findings).map(
+      ({ file, code, severity }: { file: string; code: string; severity: string }) => [
+        file,
+        code,
+        severity,
+      ],
+    )
+  }
+
+  expect(await findings('adopt')).toEqual([['content/c.md', 'CB_HEADING_LEVEL_SKIPPED', 'info']])
+  expect(await findings('check')).toEqual(await findings('adopt'))
+})
+
 test('adopt proposes a {slug} route under a prefix, and the build folder it was given', async () => {
   const dir = await fixture({
     'content/posts/2024-01-salt.md': post({ slug: 'salt', title: 'Salt' }),

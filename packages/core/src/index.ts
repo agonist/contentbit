@@ -1,6 +1,9 @@
 export { VERSION } from './version.js'
 export {
   defineContentConfig,
+  type CheckIgnoreEntry,
+  type CheckSeverity,
+  type ContentbitCheckConfig,
   type ContentbitConfig,
   type ContentbitConfigInput,
   type ContentbitSiteConfig,
@@ -83,6 +86,7 @@ export {
   type NormalizedSeoSection,
   type ParseSeoConfigResult,
   type SeoBrief,
+  type SeoBriefPage,
   type SeoConfig,
   type SeoConfigDiagnostic,
   type SeoConfigInput,

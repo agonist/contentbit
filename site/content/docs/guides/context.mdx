@@ -79,8 +79,8 @@ has no page types, planned pages, or contracts from the SEO config.
 
 The target is a page path or a URL on the site's origin, a Markdown file, or a
 page key or slug, tried in that order. The key of a page that the SEO config
-plans and no Markdown file has yet prints its declared facts, its planned
-links, and its contract, so an agent can write the page to it. See
+plans and no Markdown file has yet prints its declared facts and its contract,
+so an agent can write the page to it. See
 [Plan a page before it exists](/docs/guides/seo-contracts#plan-a-page-before-it-exists).
 
 When nothing matches, `context` exits 2 and suggests the closest page path,
@@ -123,11 +123,14 @@ holds each heading's `level`, `text`, `id`, `body`, and `words`. Each entry in
 `linksIn` and `linksOut` has a `placement` of `content` or `layout`. Each link
 out has a `target` with a `kind` of `page`, `external`, `redirect`,
 `host-route`, `file`, or `missing`, and the page path for a page. `contract`
-holds what the page type asks for, with its acceptance checks, and the
-findings that break it are in `findings` and `contentFindings`. A template
-finding there names this page's targets, not another page's example. File
-paths in JSON are relative to the project root, and the Markdown output shows
-them relative to the current folder.
+holds what the page type asks for, with its acceptance checks and up to 10
+other pages of the type, and the findings that break it are in `findings` and
+`contentFindings`. Its `target` and each of its `relatedPages` give a page's
+`id`, `key`, `slug`, `locale`, `title`, `type`, the `path` of its Markdown
+file, and a `source` of `existing`, or `planned` for a page that only the SEO
+config describes. A template finding there names this page's targets, not
+another page's example. File paths in JSON are relative to the project root,
+and the Markdown output shows them relative to the current folder.
 
 ## Use it before an agent writes
 

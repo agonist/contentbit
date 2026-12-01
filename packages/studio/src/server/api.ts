@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-import { scanDocument, scanGraph, scanProject } from './scan.js'
+import { scanDocument, scanProject } from './scan.js'
 import { scanPage, scanSite } from './site.js'
 import type { StudioOptions } from './types.js'
 
@@ -21,11 +21,6 @@ export async function handleStudioApiRequest(
 
     if (url.pathname === '/api/project') {
       sendJson(res, 200, await scanProject(options))
-      return true
-    }
-
-    if (url.pathname === '/api/graph') {
-      sendJson(res, 200, await scanGraph(options))
       return true
     }
 

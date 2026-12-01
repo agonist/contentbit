@@ -1,4 +1,28 @@
+import type { Severity } from './diagnostics.js'
 import type { LinkResolverOptions } from './links.js'
+
+/** A finding code's severity in `check`, or `off` to ignore every finding of the code. */
+export type CheckSeverity = Severity | 'off'
+
+/** Findings that `check` ignores. An entry with no `pages`, `files` or `targets` ignores the code everywhere. */
+export interface CheckIgnoreEntry {
+  /** One finding code, or several. */
+  code: string | string[]
+  /** Built page paths, as globs such as `/legal/**`. A trailing slash does not matter. */
+  pages?: string | string[]
+  /** Markdown files, as globs relative to this config file. */
+  files?: string | string[]
+  /** What the finding is about, as globs: a link's or an image's URL as the page writes it, or another finding's `target`. */
+  targets?: string | string[]
+  /** Why the findings are ignored. `check` repeats it when the entry matches no finding. */
+  reason?: string
+}
+
+/** The findings that `check`, `context` and Studio ignore, and the severity of each code. */
+export interface ContentbitCheckConfig {
+  severity?: Record<string, CheckSeverity>
+  ignore?: CheckIgnoreEntry[]
+}
 
 export interface ContentbitSiteConfig {
   /** The static build folder, relative to this config file. */
@@ -23,6 +47,8 @@ export interface ContentbitConfig {
   seo?: string | false
   /** The built site that `contentbit check` reads. */
   site?: ContentbitSiteConfig
+  /** Finding codes to ignore or give another severity. */
+  check?: ContentbitCheckConfig
 }
 
 export type ContentbitConfigInput = Omit<ContentbitConfig, 'content'> & {

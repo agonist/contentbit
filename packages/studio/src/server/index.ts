@@ -15,10 +15,9 @@ export type {
   StudioDocument,
   StudioFileSummary,
   StudioFinding,
-  StudioGraph,
   StudioProject,
 } from './types.js'
-export { scanDocument, scanGraph, scanProject } from './scan.js'
+export { scanDocument, scanProject } from './scan.js'
 
 export interface StudioServer {
   url: string
@@ -54,6 +53,7 @@ export async function startStudio(options: StartStudioOptions): Promise<StudioSe
     build: options.build,
     origin: options.origin,
     site: options.site,
+    check: options.check,
   }
 
   const vite = await createServer({

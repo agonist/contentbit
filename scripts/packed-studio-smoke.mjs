@@ -49,8 +49,6 @@ try {
   }
   const project = await (await get('/api/project')).json()
   assert(project.files.length > 0, 'installed Studio found no content')
-  const graph = await (await get('/api/graph')).json()
-  assert(graph.nodes.length > 0, 'installed Studio found no link graph')
   for (const file of project.files) {
     const document = await (
       await get(`/api/document?path=${encodeURIComponent(file.relativePath)}`)
@@ -78,7 +76,7 @@ try {
     }
   }
   console.log(
-    `[packed] installed Studio rendered ${site.kind === 'built' ? `${site.context.pages.length} built pages, ` : ''}dashboard, graph, and ${project.files.length} previews`,
+    `[packed] installed Studio rendered ${site.kind === 'built' ? `${site.context.pages.length} built pages, ` : ''}dashboard and ${project.files.length} previews`,
   )
 } finally {
   await server.close()

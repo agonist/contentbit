@@ -13,22 +13,27 @@ import {
 import {
   checkSite,
   createSiteCheck,
+  findingPages,
   inferOrigin,
   isUnpublished,
   locateFindings,
   readBuildFolder,
   siteSources,
+  type AgentGuidanceSource,
   type BuiltSite,
   type ContentFinding,
   type ContextInput,
   type HttpOrigin,
   type SiteCheck,
+  type SiteFinding,
   type SiteFindingCode,
   type SiteOrigin,
   type SiteSourceOptions,
+  type SiteSources,
   type SourceDocument,
 } from '@contentbit/built-site'
 
+import { matchCheckSettings, type CheckSettings, type FindingPlace } from './check-settings.js'
 import { detectFramework, serverRendered } from './frameworks.js'
 import {
   loadContentFiles,
@@ -58,7 +63,12 @@ export interface LoadSiteInput {
   build?: string
   origin?: HttpOrigin
   site?: SiteSettings
+  check?: CheckSettings
+  /** Findings about the coding-agent guidance installed next to the Markdown files. */
+  agentGuidanceFindings?: (files: string[]) => Promise<AgentGuidanceFinding[]>
 }
+
+type AgentGuidanceFinding = ContentFinding & { source: AgentGuidanceSource }
 
 interface LoadedProject {
   root: string
@@ -67,6 +77,11 @@ interface LoadedProject {
   seo?: SeoProjectEvaluation
   origin?: SiteOrigin
   contentFindings: ContentProjectFinding[]
+  agentFindings: AgentGuidanceFinding[]
+  /** The findings about the check settings, such as an ignore entry that matches no finding. */
+  configFindings: ContentFinding[]
+  /** How many findings the check settings ignored, counted as check reports them. */
+  ignored: number
 }
 
 type LoadedBuild = Pick<ContextInput, 'site' | 'sources' | 'hostRoutes' | 'documents' | 'findings'>
@@ -111,11 +126,7 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   const { cmd, root, linkOptions } = input
   const searched = buildFolders(root)
   const buildPath = findBuildFolder(root, input.build, input.site)
-  const publishing: SiteSourceOptions = {
-    draftField: input.site?.draftField,
-    dateField: input.site?.dateField,
-    now: new Date(),
-  }
+  const publishing = publishingOptions(input.site)
 
   const [site, markdown] = await Promise.all([
     buildPath === undefined ? undefined : readBuild(cmd, buildPath, root),
@@ -123,40 +134,54 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   ])
   const seo = markdown?.scan.seo
   const origin = resolveOrigin(input.origin, input.site?.origin, site)
-  if (!site) {
-    const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input, false)
-    return { root, searched, markdown, seo, origin, contentFindings }
+  const settings = matchCheckSettings(input.check)
+
+  let built: LoadedBuild | undefined
+  let ignored = 0
+  if (site) {
+    const documents = markdown ? await sourceDocuments(markdown) : []
+    const sources = siteSources(site, documents, publishing)
+    const { hostRoutes } = linkOptions
+    const pageFindings = settings.apply(
+      checkSite(site, { origin: origin?.url, hostRoutes, sources, seo }),
+      pageFindingPlace(root, sources),
+    )
+    const findings = locateFindings(pageFindings.reported, sources)
+    ignored += locateFindings(pageFindings.ignored, sources).length
+    built = { site, hostRoutes, documents, sources, findings }
   }
 
-  const documents = markdown ? await sourceDocuments(markdown) : []
-  const sources = siteSources(site, documents, publishing)
-  const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input, true)
-  const { hostRoutes } = linkOptions
-  const findings = locateFindings(
-    checkSite(site, { origin: origin?.url, hostRoutes, sources, seo }),
-    sources,
+  const fileFindingPlace = filePlace(root, built?.sources)
+  const content = settings.apply(
+    reportedFindings(markdown?.scan.findings ?? [], input, site !== undefined),
+    fileFindingPlace,
   )
-  return {
+  const agents = settings.apply(
+    markdown ? ((await input.agentGuidanceFindings?.(markdown.files)) ?? []) : [],
+    fileFindingPlace,
+  )
+  const config = settings.apply(
+    settings.unusedEntries({ build: site !== undefined, markdown: markdown !== undefined }),
+    fileFindingPlace,
+  )
+  ignored += content.ignored.length + agents.ignored.length + config.ignored.length
+  const project: LoadedProject = {
     root,
     searched,
-    site,
     markdown,
     seo,
     origin,
-    hostRoutes,
-    documents,
-    sources,
-    findings,
-    contentFindings,
+    contentFindings: content.reported,
+    agentFindings: agents.reported,
+    configFindings: config.reported,
+    ignored,
   }
+  return built ? { ...project, ...built } : project
 }
 
-export async function siteCheck(
-  loaded: LoadedSite,
-  agentGuidanceFindings?: (files: string[]) => Promise<ContentFinding[]>,
-): Promise<SiteCheck> {
-  const { site, searched, origin, sources, findings, markdown, contentFindings } = loaded
-  const agentFindings = markdown ? ((await agentGuidanceFindings?.(markdown.files)) ?? []) : []
+export function siteCheck(loaded: LoadedSite): SiteCheck {
+  const { site, searched, origin, sources, findings, markdown, contentFindings, agentFindings } =
+    loaded
   return createSiteCheck({
     input: site ? { kind: 'folder', path: site.root } : { kind: 'none', searched },
     site,
@@ -168,6 +193,8 @@ export async function siteCheck(
       attached: new Set(sources?.pages.values()).size,
       findings: [...contentFindings, ...agentFindings],
     },
+    configFindings: loaded.configFindings,
+    ignored: loaded.ignored,
   })
 }
 
@@ -219,6 +246,28 @@ export function relativeInside(folder: string, file: string): string | undefined
   return outside ? undefined : path
 }
 
+/**
+ * The Markdown findings that check reports for a scanned project: those reportedFindings keeps,
+ * with the check settings applied. A finding is at its file and at the built pages that the
+ * project's page routes attach that file to.
+ */
+export async function checkedMarkdownFindings(
+  markdown: LoadedContentProject,
+  site: BuiltSite | undefined,
+  input: Pick<LoadSiteInput, 'root' | 'blocks' | 'check' | 'site'>,
+): Promise<ContentProjectFinding[]> {
+  const sources =
+    site && siteSources(site, await sourceDocuments(markdown), publishingOptions(input.site))
+  return matchCheckSettings(input.check).apply(
+    reportedFindings(markdown.scan.findings, input, site !== undefined),
+    filePlace(input.root, sources),
+  ).reported
+}
+
+function publishingOptions(site: SiteSettings | undefined): SiteSourceOptions {
+  return { draftField: site?.draftField, dateField: site?.dateField, now: new Date() }
+}
+
 /** The Markdown findings that check, context, Studio and adopt report. The built pages are the
  * one source of truth for links, so the frontmatter link graph reports nothing here. */
 export function reportedFindings(
@@ -232,6 +281,45 @@ export function reportedFindings(
       (blocks || source !== 'validation') &&
       !(built && OWNED_BY_BUILT_PAGE[code]),
   )
+}
+
+/** A page finding is at its page, the source document of that page, and its target. */
+function pageFindingPlace(
+  root: string,
+  sources: SiteSources,
+): (finding: SiteFinding) => FindingPlace {
+  return (finding) => {
+    const pages = findingPages(finding)
+    const files =
+      finding.origin.kind === 'source'
+        ? [finding.origin.file]
+        : pages.flatMap((page) => sources.pages.get(page)?.file ?? [])
+    return {
+      pages,
+      files: files.map((file) => projectPath(root, file)),
+      targets: finding.target === undefined ? [] : [finding.target],
+    }
+  }
+}
+
+/** A finding at a file is at that file and at the built pages it is the source document of. */
+function filePlace(
+  root: string,
+  sources: SiteSources | undefined,
+): (finding: { file: string }) => FindingPlace {
+  const pagesOfFile = new Map<string, string[]>()
+  for (const [page, { file }] of sources?.pages ?? []) {
+    pagesOfFile.set(file, [...(pagesOfFile.get(file) ?? []), page])
+  }
+  return ({ file }) => ({
+    pages: pagesOfFile.get(file) ?? [],
+    files: [projectPath(root, file)],
+    targets: [],
+  })
+}
+
+function projectPath(root: string, file: string): string {
+  return relative(root, file).split(sep).join('/')
 }
 
 async function loadMarkdown(
