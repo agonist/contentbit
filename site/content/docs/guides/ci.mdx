@@ -110,7 +110,7 @@ script in `package.json` to fail on more:
 `info` findings never fail the job. Each code's
 severity is in [Finding codes](/docs/reference/finding-codes). When a finding
 is there on purpose, ignore it or change its severity in the config, as
-[Ignore a finding](/docs/guides/check#ignore-a-finding-or-change-its-severity)
+[Ignore a finding](/docs/guides/ignore)
 shows, instead of loosening the job.
 
 `check` exits 2 when it has nothing to check, when the build folder you name
@@ -124,4 +124,4 @@ Markdown findings, then the counts. For a script that posts comments or
 annotations, run `contentbit check --json`. It prints one
 `contentbit.site-check.v1` report with every finding, its code, and the file
 and line or page it points at. See
-[JSON for agents and CI](/docs/guides/check#json-for-agents-and-ci).
+[`check --json`](/docs/reference/check-json).

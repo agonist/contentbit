@@ -20,13 +20,9 @@ to check it instead:
 contentbit check site/out
 ```
 
-When `contentbit.config.ts` lists `content`, `check` also runs the Markdown
-checks on those files, and checks their blocks when the config names a
-`registry` or sets `genericBlocks: true`. A site without Markdown needs no
-`content`. A site that never names a build folder gets the Markdown checks
-alone when no build is found. A folder that `site.build` or the command line
-names must exist and hold an HTML page, or `check` exits 2, so a CI job fails
-when the build writes no static HTML.
+When `contentbit.config.ts` lists `content`, `check` also checks those Markdown
+files. A site without Markdown needs no `content`.
+[What check looks for](/docs/guides/checks) lists every check.
 
 ## Set the build folder and the origin
 
@@ -114,56 +110,30 @@ A finding points at the place to fix it:
 - The third finding is on a page with no source document. `/blog/` is a
   listing page that the layout renders, so `check` names the page.
 
-[Finding codes](/docs/reference/finding-codes) lists every code `check` can
-report, with its severity. `info` findings are suggestions and never change
-the exit code.
+`check` exits 1 when it reports an error. `info` findings are suggestions and
+never change the exit code.
 
-Each problem is reported once. With a build, the built pages report duplicate
-titles and descriptions, several h1 headings, links to missing `.md` files,
-and images without alt text, and the Markdown checks for those five do not
-run. Without a build, the Markdown checks report them.
+Each problem is reported once. When a built page and its Markdown file show
+the same problem, such as a duplicate title, `check` reports it on the built
+page.
 
-## Ignore a finding or change its severity
+## Ignore a finding
 
-Some findings are there on purpose: a site with no `x-default` alternate, a
-path that another app serves on the same domain, a page that is short by
-design. Say so in `check` in the config, and keep the CI gate:
+Some findings are there on purpose, such as a link to a path that another app
+serves. [Ignore a finding](/docs/guides/ignore) shows how to ignore one, or
+change the severity of a code, in the config.
 
-```ts
-import type { ContentbitConfigInput } from 'contentbit'
+## When there is no build
 
-export default {
-  check: {
-    severity: { CB_SITE_HREFLANG_X_DEFAULT_MISSING: 'off' },
-    ignore: [
-      { code: 'CB_LINK_PAGE_MISSING', targets: '/shop/**', reason: 'Shopify serves the shop.' },
-      { code: 'CB_PAGE_BROWSER_RENDERED', pages: '/thanks/', reason: 'Short on purpose.' },
-    ],
-  },
-} satisfies ContentbitConfigInput
-```
-
-`severity` gives a code another severity, or `off`. An `ignore` entry ignores
-its codes on some `pages`, in some `files`, or about some `targets`, such as a
-link's URL. [Check fields](/docs/reference/configuration#check-fields) lists
-every field.
-
-The report ends with the number of findings ignored, and `--json` gives it as
-`summary.ignored`. An ignore entry that matches no finding is a
-`CB_CONFIG_IGNORE_UNUSED` warning, so stale entries show. A template finding
-keeps the pages the settings leave, and counts once. `--strict` fails on the
-warnings left, and `context`, `adopt` and Studio leave out the same findings.
-
-## Notices
-
-`check` writes a notice to stderr in three cases:
-
-- No build folder was found. Only the Markdown checks ran, and the notice names
-  the build command when `package.json` shows Astro, Next.js, or Eleventy.
-- Markdown files changed after the build. The notice gives their number and
-  asks you to rebuild. Every built-page error at those files or on their
-  pages becomes a warning, since a rebuild may clear it. Drafts don't count.
-- No Markdown file has a built page. The notice points to
+- **No build folder is found.** `check` runs the Markdown checks alone and says
+  so on stderr, with the build command when `package.json` shows Astro,
+  Next.js, or Eleventy.
+- **The folder you name is missing or has no HTML page.** `check` exits 2, so a
+  CI job fails when the build writes no static HTML.
+- **Markdown files changed after the build.** `check` gives their number and
+  asks you to rebuild. Every built-page error at those files or on their pages
+  becomes a warning, since a rebuild may clear it. Drafts don't count.
+- **No Markdown file has a built page.** `check` points to
   [`contentbit adopt`](/docs/guides/adoption), which proposes the page routes
   that attach them.
 
@@ -177,92 +147,17 @@ contentbit check --watch
 build folder, and reads the registry, the config, and the SEO config again
 each time. In CI, run `check` without it.
 
-## JSON for agents and CI
+## Get the report as JSON
 
 ```bash
 contentbit check --json
 ```
 
-`--json` prints one [`contentbit.site-check.v1`](/docs/reference/compatibility)
-report and nothing else, with every path relative to the project root. For the
-blog above, without its `pages` array and without the page finding on
-`/blog/`:
+`--json` prints one report with every finding, its code, and the file and line
+or page it points at. [`check --json`](/docs/reference/check-json) lists its
+fields.
 
-```json
-{
-  "schemaVersion": "contentbit.site-check.v1",
-  "input": { "kind": "folder", "path": "dist" },
-  "origin": { "url": "https://bakery.example", "source": "canonicals" },
-  "summary": { "pages": 5, "errors": 2, "warnings": 2, "ignored": 0 },
-  "findings": [
-    {
-      "code": "CB_LINK_PAGE_MISSING",
-      "severity": "error",
-      "message": "nav a gives this finding on 5 pages, so the layout or a shared component renders it. On /: The link /about/ points to no built page, redirect or host route.",
-      "hint": "Fix the link or add a redirect. If the host app serves the path, add it to links.hostRoutes.",
-      "element": "nav a",
-      "origin": {
-        "kind": "template",
-        "element": "nav a",
-        "pages": ["/", "/blog/", "/blog/baking/", "/blog/proofing/", "/blog/shaping/"]
-      },
-      "occurrences": [
-        { "page": "/", "target": "/about/" },
-        { "page": "/blog/", "target": "/about/" },
-        { "page": "/blog/baking/", "target": "/about/" },
-        { "page": "/blog/proofing/", "target": "/about/" },
-        { "page": "/blog/shaping/", "target": "/about/" }
-      ]
-    },
-    {
-      "code": "CB_LINK_ANCHOR_MISSING",
-      "severity": "error",
-      "message": "The link /blog/shaping/#pre-shape points to an id that /blog/shaping/ does not have.",
-      "hint": "Point the link at an id the page has, or give the element it means that id.",
-      "target": "/blog/shaping/#pre-shape",
-      "element": "main a",
-      "origin": {
-        "kind": "source",
-        "file": "content/blog/proofing.md",
-        "line": 15,
-        "column": 58,
-        "page": "/blog/proofing/"
-      }
-    }
-  ],
-  "content": {
-    "files": 3,
-    "attached": 3,
-    "findings": [
-      {
-        "source": "integrity",
-        "severity": "warning",
-        "code": "CB_HEADING_LEVEL_SKIPPED",
-        "file": "content/blog/baking.md",
-        "line": 20,
-        "column": 1,
-        "message": "heading \"Cool the loaf\" jumps from h2 to h4",
-        "hint": "Insert an h3 heading or lower this heading level."
-      }
-    ]
-  }
-}
-```
-
-`findings` holds the built-page findings. A finding's `origin` is `page` with
-the page path, `source` with the document's `file` and `line`, or `template`
-with every page it affects and an `occurrences` entry for each.
-`content.findings` holds the Markdown findings, `content.attached` counts the
-Markdown files with a built page, and `content` is absent when no Markdown was
-read. `configFindings` holds the findings about the `check` settings, and is
-absent when there are none. `pages` lists every built page with its `path`, its `file`
-in the build, and its `source` document when routes give it one.
-`staleSources` lists the Markdown files that changed after the build. Without
-a build, `input` has `kind` `none` and the folders `check` searched, and
-`pages` is empty. The rendered page facts of a page are in
-[`contentbit context <page> --json`](/docs/guides/context#read-it-as-json).
-
-## How it fits
+## Next steps
 
 Run `check` to decide what to fix first, and in CI after the build, as
 [Run check in CI](/docs/guides/ci) sets up. Run

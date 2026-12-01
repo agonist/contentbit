@@ -68,9 +68,7 @@ finds the site's Markdown wherever it lives. The blog had been built once, so
 />
 
 If the site has no build yet, `init` writes no page routes. Build it, then run
-[`contentbit adopt`](/docs/guides/adoption) to propose them. Typed Markdown
-blocks are opt-in: `init --blocks` also sets up a block registry, renderers and
-Studio.
+[`contentbit adopt`](/docs/guides/adoption) to propose them.
 
 ## 2. Build the site
 
@@ -173,7 +171,10 @@ link points to.
 ## Next steps
 
 - [Check a site](/docs/guides/check) for the report and its options.
+- [What check looks for](/docs/guides/checks) for every check, in plain words.
 - [Give an agent a page's context](/docs/guides/context) for every part of the context.
 - [Run check in CI](/docs/guides/ci) to fail a pull request on an error.
-- [Agent skills](/docs/guides/agents) for the `AGENTS.md` block that `init` wrote, which tells your
+- [Use with a coding agent](/docs/guides/agents) for the `AGENTS.md` block that `init` wrote, which tells your
   coding agent to run these commands.
+- [Typed Markdown blocks](/docs/guides/typed-blocks) are opt-in: `init --blocks` also sets up a
+  block registry, renderers and Studio.

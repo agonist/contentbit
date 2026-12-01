@@ -1,4 +1,12 @@
 {
   "title": "Reference",
-  "pages": ["cli", "configuration", "finding-codes", "syntax", "blocks", "compatibility"]
+  "pages": [
+    "cli",
+    "configuration",
+    "finding-codes",
+    "check-json",
+    "syntax",
+    "blocks",
+    "compatibility"
+  ]
 }

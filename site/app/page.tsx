@@ -117,7 +117,7 @@ export default function Home() {
                 title="Each problem once, at its source"
                 body="A broken link in a post points at its Markdown line. A broken link in the layout is reported once, with every page it breaks."
               />
-              <MoreLink href="/docs/reference/finding-codes">Every finding code</MoreLink>
+              <MoreLink href="/docs/guides/checks">What check looks for</MoreLink>
             </div>
             <div className="reveal-on-scroll min-w-0">
               <Frame>

@@ -77,6 +77,108 @@ const BUILT_PAGE = {
     '`links.routes` gives a published Markdown document a route, and the build has no page, redirect, or host route at that route.',
 }
 
+const CHECKS_OUT = new URL('../content/docs/guides/checks.mdx', import.meta.url)
+
+const TOPICS = [
+  {
+    title: 'Titles and descriptions',
+    checks: {
+      CB_PAGE_TITLE_MISSING: 'A page has no title.',
+      CB_PAGE_TITLE_DUPLICATE: 'Two pages have the same title.',
+      CB_PAGE_DESCRIPTION_MISSING: 'A page has no meta description.',
+      CB_PAGE_DESCRIPTION_DUPLICATE: 'Two pages have the same meta description.',
+      CB_PAGE_TITLE_MISMATCH: 'A page serves another title than the one its Markdown declares.',
+      CB_PAGE_DESCRIPTION_MISMATCH:
+        'A page serves another description than the one its Markdown declares.',
+    },
+  },
+  {
+    title: 'Canonical URLs',
+    checks: {
+      CB_PAGE_CANONICAL_MISSING: 'A page has no canonical URL.',
+      CB_PAGE_CANONICAL_NOT_BUILT: 'A canonical URL points to a page that does not exist.',
+      CB_PAGE_CANONICAL_ELSEWHERE: 'A canonical URL points to another page of the site.',
+      CB_PAGE_CANONICAL_ORIGIN: 'A canonical URL is on another domain than the site.',
+    },
+  },
+  {
+    title: 'Headings and content',
+    checks: {
+      CB_PAGE_H1_MISSING: 'A page has no h1.',
+      CB_PAGE_H1_MULTIPLE: 'A page has more than one h1.',
+      CB_PAGE_BROWSER_RENDERED:
+        'The HTML of a page is almost empty, so its content shows only after JavaScript runs.',
+    },
+  },
+  {
+    title: 'Images and structured data',
+    checks: {
+      CB_PAGE_IMAGE_ALT_MISSING: 'An image has no `alt` attribute.',
+      CB_PAGE_STRUCTURED_DATA_INVALID: 'A JSON-LD block is not valid JSON.',
+    },
+  },
+  {
+    title: 'Links',
+    checks: {
+      CB_LINK_PAGE_MISSING: 'A link points to a page that does not exist.',
+      CB_LINK_ANCHOR_MISSING: 'A link points to an `#id` that its target page does not have.',
+      CB_LINK_FILE_MISSING: 'A link points to a file, such as a PDF, that is not in the build.',
+      CB_LINK_NOINDEX_TARGET: 'A link points to a page marked `noindex`.',
+    },
+  },
+  {
+    title: 'Sitemap',
+    checks: {
+      CB_SITE_SITEMAP_URL_NOT_BUILT: 'The sitemap lists a URL that is not a page of the build.',
+      CB_SITE_SITEMAP_PAGE_MISSING: 'A page is not in the sitemap.',
+      CB_SITE_SITEMAP_NOINDEX: 'The sitemap lists a page marked `noindex`.',
+    },
+  },
+  {
+    title: 'Translated pages',
+    checks: {
+      CB_SITE_HREFLANG_NOT_RECIPROCAL:
+        'An hreflang alternate points to a missing page, or to a page that does not point back.',
+      CB_SITE_HREFLANG_X_DEFAULT_MISSING: 'A page lists hreflang alternates and no `x-default`.',
+    },
+  },
+  {
+    title: 'Markdown and its pages',
+    intro:
+      'These need [page routes](/docs/guides/adoption), which say which built page each Markdown file becomes.',
+    checks: {
+      CB_SITE_SOURCE_NOT_BUILT: 'A published Markdown file has no page in the build.',
+    },
+  },
+  {
+    title: 'Page types',
+    intro:
+      'These run only when you define [SEO contracts](/docs/guides/seo-contracts) for your page types.',
+    checks: {
+      CB_PAGE_LINK_REQUIRED: 'A page lacks a link that its page type requires.',
+      CB_PAGE_OUTGOING_LINKS_MIN: 'A page links to fewer pages than its page type asks for.',
+      CB_PAGE_INCOMING_LINKS_MIN: 'Fewer pages link to a page than its page type asks for.',
+    },
+  },
+]
+
+const MARKDOWN_CHECKS = {
+  CB_HEADING_LEVEL_SKIPPED: 'A heading skips a level, such as an h4 right under an h2.',
+  CB_LOCALE_KEY_MISSING: 'A translated page has no key to pair it with its other languages.',
+  CB_LOCALE_KEY_INCOMPLETE: "A page is missing in one of the site's languages.",
+  CB_IMAGE_ALT_MISSING: 'A Markdown image has no alt text.',
+}
+
+const MARKDOWN_ORDER = [
+  'Content integrity',
+  'Content suggestions',
+  'SEO contract findings',
+  'Check settings',
+  'Agent guidance',
+  'Block validation',
+  'Frontmatter links',
+]
+
 const MARKDOWN_GROUPS = [
   {
     title: 'Block validation',
@@ -323,6 +425,18 @@ const ungrouped = builtPageCodes.filter(
 if (ungrouped.length > 0) {
   throw new Error(`gen-finding-codes: no group for ${ungrouped.join(', ')}`)
 }
+assertSameCodes(
+  'built-page',
+  new Set(builtPageCodes),
+  new Set(TOPICS.flatMap(({ checks }) => Object.keys(checks))),
+  'TOPICS in site/scripts/gen-finding-codes.mjs',
+)
+const unordered = MARKDOWN_GROUPS.filter(({ title }) => !MARKDOWN_ORDER.includes(title))
+if (unordered.length > 0) {
+  throw new Error(
+    `gen-finding-codes: no place in MARKDOWN_ORDER for ${unordered.map(({ title }) => title).join(', ')}`,
+  )
+}
 const markdownSeverity = await markdownSeverities()
 assertSameCodes(
   'Markdown',
@@ -366,7 +480,9 @@ const builtPageSections = BUILT_PAGE_GROUPS.map(({ prefix, title, intro }) => {
   return `### ${title}\n\n${intro}\n\n${table(rows)}`
 })
 
-const markdownSections = MARKDOWN_GROUPS.map(({ title, intro, codes }) => {
+const markdownSections = MARKDOWN_ORDER.map((title) =>
+  MARKDOWN_GROUPS.find((group) => group.title === title),
+).map(({ title, intro, codes }) => {
   const rows = Object.entries(codes).map(([code, when]) => [
     code,
     ...markdownSeverity.get(code),
@@ -385,8 +501,8 @@ description: Every code that contentbit check, validate, and Studio report, with
 {/* GENERATED FILE — do not edit. Run scripts/gen-finding-codes.mjs */}
 
 Every finding has a stable code. \`check --json\` and \`validate\` print it, and
-an agent or a CI script can match on it. The site build generates this page
-from the codes in contentbit's source.
+an agent or a CI script can match on it. For the same list in plain words,
+read [What check looks for](/docs/guides/checks).
 
 ## Severities
 
@@ -396,35 +512,97 @@ from the codes in contentbit's source.
 | \`warning\` | \`check --strict\` and \`validate --strict-warnings\` exit 1. |
 | \`info\` | None. \`check\` prints it and leaves it out of the counts. |
 
-\`check --strict-seo\` also exits 1 on the warnings of an SEO page type:
-${strictSeoCodes.join(', ')}, and the \`CB_SEO_\` warnings.
-
-The severities below are the defaults. \`check.severity\` in \`contentbit.config.ts\`
-gives a code another one, and \`check.ignore\` ignores its findings on some pages
-or files. See [Ignore a finding](/docs/guides/check#ignore-a-finding-or-change-its-severity).
-
-When a Markdown document changed after the build, every built-page error at
-that document or on its page is a warning, since a rebuild may clear it.
+These are the defaults. [Ignore a finding](/docs/guides/ignore) shows how to
+change one in the config.
 
 ## Built-page findings
 
 \`check\` and Studio read these from the build folder, and
-\`contentbit context <page>\` lists the ones of its page. A page finding that
-the same layout element gives on two or more pages is reported once, as a
-template finding, with every page it affects. A finding with no element, such
-as a sitemap finding, is reported on each page. When the layout renders one
-title or description in place of each document's own, the mismatch is one
-template finding, and those pages report no duplicate of it.
+\`contentbit context <page>\` lists the ones of its page.
 
 ${builtPageSections.join('\n\n')}
+
+### How built-page findings are counted
+
+- **Template findings.** A page finding that the same layout element gives on
+  two or more pages is reported once, with every page it affects. A finding
+  with no element, such as a sitemap finding, is reported on each page.
+- **Layout titles.** When the layout renders one title or description in place
+  of each document's own, the mismatch is one template finding, and those pages
+  report no duplicate of it.
+- **Stale builds.** When a Markdown document changed after the build, every
+  built-page error at that document or on its page is a warning, since a
+  rebuild may clear it.
+- **\`--strict-seo\`.** \`check --strict-seo\` also exits 1 on the warnings of an
+  SEO page type: ${strictSeoCodes.join(', ')}, and the \`CB_SEO_\` warnings.
 
 ## Markdown findings
 
 These come from the Markdown files that \`content\` in \`contentbit.config.ts\`
-lists. \`check\` prints them after the built-page findings.
+lists. \`check\` prints them after the built-page findings. The last two
+groups concern only projects that use typed blocks or \`validate\`.
 
 ${markdownSections.join('\n\n')}
 `
+
+const checkTable = (rows) =>
+  ['| What check reports | Severity | Code |', '| --- | --- | --- |']
+    .concat(rows.map(([code, severity, text]) => `| ${text} | ${severity} | \`${code}\` |`))
+    .join('\n')
+
+const topicSections = TOPICS.map(({ title, intro, checks }) => {
+  const rows = Object.entries(checks).map(([code, text]) => [
+    code,
+    DEFAULT_SEVERITY_BY_CODE[code],
+    text,
+  ])
+  return [`## ${title}`, ...(intro ? [intro] : []), checkTable(rows)].join('\n\n')
+})
+
+const markdownCheckRows = Object.entries(MARKDOWN_CHECKS).map(([code, text]) => {
+  if (!markdownSeverity.has(code)) {
+    throw new Error(`gen-finding-codes: MARKDOWN_CHECKS names ${code}, which no source reports.`)
+  }
+  return [code, ...markdownSeverity.get(code), text]
+})
+
+const checksPage = `---
+title: What check looks for
+description: The ${builtPageCodes.length} problems contentbit check reports on a site's built pages, grouped by topic, with what fails a build and what only warns.
+---
+
+{/* GENERATED FILE — do not edit. Run scripts/gen-finding-codes.mjs */}
+
+\`contentbit check\` reads the HTML your build wrote and reports
+${builtPageCodes.length} kinds of problem. An error fails the command, and so
+fails a CI job. A warning does not, unless you run \`check --strict\`.
+
+Most checks skip a page marked \`noindex\`, since a search engine does not
+index it.
+
+${topicSections.join('\n\n')}
+
+## Markdown
+
+\`check\` also reads the Markdown files your config lists, for what the built
+pages cannot show:
+
+${checkTable(markdownCheckRows)}
+
+## Where each finding points
+
+Every finding names the place to fix it: a line of a Markdown file, an element
+of the layout that repeats the problem on several pages, or a page.
+[Check a site](/docs/guides/check#read-the-report) shows each one in a report.
+
+## Next steps
+
+- [Ignore a finding](/docs/guides/ignore) when one is there on purpose, or change its severity.
+- [Finding codes](/docs/reference/finding-codes) gives the exact condition of every code, with the
+  codes for typed blocks and for \`validate\`.
+`
+
+await writeFile(CHECKS_OUT, checksPage, 'utf8')
 
 await writeFile(OUT, page, 'utf8')
 const markdownCount = MARKDOWN_GROUPS.reduce((sum, { codes }) => sum + Object.keys(codes).length, 0)
