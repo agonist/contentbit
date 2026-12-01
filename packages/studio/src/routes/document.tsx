@@ -12,7 +12,6 @@ import {
   FileJson,
   FileText,
   ListChecks,
-  Link2,
   RefreshCw,
   Search,
   Target,
@@ -172,11 +171,6 @@ function DocumentDetail() {
                   ['external', document.stats.links.external],
                 ]}
               />
-            </Panel>
-
-            <Panel title="Links" icon={<Link2 className="size-4" />}>
-              <LinkList title="Outgoing" items={document.linksTo} />
-              <LinkList title="Backlinks" items={document.linkedFrom} />
             </Panel>
 
             <Panel title="Keywords" icon={<Braces className="size-4" />}>
@@ -461,28 +455,6 @@ function RelatedPages({ pages }: { pages: SeoBriefPage[] }) {
   )
 }
 
-function LinkList({ title, items }: { title: string; items: StudioDocument['linksTo'] }) {
-  return (
-    <div className="mb-4 last:mb-0">
-      <p className="mb-2 text-xs uppercase text-muted-foreground">{title}</p>
-      {items.length > 0 ? (
-        <ul className="space-y-1 text-sm">
-          {items.map((item, index) => (
-            <li
-              key={`${linkLabel(item)}-${index}`}
-              className="truncate border bg-muted/40 px-2 py-1"
-            >
-              {linkLabel(item)}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted-foreground">None</p>
-      )}
-    </div>
-  )
-}
-
 function FindingItem({ finding }: { finding: StudioFinding }) {
   const tone =
     finding.severity === 'error'
@@ -502,11 +474,6 @@ function FindingItem({ finding }: { finding: StudioFinding }) {
       {finding.hint && <p className="mt-2 text-xs text-muted-foreground">{finding.hint}</p>}
     </li>
   )
-}
-
-function linkLabel(item: StudioDocument['linksTo'][number]): string {
-  if (typeof item === 'string') return item
-  return item.target ?? item.key ?? item.slug
 }
 
 function pageLabel(page: SeoBriefPage): string {

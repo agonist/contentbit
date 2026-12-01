@@ -67,7 +67,9 @@ Then review these differences:
 `check`, `context`, and Studio read links from the built pages only. They no
 longer report the frontmatter link findings, such as `CB_LINK_ORPHAN`,
 `CB_LINK_UNRESOLVED`, or `CB_KEY_DUPLICATE` on translations that share a key,
-and `check` has no `--link-resolve`. `validate` still reports them.
+and `check` has no `--link-resolve`. `validate` still reports them. Studio's
+Documents view has no link graph, and a document lists no frontmatter links or
+backlinks: its built page lists the links in and out.
 
 `requiredLinksTo`, `minOutgoingLinks`, and `minIncomingLinks` count content
 links between built pages. A link in the header, nav, aside, or footer does

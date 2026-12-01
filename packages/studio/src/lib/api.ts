@@ -1,5 +1,5 @@
 import type { StudioPage, StudioSite } from '../server/site'
-import type { StudioDocument, StudioGraph, StudioProject } from '../server/types'
+import type { StudioDocument, StudioProject } from '../server/types'
 
 export async function fetchSite(): Promise<StudioSite> {
   return json<StudioSite>('/api/site')
@@ -11,10 +11,6 @@ export async function fetchPage(path: string): Promise<StudioPage> {
 
 export async function fetchProject(): Promise<StudioProject> {
   return json<StudioProject>('/api/project')
-}
-
-export async function fetchGraph(): Promise<StudioGraph> {
-  return json<StudioGraph>('/api/graph')
 }
 
 export async function fetchDocument(path: string): Promise<StudioDocument> {

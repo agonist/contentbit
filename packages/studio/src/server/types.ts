@@ -1,7 +1,6 @@
 import type {
   ContentProjectFinding,
   DocumentStats,
-  LinkReference,
   LinkResolverOptions,
   SeoBrief,
 } from '@contentbit/core'
@@ -72,7 +71,6 @@ export interface StudioProject {
   }
   blockUsage: Record<string, number>
   keywordCoverage: { total: number; withPrimary: number; withSecondary: number }
-  linkGraph?: { pages: number; links: number; orphans: number }
   seo?: {
     schemaVersion: string
     pages: number
@@ -90,34 +88,10 @@ export interface StudioDocument {
   frontmatter: Record<string, unknown>
   stats: DocumentStats
   findings: StudioFinding[]
-  linksTo: string[] | LinkReference[]
-  linkedFrom: string[] | LinkReference[]
   seoBrief?: SeoBrief
   previewHtml: string
   /** The paths of the built pages this file is the source of. */
   pages: string[]
-}
-
-export interface StudioGraphNode {
-  id: string
-  label: string
-  path: string
-  status: StudioStatus
-  slug?: string
-  key?: string
-  locale?: string
-}
-
-export interface StudioGraphEdge {
-  from: string
-  to?: string
-  target: string
-  status: 'resolved' | 'unresolved' | 'cross-locale' | 'self'
-}
-
-export interface StudioGraph {
-  nodes: StudioGraphNode[]
-  edges: StudioGraphEdge[]
 }
 
 export interface StudioOptions {
