@@ -108,6 +108,30 @@ test('scanSite lists every built page with its source, findings and the template
   expect(site.staleSources).toEqual([])
 })
 
+test('scanSite counts findings only on built pages and lists the ones on no built page', async () => {
+  const dir = await fixture({
+    ...bakery,
+    'content/blog/rolls.md': markdown('Rolls', 'note', '# Rolls\n\nSoft rolls.\n'),
+    'dist/sitemap.xml':
+      '<urlset><url><loc>https://bakery.example/</loc></url><url><loc>https://bakery.example/gone/</loc></url></urlset>',
+  })
+
+  const site = await scanSite(options(dir))
+  if (site.kind !== 'built') throw new Error(`expected a build, got ${site.kind}`)
+
+  const built = new Set<string>(site.context.pages.map(({ path }) => path))
+  expect(Object.keys(site.findingCountsByPage).filter((page) => !built.has(page))).toEqual([])
+  expect(
+    site.unbuiltFindings.map(({ code, origin }) => [
+      code,
+      origin.kind === 'template' ? origin.pages : origin.page,
+    ]),
+  ).toEqual([
+    ['CB_SITE_SOURCE_NOT_BUILT', '/blog/rolls/'],
+    ['CB_SITE_SITEMAP_URL_NOT_BUILT', '/gone/'],
+  ])
+})
+
 test('scanPage gives a page context: served facts, outline, links with placement, findings and contract', async () => {
   const dir = await fixture(bakery)
 

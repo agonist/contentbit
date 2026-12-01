@@ -10,6 +10,7 @@ import {
   plural,
   relativeTo,
   severityTone,
+  SiteFindingItem,
   StudioNav,
 } from '../components/studio'
 import { Button } from '../components/ui/button'
@@ -242,6 +243,24 @@ function SiteView() {
                 All template findings
               </Link>
             </Panel>
+
+            {built.unbuiltFindings.length > 0 && (
+              <Panel title="Not on a built page" icon={<AlertTriangle className="size-4" />}>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Findings about a URL the build has no page for.
+                </p>
+                <ul className="space-y-2">
+                  {built.unbuiltFindings.map((finding, index) => (
+                    <SiteFindingItem
+                      key={`${finding.code}-${index}`}
+                      finding={finding}
+                      root={built.root}
+                      showPage
+                    />
+                  ))}
+                </ul>
+              </Panel>
+            )}
 
             {built.agentGuidanceFindings.length > 0 && (
               <Panel title="Agent guidance" icon={<Bot className="size-4" />}>
