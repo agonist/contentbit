@@ -110,8 +110,10 @@ concept earns a name, add it here.
   without publishing another runtime package.
 - **Loaded site** — the bundle `loadSite()` in `@contentbit/project` returns:
   the build folder read, the loaded content project, the source documents its
-  page routes attach to built pages, and the findings of both, with the
-  Markdown findings a built-page check owns removed. `check`, `context` and
+  page routes attach to built pages, and the findings of both. Its Markdown
+  findings leave out the frontmatter link graph, block findings in a project
+  that defines no blocks, and, with a build, every Markdown check that a
+  built-page check owns. `check`, `context` and
   Studio all read the site through it; with a build it is the input of the
   page context and site context. The CLI resolves the contentbit config into
   its input.
