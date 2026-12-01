@@ -7,6 +7,12 @@ import { promisify } from 'node:util'
 const exec = promisify(execFile)
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 
+// npm 12 prints the dist-tags of one package as a list of one object. Earlier versions print the object.
+export function latestTag(npmViewJson) {
+  const parsed = JSON.parse(npmViewJson)
+  return (Array.isArray(parsed) ? parsed[0] : parsed)?.latest
+}
+
 // Only main publishes to `latest`. Changesets publishes to `latest` outside pre
 // mode, and in pre mode for a package that npm has no stable version of.
 export function releaseTagProblems({ branch, preState, packages, latest }) {
@@ -44,11 +50,10 @@ async function main() {
   const latest = {}
   if (branch !== 'main') {
     for (const { name } of packages) {
-      const tags = await exec('npm', ['view', name, 'dist-tags', '--json']).then(
-        ({ stdout }) => JSON.parse(stdout),
-        () => ({}),
+      latest[name] = await exec('npm', ['view', name, 'dist-tags', '--json']).then(
+        ({ stdout }) => latestTag(stdout),
+        () => undefined,
       )
-      latest[name] = tags.latest
     }
   }
 
