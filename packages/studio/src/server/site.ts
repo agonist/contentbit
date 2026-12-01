@@ -79,6 +79,7 @@ async function readSite(options: StudioOptions): Promise<LoadedSite> {
     build: options.build,
     origin: options.origin === undefined ? undefined : parseOrigin(options.origin),
     site: options.site,
+    agentGuidanceFindings: options.agentGuidanceFindings,
   })
 }
 
@@ -105,15 +106,14 @@ export async function scanSite(options: StudioOptions): Promise<StudioSite> {
       buildCommand: await buildCommand(root),
     }
   }
-  const check = await siteCheck(loaded, options.agentGuidanceFindings)
+  const check = siteCheck(loaded)
   return {
     kind: 'built',
     root,
     markdownFiles,
     context: siteContext(loaded),
     summary: check.summary,
-    agentGuidanceFindings:
-      check.content?.findings.filter(({ source }) => source === 'agents') ?? [],
+    agentGuidanceFindings: loaded.agentFindings,
     findingCountsByPage: findingCountsByPage(loaded),
     unbuiltFindings: (loaded.findings ?? []).filter((finding) =>
       findingPages(finding).every((page) => !builtPaths(loaded).has(page)),

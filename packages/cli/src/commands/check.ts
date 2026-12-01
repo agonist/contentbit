@@ -27,7 +27,6 @@ import {
 } from '../cli-format.js'
 import type { LinkOptionValues } from '../link-options.js'
 import { loadSite, ORIGIN_SOURCES } from '../load-site.js'
-import { skillDriftFindings } from './skill-drift.js'
 
 export interface CheckCommandInput extends LinkOptionValues {
   target?: string
@@ -93,7 +92,7 @@ async function checkOnce(
     )
   }
 
-  const check = await siteCheck(loaded, skillDriftFindings)
+  const check = siteCheck(loaded)
   io.stdout(input.json ? reportJson(check, root, site?.root) : formatCheck(check))
   if (!site) {
     io.stderr(

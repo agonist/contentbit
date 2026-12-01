@@ -5,6 +5,7 @@ import { resolveContentCommandConfig, type ResolvedContentCommandConfig } from '
 import { withCliErrors } from './content-project.js'
 import type { LinkOptionValues } from './link-options.js'
 import { CliError } from './run.js'
+import { skillDriftFindings } from './commands/skill-drift.js'
 
 export type SiteCommand = 'check' | 'context' | 'studio'
 
@@ -55,6 +56,7 @@ export function loadConfiguredSite(
       build: flags.build,
       origin: flags.origin,
       site: config.site,
+      agentGuidanceFindings: skillDriftFindings,
     }),
   )
 }

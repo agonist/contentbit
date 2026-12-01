@@ -18,6 +18,7 @@ import {
   locateFindings,
   readBuildFolder,
   siteSources,
+  type AgentGuidanceSource,
   type BuiltSite,
   type ContentFinding,
   type ContextInput,
@@ -57,7 +58,11 @@ export interface LoadSiteInput {
   build?: string
   origin?: HttpOrigin
   site?: SiteSettings
+  /** Findings about the coding-agent guidance installed next to the Markdown files. */
+  agentGuidanceFindings?: (files: string[]) => Promise<AgentGuidanceFinding[]>
 }
+
+type AgentGuidanceFinding = ContentFinding & { source: AgentGuidanceSource }
 
 interface LoadedProject {
   root: string
@@ -66,6 +71,7 @@ interface LoadedProject {
   seo?: SeoProjectEvaluation
   origin?: SiteOrigin
   contentFindings: ContentProjectFinding[]
+  agentFindings: AgentGuidanceFinding[]
 }
 
 type LoadedBuild = Pick<ContextInput, 'site' | 'sources' | 'hostRoutes' | 'documents' | 'findings'>
@@ -134,9 +140,12 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   ])
   const seo = markdown?.scan.seo
   const origin = resolveOrigin(input.origin, input.site?.origin, site)
+  const agentFindings = markdown
+    ? ((await input.agentGuidanceFindings?.(markdown.files)) ?? [])
+    : []
   if (!site) {
     const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input, false)
-    return { root, searched, markdown, seo, origin, contentFindings }
+    return { root, searched, markdown, seo, origin, contentFindings, agentFindings }
   }
 
   const documents = markdown ? await sourceDocuments(markdown) : []
@@ -159,15 +168,13 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
     sources,
     findings,
     contentFindings,
+    agentFindings,
   }
 }
 
-export async function siteCheck(
-  loaded: LoadedSite,
-  agentGuidanceFindings?: (files: string[]) => Promise<ContentFinding[]>,
-): Promise<SiteCheck> {
-  const { site, searched, origin, sources, findings, markdown, contentFindings } = loaded
-  const agentFindings = markdown ? ((await agentGuidanceFindings?.(markdown.files)) ?? []) : []
+export function siteCheck(loaded: LoadedSite): SiteCheck {
+  const { site, searched, origin, sources, findings, markdown, contentFindings, agentFindings } =
+    loaded
   return createSiteCheck({
     input: site ? { kind: 'folder', path: site.root } : { kind: 'none', searched },
     site,
