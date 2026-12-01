@@ -38,7 +38,8 @@ page with:
 - its findings, its source's Markdown findings included
 
 Beside the table are the unlinked pages, the primary keywords that several
-pages declare, and the first template findings. When a skill that
+pages declare, the first template findings, and the findings about a URL the
+build has no page for, such as a sitemap URL. When a skill that
 `contentbit agents` installed is older than the one the CLI ships, **Agent
 guidance** lists it, here and on Documents, and both counts include it, as
 `check` does.
@@ -59,7 +60,7 @@ a document to inspect:
 - outgoing links and backlinks
 - keywords
 - the SEO brief when `contentbit.seo.config.ts` is loaded
-- validation, link, and content-health findings
+- its Markdown findings, as `check` reports them
 - the built page it is the source of
 
 A site with no Markdown gets every built-page view. A project with no build
@@ -75,7 +76,7 @@ as a labelled fallback with its body as Markdown.
 ## Options
 
 `--build` and `--origin` work as they do for `contentbit context`, and the link
-resolver options match `contentbit check`:
+resolver options match `contentbit validate`:
 
 ```bash
 contentbit studio "content/**/*.md" \

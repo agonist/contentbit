@@ -29,7 +29,8 @@ export interface SiteCheck {
   summary: { pages: number; errors: number; warnings: number }
   pages: Array<{ path: PagePath; file: string; source?: string }>
   findings: SiteFinding[]
-  content?: { files: number; findings: ContentFinding[] }
+  /** attached counts the Markdown files that page routes give a built page. */
+  content?: { files: number; attached: number; findings: ContentFinding[] }
   /** The files of the source documents that changed after the build was made. */
   staleSources?: string[]
 }

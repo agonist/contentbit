@@ -44,6 +44,8 @@ const site: BuiltSite = {
     { from: '/app/*', to: '/app/index.html', status: 200 },
     { from: '/feed.xml', to: '/rss.xml', status: 302 },
     { from: 'https://old.example/*', to: '/', status: 301 },
+    { from: '/shop/*', to: '/404.html', status: 404 },
+    { from: '/retired/*', to: '/', status: 410 },
   ],
 }
 
@@ -160,6 +162,11 @@ test('a path that a _redirects rule matches is a redirect, and its anchor is not
   expect(resolve('/vs/paprika/')).toEqual({ kind: 'redirect' })
   expect(resolve('/app/settings/profile')).toEqual({ kind: 'redirect' })
   expect(resolve('/feed.xml')).toEqual({ kind: 'redirect' })
+})
+
+test('a 404 or 410 rule in _redirects serves an error, so a link it matches points to no page', () => {
+  expect(resolve('/shop/basket/')).toEqual({ kind: 'missing', path: '/shop/basket/' })
+  expect(resolve('/retired/post')).toEqual({ kind: 'missing', path: '/retired/post' })
 })
 
 test('a placeholder matches one segment and a rule on another domain matches nothing', () => {

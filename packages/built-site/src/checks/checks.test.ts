@@ -153,7 +153,6 @@ test('a canonical that resolves to another built page points elsewhere; one to t
     builtPage('/a/', { canonical: 'https://example.com/b/' }),
     builtPage('/b/', { canonical: 'https://example.com/b' }),
     builtPage('/c/', { canonical: '../c/?utm=x' }),
-    builtPage('/d/', { canonical: '/gone/' }),
     builtPage('/e/', { canonical: '/b/', ...noindex }),
   ])
 
@@ -164,6 +163,38 @@ test('a canonical that resolves to another built page points elsewhere; one to t
       message:
         'The canonical URL points to /b/, so search engines index that page instead of this one.',
     },
+  ])
+})
+
+test('a canonical URL the build does not serve is an error, and the page stays its own canonical', () => {
+  const site = builtSite(
+    [
+      builtPage('/', { canonical: 'https://example.com/' }),
+      builtPage('/a/', { title: 'Same', canonical: 'https://example.com/old-a/' }),
+      builtPage('/b/', { title: 'Same', canonical: '/old-b.html' }),
+      builtPage('/c/', { canonical: '/menu.pdf' }),
+      builtPage('/d/', { canonical: '/moved/' }),
+    ],
+    {
+      redirects: [{ from: '/moved/', to: '/d/', status: 301 }],
+      sitemap: ['https://example.com/'],
+    },
+  )
+
+  expect(check(site, { origin: 'https://example.com' })).toEqual([
+    {
+      code: 'CB_PAGE_CANONICAL_NOT_BUILT',
+      page: '/a/',
+      message:
+        'The canonical URL https://example.com/old-a/ points to no built page, redirect or host route.',
+    },
+    { code: 'CB_PAGE_TITLE_DUPLICATE', page: '/a/', message: expect.any(String) },
+    { code: 'CB_SITE_SITEMAP_PAGE_MISSING', page: '/a/', message: expect.any(String) },
+    { code: 'CB_PAGE_CANONICAL_NOT_BUILT', page: '/b/', message: expect.any(String) },
+    { code: 'CB_PAGE_TITLE_DUPLICATE', page: '/b/', message: expect.any(String) },
+    { code: 'CB_SITE_SITEMAP_PAGE_MISSING', page: '/b/', message: expect.any(String) },
+    { code: 'CB_PAGE_CANONICAL_NOT_BUILT', page: '/c/', message: expect.any(String) },
+    { code: 'CB_SITE_SITEMAP_PAGE_MISSING', page: '/c/', message: expect.any(String) },
   ])
 })
 

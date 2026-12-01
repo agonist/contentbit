@@ -139,15 +139,17 @@ first folder with an `index.html` among the one the framework in
 `package.json` builds to, then `dist/client`, `dist`, `out`, `build`, `_site`,
 and `public`. A folder you pass or `site.build` names must exist and hold an
 HTML page, or `check` exits 2 and says how to build it. When the config lists
-`content`, `check` also runs the Markdown checks on those files. It needs a
-build folder, Markdown files, or both.
+`content`, `check` also runs the Markdown checks on those files, and checks
+their blocks when the config names a `registry` or sets `genericBlocks: true`.
+It needs a build folder, Markdown files, or both.
 
 With an SEO config, `check` holds each page to its page type. For a Markdown
 file with a built page, `requiredLinksTo`, `minOutgoingLinks`, and
 `minIncomingLinks` count content links between built pages, not links in the
 header, nav, aside, or footer, and report `CB_PAGE_LINK_REQUIRED`,
-`CB_PAGE_OUTGOING_LINKS_MIN`, and `CB_PAGE_INCOMING_LINKS_MIN`. A file with no
-built page keeps the Markdown findings, which count frontmatter `linksTo`.
+`CB_PAGE_OUTGOING_LINKS_MIN`, and `CB_PAGE_INCOMING_LINKS_MIN`. Links are
+checked on the built pages only, so `check` reports no finding about
+frontmatter `linksTo`.
 
 Options:
 
@@ -158,9 +160,6 @@ Options:
 | `--strict-seo` | Exit 1 when SEO contract warnings are present. |
 | `--json` | Print one `contentbit.site-check.v1` report. |
 | `--watch` | Rerun after a file changes in a scanned content folder or the build folder. Cannot be combined with `--json`. |
-| `--min-section-words <n>` | Change the thin-section threshold. Defaults to `25`. |
-| `--registry <module>` | Load custom block definitions. |
-| `--no-generic-blocks` | Do not load the generic block pack first. |
 | `--seo-config <module>` | Use a non-default SEO config file. |
 | `--no-seo` | Ignore SEO config even when one exists. |
 | Link resolver options | See [Shared link options](#shared-link-options). |
@@ -289,7 +288,6 @@ Options:
 | `--host <host>` | Bind to a custom host. A non-loopback host such as `0.0.0.0` makes Studio reachable from your network, and the CLI warns. |
 | `--no-open` | Start the server without opening a browser. |
 | `--no-generic-blocks` | Do not load generic blocks or preview components. |
-| `--min-section-words <n>` | Change the thin-section threshold. |
 | `--seo-config <module>` | Use a non-default SEO config file. |
 | `--no-seo` | Ignore SEO config even when one exists. |
 | Link resolver options | See [Shared link options](#shared-link-options). |
@@ -390,8 +388,8 @@ block set, including generic names such as `callout` or `comparison`.
 
 ## Shared link options
 
-`check`, `validate`, and `studio` accept the same internal link resolver
-options:
+`validate` and `studio` accept the same internal link resolver options, and
+`check` all but `--link-resolve`:
 
 | Option | Meaning |
 | --- | --- |

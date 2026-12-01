@@ -93,7 +93,7 @@ export default {
     process.chdir(cwd)
   }
   expect(JSON.parse(io.out.join('\n'))).toMatchObject({
-    input: { kind: 'folder', path: expect.stringMatching(/\/dist$/) },
+    input: { kind: 'folder', path: 'dist' },
     summary: { pages: 1 },
     content: { files: 1 },
   })

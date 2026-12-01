@@ -2,6 +2,8 @@ import { siteFinding, type SiteFinding, type SiteFindingOrigin } from '../findin
 import type { BuiltPage } from '../model.js'
 import type { SiteIndex } from './site-index.js'
 
+const element = 'link[rel=alternate]'
+
 export function checkHreflang(index: SiteIndex): SiteFinding[] {
   const findings: SiteFinding[] = []
   for (const page of index.pages) {
@@ -17,6 +19,7 @@ export function checkHreflang(index: SiteIndex): SiteFinding[] {
             origin,
             `The hreflang alternate ${href} points to no built page.`,
             'Point the alternate at the built page for that language, or remove it.',
+            { element, target: href },
           ),
         )
       } else if (target.kind === 'page' && !listsAlternate(index, target.page, page)) {
@@ -26,6 +29,7 @@ export function checkHreflang(index: SiteIndex): SiteFinding[] {
             origin,
             `The hreflang alternate ${href} points to ${target.page.path}, which lists no alternate back to this page.`,
             'List the same hreflang alternates, this page included, on every page of the group.',
+            { element, target: href },
           ),
         )
       }
@@ -40,6 +44,7 @@ export function checkHreflang(index: SiteIndex): SiteFinding[] {
           origin,
           `The page lists ${alternates.length} hreflang alternates and none is x-default.`,
           'Add an x-default alternate for readers whose language matches none of the others.',
+          { element },
         ),
       )
     }

@@ -19,12 +19,16 @@ async function project(files: Record<string, string> = {}): Promise<string> {
   return root
 }
 
-async function check(cwd: string, args: string[] = []) {
+function check(cwd: string, args: string[] = []) {
+  return cli(cwd, ['check', ...args])
+}
+
+async function cli(cwd: string, args: string[]) {
   const io = fakeIo()
   const previous = process.cwd()
   process.chdir(cwd)
   try {
-    const code = await run(['check', ...args], io)
+    const code = await run(args, io)
     return { code, out: io.out.join('\n'), err: io.err.join('\n') }
   } finally {
     process.chdir(previous)
@@ -76,14 +80,15 @@ async function watchUntil(
 }
 
 test("--json prints one site check with every built page's path and file and its findings, and nothing else", async () => {
-  const { code, out, err } = await check(await project(), [fixture('astro-like'), '--json'])
+  const root = await project()
+  const { code, out, err } = await check(root, [fixture('astro-like'), '--json'])
 
   expect(code).toBe(1)
   expect(err).toBe('')
   const result = JSON.parse(out)
   expect(result).toMatchObject({
     schemaVersion: 'contentbit.site-check.v1',
-    input: { kind: 'folder', path: fixture('astro-like') },
+    input: { kind: 'folder', path: relative(root, fixture('astro-like')) },
     origin: { url: 'https://harbor.example', source: 'canonicals' },
     summary: { pages: 3, errors: 2, warnings: 1 },
   })
@@ -122,6 +127,33 @@ test("--json prints one site check with every built page's path and file and its
     { path: '/fr/blog/first-post/', file: 'fr/blog/first-post/index.html' },
   ])
   expect(result.content).toBeUndefined()
+})
+
+test('check --json and context --json print every path in the project or its build relative to the project root', async () => {
+  const root = await project({
+    'contentbit.config.mjs': `export default { content: 'content/*.md', seo: './seo.mjs' }`,
+    'seo.mjs': `export default { pageTypes: { post: { requiredSections: ['Summary'] } }, pageDefaults: [{ pathPrefix: 'content/', type: 'post' }] }`,
+    'content/bread.md': '---\ntitle: Bread\n---\n\n# Bread\n\nFlour and water.\n',
+  })
+  const elsewhere = await project({ 'dist/index.html': page('https://example.com/') })
+  const build = join(elsewhere, 'dist')
+
+  const checked = (await check(root, [build, '--json'])).out
+  const site = (await cli(root, ['context', '--build', build, '--json'])).out
+
+  expect(JSON.parse(checked).input).toEqual({ kind: 'folder', path: relative(root, build) })
+  expect(JSON.parse(checked).content.findings).toContainEqual(
+    expect.objectContaining({
+      code: 'CB_SEO_SECTION_MISSING',
+      file: 'content/bread.md',
+      pageId: 'content/bread.md',
+    }),
+  )
+  expect(JSON.parse(site).build).toBe(relative(root, build))
+  for (const out of [checked, site]) {
+    expect(out).not.toContain(root)
+    expect(out).not.toContain(elsewhere)
+  }
 })
 
 test('the report names the build, its page count and where the origin came from', async () => {
@@ -213,7 +245,7 @@ test('with links.routes, a finding that a Markdown source writes points at its f
     'dist/blog/post/index.html':
       '<title>Post</title><meta name="description" content="A post."><link rel="canonical" href="https://example.com/blog/post/"><h1>Post</h1><main><a href="/guide/">the guide</a></main>',
   })
-  const file = join(root, 'content/blog/post.md')
+  const file = 'content/blog/post.md'
 
   const result = JSON.parse((await check(root, ['--json'])).out)
   expect(
@@ -238,6 +270,38 @@ test('with links.routes, a finding that a Markdown source writes points at its f
   expect(out).toContain(
     '     content/blog/post.md:6:18  The link /guide/ points to no built page, redirect or host route.',
   )
+})
+
+test('a layout link is one template finding, and the same link in each document points at its line, once', async () => {
+  const pages = ['a', 'b', 'c']
+  const root = await project({
+    'contentbit.config.mjs': `export default { content: 'content/*.md', links: { routes: { content: '/{path}/' } } }`,
+    ...Object.fromEntries(
+      pages.flatMap((name) => [
+        [
+          `content/${name}.md`,
+          `---\ntitle: Page ${name}\n---\n\nSee the [pricing](/pricing/) page.\n`,
+        ],
+        [
+          `dist/${name}/index.html`,
+          `<title>Page ${name}</title><meta name="description" content="Page ${name}."><link rel="canonical" href="https://example.com/${name}/"><nav><a class="nav" href="/pricing/">Pricing</a></nav><main><h1>Page ${name}</h1><p>See the <a href="/pricing/">pricing</a> page.</p></main>`,
+        ],
+      ]),
+    ),
+    'dist/index.html':
+      '<title>Home</title><meta name="description" content="Home."><link rel="canonical" href="https://example.com/"><h1>Home</h1>',
+  })
+
+  const { out } = await check(root)
+  const report = out.slice(out.indexOf('Built-page findings'), out.indexOf('  Errors'))
+  expect(report).toContain(
+    'error CB_LINK_PAGE_MISSING  nav a.nav on 3 pages: /a/ (/pricing/), /b/ (/pricing/) and /c/ (/pricing/)',
+  )
+  expect(report).toContain('error CB_LINK_PAGE_MISSING  3 findings on 3 pages')
+  for (const name of pages) {
+    expect(report.split(`content/${name}.md:5:19 `)).toHaveLength(2)
+  }
+  expect(out).toMatch(/Errors\s+4/)
 })
 
 const routedBlog = {
@@ -268,7 +332,7 @@ test('with links.routes, check compares each source document with its built page
       target: '/blog/new/',
       origin: {
         kind: 'source',
-        file: join(root, 'content/blog/new.md'),
+        file: 'content/blog/new.md',
         line: 1,
         page: '/blog/new/',
       },
@@ -279,11 +343,11 @@ test('with links.routes, check compares each source document with its built page
       message:
         'The page\'s title "Bread basics | Example" does not contain the title "How to proof dough" from its source document.',
       hint: expect.any(String),
-      target: 'How to proof dough',
+      target: 'Bread basics | Example',
       element: 'title',
       origin: {
         kind: 'source',
-        file: join(root, 'content/blog/post.md'),
+        file: 'content/blog/post.md',
         line: 3,
         column: 8,
         page: '/blog/post/',
@@ -298,13 +362,39 @@ test('with links.routes, check compares each source document with its built page
   expect(report).toContain('     content/blog/post.md:3:8  The page\'s title "Bread basics')
 })
 
+test('drafts and documents dated after today get no finding, and the checks across files leave them out', async () => {
+  const doc = (locale: string, slug: string, key: string, extra: string, body: string) =>
+    `---\nslug: ${slug}\nkey: ${key}\nlocale: ${locale}\ntitle: ${slug}\n${extra}---\n\n# ${slug}\n\n${body}\n`
+  const files = {
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md', seo: './seo.mjs', site: { dateField: 'publishedOn' } }`,
+    'seo.mjs': `export default { pageTypes: { post: { requiredSections: ['Summary'] } }, pageDefaults: [{ pathPrefix: 'content/', type: 'post' }] }`,
+    'content/en/salt.md': doc('en', 'salt', 'salt', '', '## Summary\n\nFine salt.'),
+    'content/fr/sel.md': doc('fr', 'sel', 'salt', '', '## Summary\n\nSel fin.'),
+    'content/de/roggen.md': doc('de', 'roggen', 'rye', 'draft: true\n', '#### Skipped'),
+    'content/en/pepper.md': doc(
+      'en',
+      'pepper',
+      'pepper',
+      'publishedOn: 2999-01-01\n',
+      '#### Skipped',
+    ),
+  }
+  const findings = async (root: string) =>
+    JSON.parse((await check(root, ['--json'])).out).content.findings
+
+  expect(await findings(await project(files))).toEqual([])
+  expect(
+    await findings(await project({ ...files, 'dist/index.html': page('https://example.com/') })),
+  ).toEqual([])
+})
+
 test('a Markdown file newer than the build gives a notice, and its source findings become warnings', async () => {
   const root = await project(routedBlog)
   const age = (seconds: number, ...files: string[]) =>
     Promise.all(files.map((file) => utimes(join(root, file), seconds, seconds)))
   await age(1_000, 'dist/index.html', 'dist/blog/post/index.html')
-  await age(500, 'content/blog/post.md', 'content/blog/draft.md', 'content/blog/later.md')
-  await age(2_000, 'content/blog/new.md')
+  await age(500, 'content/blog/post.md', 'content/blog/later.md')
+  await age(2_000, 'content/blog/new.md', 'content/blog/draft.md')
 
   const { code, out, err } = await check(root, ['--json'])
   expect(code).toBe(0)
@@ -312,7 +402,7 @@ test('a Markdown file newer than the build gives a notice, and its source findin
     "check: 1 Markdown file changed after the build in dist, so its pages may not show them yet. Rebuild the site with your site's build command and check again.",
   )
   const result = JSON.parse(out)
-  expect(result.staleSources).toEqual([join(root, 'content/blog/new.md')])
+  expect(result.staleSources).toEqual(['content/blog/new.md'])
   expect(result.summary.errors).toBe(0)
   expect(result.findings[0]).toMatchObject({
     code: 'CB_SITE_SOURCE_NOT_BUILT',
@@ -324,6 +414,36 @@ test('a Markdown file newer than the build gives a notice, and its source findin
   expect(report.out).toContain('warning CB_SITE_SOURCE_NOT_BUILT  1 finding on 1 page')
   expect(report.out).not.toContain('error CB_SITE_SOURCE_NOT_BUILT')
   expect(report.err).toBe(err)
+})
+
+test('the report says how many Markdown files have a built page, and points to adopt when none has', async () => {
+  const files = {
+    'content/blog/post.md': '---\nslug: post\ntitle: Post\n---\n\n# Post\n',
+    'content/blog/notes.md': '---\nslug: notes\ntitle: Notes\n---\n\n# Notes\n',
+    'dist/index.html': page('https://example.com/'),
+    'dist/blog/post/index.html':
+      '<title>Post</title><meta name="description" content="Post."><link rel="canonical" href="https://example.com/blog/post/"><h1>Post</h1>',
+  }
+
+  const unrouted = await project({
+    ...files,
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md' }`,
+  })
+  const none = await check(unrouted)
+  expect(none.out).toMatch(/Markdown\s+2 files, 0 with a built page/)
+  expect(none.err).toBe(
+    'check: none of the 2 Markdown files has a built page, so no finding points at a Markdown line. Run contentbit adopt to propose the links.routes that attach them.',
+  )
+  const json = JSON.parse((await check(unrouted, ['--json'])).out)
+  expect(json.content).toMatchObject({ files: 2, attached: 0 })
+
+  const routed = await project({
+    ...files,
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { routes: { 'content/blog': '/blog/{slug}/' } } }`,
+  })
+  const some = await check(routed)
+  expect(some.out).toMatch(/Markdown\s+2 files, 1 with a built page/)
+  expect(some.err).toBe('')
 })
 
 test('a site without built-page findings prints no built-page section', async () => {
@@ -374,44 +494,55 @@ test('the Markdown checks leave the h1, internal URLs and anchors to the built p
   const built = await project({ ...markdown, 'dist/index.html': page('https://example.com/') })
   const withBuild = JSON.parse((await check(built, ['--json'])).out)
   expect(withBuild.findings).toEqual([])
-  expect(codes(withBuild)).toEqual(codes(markdownOnly))
+  expect(codes(withBuild)).toEqual([])
 })
 
-test('a problem that a built page shows is reported once, from the built page, and a document with no built page keeps its Markdown finding', async () => {
+test('with a build, a problem that a built page shows is reported once, from the built pages, whether or not its file attaches', async () => {
   const post = (title: string) =>
-    `---\nslug: ${title.toLowerCase()}\ntitle: Same\ndescription: Same.\n---\n\n# ${title}\n\n# Again\n\nSee [a file](./gone.md).\n`
+    `---\nslug: ${title.toLowerCase()}\ntitle: Same\ndescription: Same.\n---\n\n# ${title}\n\n# Again\n\nSee [a file](./gone.md).\n\n![](/loaf.png)\n`
   const built = (slug: string) =>
-    `<title>Same</title><meta name="description" content="Same."><link rel="canonical" href="https://example.com/blog/${slug}/"><h1>${slug}</h1><h1>Again</h1><main><a href="./gone.md">a file</a></main>`
-  const root = await project({
+    `<title>Same</title><meta name="description" content="Same."><link rel="canonical" href="https://example.com/blog/${slug}/"><h1>${slug}</h1><h1>Again</h1><main><a href="./gone.md">a file</a><img src="/loaf.png"></main>`
+  const files = {
     'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { routes: { 'content/blog': '/blog/{slug}/' } } }`,
     'content/blog/one.md': post('One'),
     'content/blog/two.md': post('Two'),
     'content/notes/three.md': post('Three'),
+  }
+  const root = await project({
+    ...files,
     'dist/index.html':
       '<title>Home</title><meta name="description" content="Home."><link rel="canonical" href="https://example.com/"><h1>Home</h1>',
     'dist/blog/one/index.html': built('one'),
     'dist/blog/two/index.html': built('two'),
   })
+  const twins = [
+    'CB_TITLE_DUPLICATE',
+    'CB_DESCRIPTION_DUPLICATE',
+    'CB_H1_MULTIPLE',
+    'CB_MARKDOWN_LINK_UNRESOLVED',
+    'CB_IMAGE_ALT_MISSING',
+  ]
+  const markdownCodes = (result: { content: { findings: Array<{ code: string }> } }) =>
+    new Set(result.content.findings.map(({ code }) => code))
 
   const result = JSON.parse((await check(root, ['--json'])).out)
-  const markdown = result.content.findings
-    .filter(({ source }: { source: string }) => source === 'integrity')
-    .map(({ file, code }: { file: string; code: string }) => [relative(root, file), code])
-  expect(markdown).toEqual(
-    expect.arrayContaining([
-      ['content/notes/three.md', 'CB_H1_MULTIPLE'],
-      ['content/notes/three.md', 'CB_MARKDOWN_LINK_UNRESOLVED'],
-    ]),
-  )
-  expect(markdown.filter(([file]: [string]) => file.startsWith('content/blog/'))).toEqual([])
+  expect(markdownCodes(result)).toEqual(new Set())
   expect(new Set(result.findings.map(({ code }: { code: string }) => code))).toEqual(
     new Set([
       'CB_PAGE_TITLE_DUPLICATE',
       'CB_PAGE_DESCRIPTION_DUPLICATE',
       'CB_PAGE_H1_MULTIPLE',
       'CB_LINK_FILE_MISSING',
+      'CB_PAGE_IMAGE_ALT_MISSING',
     ]),
   )
+
+  const markdownOnly = JSON.parse((await check(await project(files), ['--json'])).out)
+  expect(markdownCodes(markdownOnly)).toEqual(new Set(twins))
+  const alt = markdownOnly.content.findings.find(
+    ({ code }: { code: string }) => code === 'CB_IMAGE_ALT_MISSING',
+  )
+  expect(alt.message).toBe('1 image is missing alt text')
 })
 
 test('--origin wins over site.origin, which wins over the canonicals', async () => {
@@ -464,7 +595,7 @@ test('detection takes the first of dist/client, dist, out, build, _site and publ
   for (const folder of folders) {
     const { code, out } = await check(root, ['--json'])
     expect(code).toBe(0)
-    expect(JSON.parse(out).input).toEqual({ kind: 'folder', path: join(root, folder) })
+    expect(JSON.parse(out).input).toEqual({ kind: 'folder', path: folder })
     await rm(join(root, folder), { recursive: true })
   }
 
@@ -489,7 +620,7 @@ test.each([
 
   const { code, out } = await check(root, ['--json'])
   expect(code).toBe(0)
-  expect(JSON.parse(out).input).toEqual({ kind: 'folder', path: join(root, folder) })
+  expect(JSON.parse(out).input).toEqual({ kind: 'folder', path: folder })
 })
 
 test.each(['http://localhost:4321', 'https://example.com/'])(
@@ -526,7 +657,7 @@ test('site.build resolves against the config file, not the current directory', a
 
   const { code, out } = await check(join(root, 'web'), ['--json'])
   expect(code).toBe(0)
-  expect(JSON.parse(out).input).toEqual({ kind: 'folder', path: join(root, 'web/out') })
+  expect(JSON.parse(out).input).toEqual({ kind: 'folder', path: 'web/out' })
 
   const missing = await project({
     'contentbit.config.mjs': `export default { site: { build: 'gone' } }`,
@@ -607,7 +738,7 @@ test.each([
 test('without a build, the Markdown checks run alone and a notice names the build command', async () => {
   const root = await project({
     'package.json': JSON.stringify({ devDependencies: { astro: '^5.0.0' } }),
-    'contentbit.config.mjs': `export default { content: 'content/*.md' }`,
+    'contentbit.config.mjs': `export default { content: 'content/*.md', genericBlocks: true }`,
     'content/bad.md': unknownBlock,
     'content/loose.md': unmatchedClose,
   })
@@ -630,14 +761,7 @@ test('without a build, the Markdown checks run alone and a notice names the buil
   expect(result).toMatchObject({
     input: {
       kind: 'none',
-      searched: [
-        join(root, 'dist'),
-        join(root, 'dist/client'),
-        join(root, 'out'),
-        join(root, 'build'),
-        join(root, '_site'),
-        join(root, 'public'),
-      ],
+      searched: ['dist', 'dist/client', 'out', 'build', '_site', 'public'],
     },
     summary: { pages: 0, errors: 1, warnings: 1 },
     pages: [],
@@ -666,14 +790,13 @@ test.each([
 
 test('warnings exit 0 unless --strict; errors exit 1', async () => {
   const root = await project({
-    'contentbit.config.mjs': `export default { content: 'content/*.md' }`,
+    'contentbit.config.mjs': `export default { content: 'content/*.md', genericBlocks: true }`,
     'content/loose.md': unmatchedClose,
     'dist/index.html': page('https://example.com/'),
   })
 
   const loose = await check(root, ['--json'])
   expect(loose.code).toBe(0)
-  expect(loose.err).toBe('')
   expect(JSON.parse(loose.out)).toMatchObject({
     summary: { pages: 1, errors: 0, warnings: 1 },
     content: { files: 1 },
@@ -682,6 +805,37 @@ test('warnings exit 0 unless --strict; errors exit 1', async () => {
 
   await writeFile(join(root, 'content/bad.md'), unknownBlock)
   expect((await check(root)).code).toBe(1)
+})
+
+test("block findings come only from a project that defines blocks, so another tool's directives are fine", async () => {
+  const aside =
+    '# Salt\n\n:::note\nUse fine salt.\n:::\n\n:::tip[Keep it dry]\nStore it sealed.\n:::\n'
+  const codes = async (config: string) => {
+    const root = await project({
+      'contentbit.config.mjs': `export default { content: 'content/*.md'${config} }`,
+      'content/salt.md': aside,
+      'blocks.mjs': 'export default []\n',
+    })
+    const { code, out } = await check(root, ['--json'])
+    return [code, JSON.parse(out).content.findings.map(({ code }: { code: string }) => code)]
+  }
+
+  expect(await codes('')).toEqual([0, []])
+  expect(await codes(', genericBlocks: true')).toEqual([
+    1,
+    ['CB_UNKNOWN_BLOCK', 'CB_UNMATCHED_CLOSE'],
+  ])
+  expect(await codes(", registry: './blocks.mjs'")).toEqual([
+    1,
+    ['CB_UNKNOWN_BLOCK', 'CB_UNMATCHED_CLOSE'],
+  ])
+
+  const root = await project({ 'dist/index.html': page('https://example.com/') })
+  for (const flag of ['--registry', '--no-generic-blocks']) {
+    const { code, err } = await check(root, [flag, ...(flag === '--registry' ? ['x.mjs'] : [])])
+    expect(code).toBe(1)
+    expect(err).toContain(`Unknown option '${flag}'`)
+  }
 })
 
 test('--strict-seo fails on SEO warnings, which exit 0 without it, and --no-seo turns them off', async () => {
@@ -707,7 +861,7 @@ test('--strict-seo fails on SEO warnings, which exit 0 without it, and --no-seo 
   expect(seo(off.out)).toEqual([])
 })
 
-test("the SEO config's link minimums count content links on the built pages, and --strict-seo fails on them", async () => {
+test("the SEO config's link minimums count content links on the built pages only, and --strict-seo fails on them", async () => {
   const guide = (slug: string, linksTo: string) =>
     `---\nslug: ${slug}\ntitle: ${slug}\ntype: guide\nlinksTo: [${linksTo}]\n---\n\n# ${slug}\n`
   const built = (slug: string, nav: string, content: string) =>
@@ -731,21 +885,39 @@ test("the SEO config's link minimums count content links on the built pages, and
         .map(({ code, origin }: { code: string; origin: { page: string } }) => [origin.page, code]),
       ...content.findings
         .filter(({ source }: { source: string }) => source === 'seo')
-        .map(({ file, code }: { file: string; code: string }) => [relative(root, file), code]),
+        .map(({ file, code }: { file: string; code: string }) => [file, code]),
     ]
   }
 
   const result = await check(root, ['--json'])
   expect(result.code).toBe(0)
-  expect(contract(result.out)).toEqual([
-    ['/guides/a/', 'CB_PAGE_INCOMING_LINKS_MIN'],
-    ['content/notes/c.md', 'CB_SEO_INCOMING_LINKS_MIN'],
-  ])
+  expect(contract(result.out)).toEqual([['/guides/a/', 'CB_PAGE_INCOMING_LINKS_MIN']])
 
-  await rm(join(root, 'content/notes/c.md'))
   const strict = await check(root, ['--json', '--strict-seo'])
-  expect(contract(strict.out)).toEqual([['/guides/a/', 'CB_PAGE_INCOMING_LINKS_MIN']])
+  expect(contract(strict.out)).toEqual(contract(result.out))
   expect(strict.code).toBe(1)
+})
+
+test('frontmatter links give no finding: translations share a key, and linksTo names nothing check reads', async () => {
+  const built = (path: string, title: string, main: string) =>
+    `<title>${title}</title><meta name="description" content="${title}."><link rel="canonical" href="https://example.com${path}"><main><h1>${title}</h1>${main}</main>`
+  const root = await project({
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { routes: { 'content/en': '/{slug}/', 'content/fr': '/fr/{slug}/' } } }`,
+    'content/en/salt.md':
+      '---\nslug: salt\nkey: salt\nlocale: en\ntitle: Salt\nlinksTo: [pepper]\n---\n\n# Salt\n',
+    'content/fr/sel.md': '---\nslug: sel\nkey: salt\nlocale: fr\ntitle: Sel\n---\n\n# Sel\n',
+    'dist/index.html': built('/', 'Home', '<a href="/salt/">Salt</a> <a href="/fr/sel/">Sel</a>'),
+    'dist/salt/index.html': built('/salt/', 'Salt', '<p>Fine salt.</p>'),
+    'dist/fr/sel/index.html': built('/fr/sel/', 'Sel', '<p>Sel fin.</p>'),
+  })
+
+  const { code, out } = await check(root, ['--json'])
+  expect(code).toBe(0)
+  expect(JSON.parse(out)).toMatchObject({ findings: [], content: { files: 2, findings: [] } })
+
+  const flag = await check(root, ['--link-resolve', 'same-locale-key'])
+  expect(flag.code).toBe(1)
+  expect(flag.err).toContain("Unknown option '--link-resolve'")
 })
 
 test('the SEO config is read only when a Markdown file matches, so a site without Markdown needs none', async () => {
@@ -763,22 +935,19 @@ test('the SEO config is read only when a Markdown file matches, so a site withou
   expect(report.content).toBeUndefined()
 })
 
-test('--min-section-words sets the thin-section threshold and must be a whole number', async () => {
+test('check never nags about blocks: a long document without one and a short section are fine', async () => {
   const root = await project({
     'contentbit.config.mjs': `export default { content: 'content/*.md' }`,
-    'content/post.md': '## Deploy\n\nShip it on Fridays only.\n',
+    'content/post.md': `# Post\n\n${'Plain prose. '.repeat(150)}\n\n## Deploy\n\nShip it.\n`,
   })
-  const thin = async (args: string[]) =>
-    JSON.parse((await check(root, ['--json', ...args])).out).content.findings.filter(
-      ({ code }: { code: string }) => code === 'CB_THIN_SECTION',
-    )
 
-  expect(await thin([])).toMatchObject([{ severity: 'info', line: 1 }])
-  expect(await thin(['--min-section-words', '3'])).toEqual([])
+  const { code, out } = await check(root, ['--json'])
+  expect(code).toBe(0)
+  expect(JSON.parse(out).content.findings).toEqual([])
 
-  const invalid = await check(root, ['--min-section-words', 'many'])
-  expect(invalid.code).toBe(2)
-  expect(invalid.err).toBe('check: --min-section-words must be a non-negative integer.')
+  const flag = await check(root, ['--min-section-words', '3'])
+  expect(flag.code).toBe(1)
+  expect(flag.err).toContain("Unknown option '--min-section-words'")
 })
 
 test('a Claude Code skill older than the one the CLI ships is a warning', async () => {
