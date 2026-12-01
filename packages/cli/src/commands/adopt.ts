@@ -140,7 +140,7 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
     isUnpublished: ({ frontmatter }) => isUnpublished(frontmatter, publishing),
   })
   const linkOptions = config.resolveLinkOptions()
-  const pageRoutes = await pageRoutesReport(
+  const pageRoutes = pageRoutesReport(
     site,
     scan.files.map(({ path, frontmatter }) => ({
       file: path,
@@ -169,18 +169,18 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
   return 0
 }
 
-async function pageRoutesReport(
+function pageRoutesReport(
   site: BuiltSite | undefined,
   files: RouteFile[],
   root: string,
   defaultLocale: string | undefined,
-): Promise<PageRoutesReport> {
+): PageRoutesReport {
   const none = { routes: [], unmatched: [], files: files.length, attached: 0 }
   if (!site) {
     const folders = buildFolders(root).map(displayPath)
     return {
       ...none,
-      reason: `No build folder in ${folders.slice(0, -1).join(', ')} or ${folders.at(-1)}, so no page routes are proposed. Build the site first with ${await buildCommand(root)}, or pass its folder: contentbit adopt --build <folder>`,
+      reason: `No build folder in ${folders.slice(0, -1).join(', ')} or ${folders.at(-1)}, so no page routes are proposed. Build the site first with ${buildCommand(root)}, or pass its folder: contentbit adopt --build <folder>`,
     }
   }
   const build = { path: fromRoot(root, site.root), pages: site.pages.length }
@@ -284,8 +284,8 @@ function coverageByKey(frontmatters: Record<string, unknown>[]): AdoptionReport[
     coverage.set(key, locales)
   }
   return [...coverage]
-    .map(([key, locales]) => ({ key, locales: [...locales].sort() }))
-    .sort((a, b) => a.key.localeCompare(b.key))
+    .map(([key, locales]) => ({ key, locales: [...locales].toSorted() }))
+    .toSorted((a, b) => a.key.localeCompare(b.key))
 }
 
 function valuesForField(frontmatters: Record<string, unknown>[], field: string): string[] {
@@ -293,7 +293,7 @@ function valuesForField(frontmatters: Record<string, unknown>[], field: string):
     ...new Set(
       frontmatters.map((fm) => stringValue(fm[field])).filter((value) => value !== undefined),
     ),
-  ].sort()
+  ].toSorted()
 }
 
 function inferContracts(files: ContentProjectFileScan[], pageTypes: string[]): ContractProposal[] {
@@ -317,8 +317,8 @@ function inferContracts(files: ContentProjectFileScan[], pageTypes: string[]): C
       sectionSets.length === 0
         ? []
         : [...sectionSets[0]]
-            .filter((section) => sectionSets.every((set) => set.has(section)))
-            .sort()
+            .filter((heading) => sectionSets.every((set) => set.has(heading)))
+            .toSorted()
     return { type, files: members.length, requiredFrontmatter, requiredSections }
   })
 }
@@ -351,13 +351,13 @@ function stringValue(value: unknown): string | undefined {
 
 function contentbitConfigProposal(
   globs: string[],
-  resolve: LinkResolveMode,
+  linkResolve: LinkResolveMode,
   pageRoutes: PageRoutesReport,
   build: string | undefined,
 ): string {
   return configFile([
     ...contentConfig(globs),
-    ...linksConfig({ resolve, ...pageRoutes }),
+    ...linksConfig({ resolve: linkResolve, ...pageRoutes }),
     ...(build === undefined ? [] : siteBuildConfig(build)),
   ])
 }

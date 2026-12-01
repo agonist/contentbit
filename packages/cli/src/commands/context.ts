@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 
-import type { ContentProjectFinding } from '@contentbit/core'
+import type { ContentProjectFinding, SeoBrief, SeoFinding } from '@contentbit/core'
 import {
   findContextPage,
   pageContext,
@@ -15,7 +15,6 @@ import {
   type SiteContext,
   type SiteFinding,
 } from '@contentbit/built-site'
-import type { SeoBrief, SeoFinding } from '@contentbit/core'
 import { buildCommand } from '@contentbit/project'
 
 import { displayPath, reportJson } from '../cli-format.js'
@@ -49,14 +48,14 @@ export async function contextCommand(input: ContextCommandInput, io: Io): Promis
     const folders = loaded.searched.map(displayPath)
     throw new CliError(
       2,
-      `context: no build folder in ${folders.slice(0, -1).join(', ')} or ${folders.at(-1)}. Build the site first with ${await buildCommand(loaded.root)}, or pass its folder: contentbit context --build <folder>`,
+      `context: no build folder in ${folders.slice(0, -1).join(', ')} or ${folders.at(-1)}. Build the site first with ${buildCommand(loaded.root)}, or pass its folder: contentbit context --build <folder>`,
     )
   }
   const context: ContextInput = loaded
   const { site, sources, markdown } = loaded
   if (sources.stale.size > 0) {
     io.stderr(
-      `context: ${plural(sources.stale.size, 'Markdown file')} changed after the build in ${displayPath(site.root)}, so its pages may not show them yet. Rebuild the site with ${await buildCommand(loaded.root)}.`,
+      `context: ${plural(sources.stale.size, 'Markdown file')} changed after the build in ${displayPath(site.root)}, so its pages may not show them yet. Rebuild the site with ${buildCommand(loaded.root)}.`,
     )
   }
 
@@ -303,8 +302,10 @@ function formatSiteContext(context: SiteContext, markdownFiles: number): string 
       `${plural(keywords.length, 'primary keyword')}, ${competing.length} declared by more than one page:`,
       '',
     )
-    for (const { keyword, locale, pages } of competing) {
-      lines.push(`- ${keyword}${locale === undefined ? '' : ` (${locale})`}: ${pages.join(', ')}`)
+    for (const { keyword, locale, pages: declaredBy } of competing) {
+      lines.push(
+        `- ${keyword}${locale === undefined ? '' : ` (${locale})`}: ${declaredBy.join(', ')}`,
+      )
     }
   }
 

@@ -105,5 +105,5 @@ function colorsEnabled(): boolean {
   if (process.env.VITEST || process.env.NODE_ENV === 'test') return false
   if ('NO_COLOR' in process.env || process.env.FORCE_COLOR === '0') return false
   if (process.env.FORCE_COLOR) return true
-  return Boolean(process.stdout.isTTY)
+  return process.stdout.isTTY
 }

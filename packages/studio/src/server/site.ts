@@ -68,7 +68,7 @@ export function loadSiteOrJoinInFlight(options: StudioOptions): Promise<LoadedSi
   return read
 }
 
-async function readSite(options: StudioOptions): Promise<LoadedSite> {
+function readSite(options: StudioOptions): Promise<LoadedSite> {
   return loadSite({
     cmd: 'studio',
     root: options.cwd ?? process.cwd(),
@@ -77,7 +77,7 @@ async function readSite(options: StudioOptions): Promise<LoadedSite> {
     includeGenericBlocks: options.includeGenericBlocks,
     blocks: options.blocks,
     linkOptions: options.linkOptions ?? {},
-    loadSeo: options.loadSeo ?? (async () => ({})),
+    loadSeo: options.loadSeo ?? (() => Promise.resolve({})),
     build: options.build,
     origin: options.origin === undefined ? undefined : parseOrigin(options.origin),
     site: options.site,
@@ -106,7 +106,7 @@ export async function scanSite(options: StudioOptions): Promise<StudioSite> {
       root,
       markdownFiles,
       searched: loaded.searched,
-      buildCommand: await buildCommand(root),
+      buildCommand: buildCommand(root),
     }
   }
   const check = siteCheck(loaded)

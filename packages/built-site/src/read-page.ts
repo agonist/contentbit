@@ -79,8 +79,27 @@ interface Frame {
   heading: boolean
 }
 
-/** Content text in sections: the intro, then one section per content heading. */
-type Region = Array<{ heading?: RenderedHeading; parts: string[] }>
+interface Section {
+  heading?: RenderedHeading
+  parts: string[]
+}
+
+/** Content text in sections: the intro, then one section per content heading. Text goes to the
+ * open section, the last one. */
+interface Region {
+  sections: Section[]
+  open: Section
+}
+
+function emptyRegion(): Region {
+  const open: Section = { parts: [] }
+  return { sections: [open], open }
+}
+
+function openSection(region: Region, heading: RenderedHeading): void {
+  region.open = { heading, parts: [] }
+  region.sections.push(region.open)
+}
 
 interface Capture {
   depth: number
@@ -112,8 +131,8 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   // The page's content is its main landmark when it has one, unless the page's h1 sits outside
   // it, as in a hero above main. That is known only at the end, so the text inside main is kept
   // apart as well as with the rest.
-  const page: Region = [{ parts: [] }]
-  const main: Region = [{ parts: [] }]
+  const page = emptyRegion()
+  const main = emptyRegion()
   let hasMain = false
   let h1OutsideMain = false
   const regions = (frame: Frame | undefined) => (frame?.main ? [page, main] : [page])
@@ -130,7 +149,7 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   const breakText = () => {
     for (const open of captures) if (open.parts.at(-1) !== ' ') open.parts.push(' ')
     for (const region of [page, main]) {
-      const { parts } = region.at(-1)!
+      const { parts } = region.open
       if (parts.at(-1) !== ' ') parts.push(' ')
     }
   }
@@ -177,7 +196,7 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
           if (attribs.id !== undefined) heading.id = attribs.id
           facts.headings.push(heading)
           if (frame.content && !parent?.heading) {
-            for (const region of regions(frame)) region.push({ heading, parts: [] })
+            for (const region of regions(frame)) openSection(region, heading)
             permalink = attribs.id === undefined ? undefined : `#${attribs.id}`
           }
           if (level === 1 && frame.content && !frame.main) h1OutsideMain = true
@@ -244,7 +263,7 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
         const visible = frame?.visible ?? true
         for (const open of captures) if (visible || !open.visibleOnly) append(open.parts, text)
         if ((frame?.content ?? true) && !frame?.heading) {
-          for (const region of regions(frame)) append(region.at(-1)!.parts, text)
+          for (const region of regions(frame)) append(region.open.parts, text)
           if (text.trim() !== '') permalink = undefined
         }
         wordBreak = false
@@ -275,7 +294,7 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   )
   parser.write(html)
   parser.end()
-  for (const { heading, parts } of hasMain && !h1OutsideMain ? main : page) {
+  for (const { heading, parts } of (hasMain && !h1OutsideMain ? main : page).sections) {
     const body = collapseWhitespace(parts.join(''))
     if (!heading) {
       facts.intro = body

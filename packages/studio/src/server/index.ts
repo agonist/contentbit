@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import type { ServerResponse } from 'node:http'
 import { createRequire } from 'node:module'
 import { createServer as createNetServer, type AddressInfo } from 'node:net'
-import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createServer, type Plugin, type ViteDevServer } from 'vite'
+import { createServer, type Connect, type Plugin, type ViteDevServer } from 'vite'
 import type { BlockComponent } from '@contentbit/react'
 
 import { handleStudioApiRequest } from './api.js'
@@ -130,7 +131,7 @@ function componentCandidates(options: {
   if (options.registryPath) {
     const registryPath = isAbsolute(options.registryPath)
       ? options.registryPath
-      : resolve(options.cwd, options.registryPath)
+      : resolvePath(options.cwd, options.registryPath)
     dirs.add(dirname(registryPath))
   }
   dirs.add(join(options.cwd, 'blocks'))
@@ -157,12 +158,25 @@ function studioApiPlugin(options: StudioOptions): Plugin {
     name: 'contentbit-studio-api',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        void handleStudioApiRequest(options, req, res).then((handled) => {
-          if (!handled) next()
-        })
+        void serveStudioApi(options, req, res, next)
       })
     },
   }
+}
+
+async function serveStudioApi(
+  options: StudioOptions,
+  req: Connect.IncomingMessage,
+  res: ServerResponse,
+  next: Connect.NextFunction,
+): Promise<void> {
+  try {
+    if (await handleStudioApiRequest(options, req, res)) return
+  } catch (error) {
+    next(error)
+    return
+  }
+  next()
 }
 
 async function freePort(host: string): Promise<number> {
@@ -172,7 +186,9 @@ async function freePort(host: string): Promise<number> {
     server.listen(0, host, resolve)
   })
   const { port } = server.address() as AddressInfo
-  await new Promise((resolve) => server.close(resolve))
+  await new Promise((resolve) => {
+    server.close(resolve)
+  })
   return port
 }
 

@@ -4,6 +4,7 @@ import {
   resolveContentCommandConfig,
   type ResolvedContentCommandConfig,
 } from '../command-config.js'
+import type * as Studio from '@contentbit/studio'
 import { resolve as resolveImport } from 'import-meta-resolve'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -49,11 +50,11 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
     if (!isMissingStudio(error)) throw error
   }
 
-  let startStudio: (typeof import('@contentbit/studio'))['startStudio']
+  let startStudio: typeof Studio.startStudio
   try {
     ;({ startStudio } = (await (studioUrl
       ? import(studioUrl)
-      : import('@contentbit/studio'))) as typeof import('@contentbit/studio'))
+      : import('@contentbit/studio'))) as typeof Studio)
   } catch (error) {
     if (!studioUrl && isMissingStudio(error)) {
       const cwd = config.cwd ?? process.cwd()

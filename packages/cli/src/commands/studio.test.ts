@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { expect, test, vi } from 'vitest'
+import { assert, expect, test, vi } from 'vitest'
 
 import { run } from '../run'
 import { fakeIo } from '../run.test'
@@ -221,7 +221,11 @@ test('studio forwards an explicit SEO config when project defaults disable SEO',
     'content/a.md': 'Prose.\n',
   })
 
-  const seoConfig = () => studioMock.startStudio.mock.lastCall![0].loadSeo()
+  const seoConfig = () => {
+    const call = studioMock.startStudio.mock.lastCall
+    assert(call, 'contentbit studio did not start Studio')
+    return call[0].loadSeo()
+  }
 
   await withCwd(dir, async () => {
     expect(await run(['studio', '--seo-config', './explicit-seo.mjs', '--no-open'], fakeIo())).toBe(

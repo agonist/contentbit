@@ -32,8 +32,8 @@ export const genericBlockDefinitions = [
   faqItemBlock,
 ] as const
 
-export function genericBlocks(): BlockDefinition<unknown>[] {
-  return [...genericBlockDefinitions] as BlockDefinition<unknown>[]
+export function genericBlocks(): BlockDefinition[] {
+  return [...genericBlockDefinitions] as BlockDefinition[]
 }
 
 /** Markdown fallback renderers for the generic pack. */

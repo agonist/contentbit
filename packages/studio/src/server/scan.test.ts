@@ -268,7 +268,7 @@ Useful overview body.
   const project = await scanProject({
     globs: ['content/*.md'],
     cwd: dir,
-    loadSeo: async () => ({ config: seoConfig }),
+    loadSeo: () => Promise.resolve({ config: seoConfig }),
   })
   expect(project.seo).toMatchObject({
     schemaVersion: 'contentbit.seo.v1',
@@ -288,7 +288,7 @@ Useful overview body.
     {
       globs: ['content/*.md'],
       cwd: dir,
-      loadSeo: async () => ({ config: seoConfig }),
+      loadSeo: () => Promise.resolve({ config: seoConfig }),
     },
     'content/a.md',
   )
@@ -308,7 +308,7 @@ test('scanProject and scanDocument cover a Cookwise-style multilingual SEO fixtu
     globs: ['content/**/*.md'],
     cwd: dir,
     linkOptions: { resolve: 'same-locale-key' as const },
-    loadSeo: async () => ({ config: seoConfig }),
+    loadSeo: () => Promise.resolve({ config: seoConfig }),
   }
 
   const project = await scanProject(options)

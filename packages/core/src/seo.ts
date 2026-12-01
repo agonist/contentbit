@@ -204,7 +204,7 @@ export function evaluateSeoProject(input: EvaluateSeoProjectInput): SeoProjectEv
   return {
     schemaVersion: SEO_RESULT_SCHEMA_VERSION,
     pages,
-    findings: findings.sort(compareSeoFindings),
+    findings: findings.toSorted(compareSeoFindings),
     config: parsed.config,
   }
 }
@@ -216,9 +216,8 @@ export function createSeoBrief(
 ): SeoBrief {
   const target =
     typeof targetKeyOrSlug === 'string'
-      ? findSeoPage(evaluation.pages, targetKeyOrSlug)
+      ? findSeoPageOrThrow(evaluation.pages, targetKeyOrSlug)
       : targetKeyOrSlug
-  if (!target) throw new Error(`SEO brief target not found: ${targetKeyOrSlug}`)
   const contract = target.type ? evaluation.config.pageTypes[target.type] : undefined
   const requiredSections = normalizeRequiredSections(contract?.requiredSections ?? [])
   const requiredBlocks = contract?.requiredBlocks ?? []
@@ -344,7 +343,7 @@ function normalizeSeoPages(
   }
 
   const unclaimed = [...plannedById.values()].filter((page) => !claimed.has(page))
-  return [...existing, ...unclaimed].sort((a, b) => a.id.localeCompare(b.id))
+  return [...existing, ...unclaimed].toSorted((a, b) => a.id.localeCompare(b.id))
 }
 
 function duplicatePageIdFindings(pages: SeoPage[]): SeoFinding[] {
@@ -521,6 +520,12 @@ function severityRank(severity: Diagnostic['severity']): number {
   if (severity === 'error') return 0
   if (severity === 'warning') return 1
   return 2
+}
+
+function findSeoPageOrThrow(pages: SeoPage[], target: string): SeoPage {
+  const page = findSeoPage(pages, target)
+  if (!page) throw new Error(`SEO brief target not found: ${target}`)
+  return page
 }
 
 function findSeoPage(pages: SeoPage[], target: string): SeoPage | undefined {

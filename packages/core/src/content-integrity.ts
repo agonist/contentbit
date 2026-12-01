@@ -109,7 +109,7 @@ function localeKeyFindings(
   }
   for (const [key, entry] of coverage) {
     if (entry.locales.size === locales.size) continue
-    const missing = [...locales].filter((locale) => !entry.locales.has(locale)).sort()
+    const missing = [...locales].filter((locale) => !entry.locales.has(locale)).toSorted()
     findings.push({
       severity: 'warning',
       code: 'CB_LOCALE_KEY_INCOMPLETE',

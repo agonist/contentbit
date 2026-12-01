@@ -1,5 +1,5 @@
 import { watch, type FSWatcher } from 'node:fs'
-import { dirname, resolve, sep } from 'node:path'
+import { dirname, resolve as resolvePath, sep } from 'node:path'
 
 import {
   elementParts,
@@ -64,7 +64,7 @@ export async function checkCommand(input: CheckCommandInput, io: Io): Promise<nu
   if (input.watch && input.json) {
     throw new CliError(2, 'check: --watch cannot be combined with --json.')
   }
-  const target = input.target === undefined ? undefined : resolve(input.target)
+  const target = input.target === undefined ? undefined : resolvePath(input.target)
   const settings: CheckSettings = {
     startDir: await configStart(target),
     target,
@@ -84,7 +84,7 @@ async function checkOnce(
     'check',
     {
       ...input,
-      seoConfig: input.seoConfig === undefined ? undefined : resolve(input.seoConfig),
+      seoConfig: input.seoConfig === undefined ? undefined : resolvePath(input.seoConfig),
       build: settings.target,
       origin: settings.origin,
     },
@@ -103,11 +103,11 @@ async function checkOnce(
   io.stdout(input.json ? reportJson(check, root, site?.root) : formatCheck(check))
   if (!site) {
     io.stderr(
-      `check: no build folder was found, so only the Markdown checks ran. Build the site first with ${await buildCommand(root)}, or pass its folder: contentbit check <folder>`,
+      `check: no build folder was found, so only the Markdown checks ran. Build the site first with ${buildCommand(root)}, or pass its folder: contentbit check <folder>`,
     )
   } else if (check.staleSources) {
     io.stderr(
-      `check: ${plural(check.staleSources.length, 'Markdown file')} changed after the build in ${displayPath(site.root)}, so its pages may not show them yet. Rebuild the site with ${await buildCommand(root)} and check again.`,
+      `check: ${plural(check.staleSources.length, 'Markdown file')} changed after the build in ${displayPath(site.root)}, so its pages may not show them yet. Rebuild the site with ${buildCommand(root)} and check again.`,
     )
   }
   if (site && check.content && check.content.attached === 0) {
@@ -162,7 +162,7 @@ function watchCheck(rerun: () => Promise<CheckRun>, folders: string[], io: Io): 
   }
   const schedule = () => {
     clearTimeout(timer)
-    timer = setTimeout(runAgain, 100)
+    timer = setTimeout(() => void runAgain(), 100)
   }
   const runAgain = async () => {
     if (running) {

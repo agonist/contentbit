@@ -9,7 +9,7 @@ import {
   Search,
   SlidersHorizontal,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 
 import {
   FileFindings,
@@ -23,7 +23,7 @@ import {
   StudioNav,
 } from '../components/studio'
 import { Button } from '../components/ui/button'
-import { fetchSite } from '../lib/api'
+import { useSite } from '../lib/api'
 import type { FindingCounts, StudioSite } from '../server/site'
 
 interface SiteSearch {
@@ -46,25 +46,7 @@ export const Route = createFileRoute('/')({
 function SiteView() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: '/' })
-  const [site, setSite] = useState<StudioSite | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [refreshing, setRefreshing] = useState(false)
-
-  async function refresh() {
-    setRefreshing(true)
-    setError(null)
-    try {
-      setSite(await fetchSite())
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setRefreshing(false)
-    }
-  }
-
-  useEffect(() => {
-    void refresh()
-  }, [])
+  const { data: site, error, refreshing, refresh } = useSite()
 
   const pages = useMemo(() => {
     if (site?.kind !== 'built') return []

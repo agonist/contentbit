@@ -1,7 +1,8 @@
 import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
+import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, assert, expect, test } from 'vitest'
 
 import { startStudio, type StudioServer } from './index'
 import { scanDocument, scanProject } from './scan'
@@ -66,7 +67,7 @@ function options(cwd: string, extra: Partial<StudioOptions> = {}): StudioOptions
     globs: ['content/**/*.md'],
     cwd,
     linkOptions: { routes: { [join(cwd, 'content/blog')]: '/blog/{path}/' } },
-    loadSeo: async () => ({ config: seoConfig }),
+    loadSeo: () => Promise.resolve({ config: seoConfig }),
     ...extra,
   }
 }
@@ -119,7 +120,7 @@ test('scanSite counts findings only on built pages and lists the ones on no buil
   if (site.kind !== 'built') throw new Error(`expected a build, got ${site.kind}`)
 
   const built = new Set<string>(site.context.pages.map(({ path }) => path))
-  expect(Object.keys(site.findingCountsByPage).filter((page) => !built.has(page))).toEqual([])
+  expect(Object.keys(site.findingCountsByPage).filter((path) => !built.has(path))).toEqual([])
   expect(
     site.unbuiltFindings.map(({ code, origin }) => [
       code,
@@ -135,9 +136,10 @@ test('scanPage gives a page context: served facts, outline, links with placement
   const dir = await fixture(bakery)
 
   const found = await scanPage(options(dir), '/blog/sourdough/')
-  const context = found!.context
+  assert(found)
+  const { context } = found
 
-  expect(found?.root).toBe(dir)
+  expect(found.root).toBe(dir)
   expect(context.url).toBe('https://bakery.example/blog/sourdough/')
   expect(context.source).toEqual({
     file: join(dir, 'content/blog/sourdough.md'),
@@ -307,6 +309,32 @@ test('startStudio serves the site and page context endpoints from the build fold
   expect(await missing.json()).toEqual({ error: 'The build has no page /blog/lost/.' })
   expect(noPath.status).toBe(400)
 })
+
+test('a request whose URL Studio cannot parse gets an error, and Studio keeps serving', async () => {
+  const dir = await fixture(bakery)
+  const server = await startStudio({ ...options(dir), port: 0, open: false })
+  runningServers.push(server)
+
+  const malformed = await statusLine(server.url, '//[')
+  const site = await fetch(new URL('/api/site', server.url))
+
+  expect(malformed).toBe('HTTP/1.1 500 Internal Server Error')
+  expect(site.status).toBe(200)
+})
+
+function statusLine(url: string, path: string): Promise<string> {
+  const { hostname, host, port } = new URL(url)
+  return new Promise((resolve, reject) => {
+    let response = ''
+    const socket = connect(Number(port), hostname, () =>
+      socket.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`),
+    )
+    socket.setEncoding('utf8')
+    socket.on('data', (chunk: string) => (response += chunk))
+    socket.on('error', reject)
+    socket.on('close', () => resolve(response.split('\r\n')[0]))
+  })
+}
 
 function withoutBuild(files: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(files).filter(([path]) => !path.startsWith('dist/')))

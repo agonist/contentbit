@@ -71,7 +71,7 @@ const contentDir = join(dir, 'content')
 const bodyLinks = new Map()
 const articleFiles = readdirSync(contentDir)
   .filter((file) => file.endsWith('.md'))
-  .sort()
+  .toSorted()
 assert(
   articleFiles.length === expectedSlugs.length,
   `expected ${expectedSlugs.length} demo articles`,

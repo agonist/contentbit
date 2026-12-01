@@ -84,6 +84,26 @@ test('every prop is documented from the schema: type, required, default, descrip
   expect(guide).toContain('- left: string (required)')
 })
 
+test('array and object defaults are written as JSON', () => {
+  const guide = createBlockRegistry()
+    .use([
+      defineBlock({
+        name: 'gallery',
+        description: 'Images in a grid.',
+        props: z.object({
+          tags: z.array(z.string()).default(['a', 'b']),
+          layout: z.object({ columns: z.number() }).default({ columns: 3 }),
+        }),
+        content: markdownBody(),
+        authoring: { useWhen: ['showing images'], avoidWhen: [], example: '' },
+      }),
+    ])
+    .toAuthoringGuide({ audience: 'llm' })
+
+  expect(guide).toContain('- tags: array (optional, default: ["a","b"])')
+  expect(guide).toContain('- layout: object (optional, default: {"columns":3})')
+})
+
 test('prop-less blocks have no Props section', () => {
   const guide = registry.toAuthoringGuide({ audience: 'llm' })
   const divider = guide.slice(guide.indexOf('## divider'))

@@ -81,17 +81,18 @@ export function proposePageRoutes(
 
   // On a tie, fewer routes: one route under {locale} reads better than a route per locale.
   const size = (plan: Plan) => Object.keys(plan.routes).length
-  let best: { inference: Inference; plan: Plan } | undefined
-  for (const options of localeOptions(files, routes, defaultLocale)) {
-    const inference = { site, options, routesByLastSegment, lang, now }
-    const plan = planRoutes(tree, inference)
-    const better =
-      !best ||
-      plan.attached > best.plan.attached ||
-      (plan.attached === best.plan.attached && size(plan) < size(best.plan))
-    if (better) best = { inference, plan }
-  }
-  return coverage(tree, best!, root)
+  const best = localeOptions(files, routes, defaultLocale)
+    .map((options) => {
+      const inference = { site, options, routesByLastSegment, lang, now }
+      return { inference, plan: planRoutes(tree, inference) }
+    })
+    .reduce((leader, candidate) =>
+      candidate.plan.attached > leader.plan.attached ||
+      (candidate.plan.attached === leader.plan.attached && size(candidate.plan) < size(leader.plan))
+        ? candidate
+        : leader,
+    )
+  return coverage(tree, best, root)
 }
 
 /** The configured default locale with its prefix, then each file locale that could be the default
@@ -106,7 +107,7 @@ function localeOptions(
   const unprefixed = [...new Set(files.map(({ facts }) => facts.locale))]
     .filter((locale): locale is string => locale !== undefined && !segments.has(locale))
     .filter((locale) => defaultLocale === undefined || locale === defaultLocale)
-    .sort()
+    .toSorted()
   return [
     { defaultLocale },
     ...unprefixed.map((locale) => ({ defaultLocale: locale, prefixDefaultLocale: false })),
@@ -201,7 +202,7 @@ function candidatePatterns(dir: string, files: RouteFile[], inference: Inference
   const { options, routesByLastSegment } = inference
   const patterns = new Set<string>()
   for (const placeholder of PLACEHOLDERS) {
-    const valueOf = contentPageUrlResolver({ ...options, routes: { [dir]: placeholder } })!
+    const valueOf = contentPageUrlResolver({ ...options, routes: { [dir]: placeholder } })
     for (const { file, facts } of files) {
       const raw = valueOf(file, facts)
       const value = raw === undefined ? '' : normalizeRoute(raw)
@@ -222,7 +223,7 @@ function candidatePatterns(dir: string, files: RouteFile[], inference: Inference
       }
     }
   }
-  return [...patterns].sort(byPreference)
+  return [...patterns].toSorted(byPreference)
 }
 
 function byPreference(a: string, b: string): number {
@@ -238,7 +239,7 @@ function ownLanguageAttached(
   files: RouteFile[],
   { site, options, lang, now }: Inference,
 ): Set<string> {
-  const pageUrl = contentPageUrlResolver({ ...options, routes })!
+  const pageUrl = contentPageUrlResolver({ ...options, routes })
   const documents = files.map(({ file, facts }) => {
     const route = pageUrl(file, facts)
     return {
@@ -269,9 +270,9 @@ function coverage(
 ): PageRouteProposal {
   const fromRoot = (path: string) => relative(root, path).split(sep).join('/') || '.'
   const attached = ownLanguageAttached(plan.routes, tree.allFiles, inference)
-  const dirs = Object.keys(plan.routes).sort()
+  const dirs = Object.keys(plan.routes).toSorted()
   const ownRoute = (file: string) =>
-    dirs.filter((dir) => file.startsWith(`${dir}/`)).sort((a, b) => b.length - a.length)[0]
+    dirs.filter((dir) => file.startsWith(`${dir}/`)).toSorted((a, b) => b.length - a.length)[0]
   const routes = dirs.map((dir): ProposedRoute => {
     const own = tree.allFiles.filter(({ file }) => ownRoute(file) === dir)
     const missing = own.filter(({ file }) => !attached.has(file))
@@ -316,7 +317,7 @@ function contentDir(path: string, files: RouteFile[]): ContentDir {
   }
   const children = [...groupBy(files, (file) => childOf(file) ?? '')]
     .filter(([child]) => child !== '')
-    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .toSorted(([a], [b]) => (a < b ? -1 : 1))
     .map(([child, childFiles]) => contentDir(child, childFiles))
   return {
     path,

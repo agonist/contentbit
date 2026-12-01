@@ -260,7 +260,7 @@ export function analyzeDocument(source: string, options: AnalyzeOptions = {}): D
   walk(document.children, 1)
 
   code.languages = [...languages]
-  links.domains = [...domains].sort()
+  links.domains = [...domains].toSorted()
 
   const sourceLines =
     source === '' ? 0 : source.split('\n').length - (source.endsWith('\n') ? 1 : 0)

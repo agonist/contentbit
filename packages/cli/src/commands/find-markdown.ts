@@ -39,7 +39,7 @@ export async function findMarkdown(root: string): Promise<FoundMarkdown> {
   })
   const pages = found
     .filter((file) => !NOT_PAGES.has(basename(file, extname(file)).toLowerCase()))
-    .sort()
+    .toSorted()
   const dirs = new Set<string>()
   const rootFiles: string[] = []
   for (const file of pages) {

@@ -154,7 +154,9 @@ function summarizeFacts(
     const value = page.facts[field]?.value
     if (value) counts.set(value, (counts.get(value) ?? 0) + 1)
   }
-  return [...counts].map(([id, files]) => ({ id, files })).sort((a, b) => a.id.localeCompare(b.id))
+  return [...counts]
+    .map(([id, files]) => ({ id, files }))
+    .toSorted((a, b) => a.id.localeCompare(b.id))
 }
 
 function pathFact(value: string): DiscoveredContentPageFact<string> {

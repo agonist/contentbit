@@ -310,13 +310,14 @@ export const TARGET_ADAPTERS: Record<Target, InitTargetAdapter> = {
   markdown: {
     markdownChoices: ['none'],
     runtimeDependencies: () => [],
-    createPlan: async ({ examples }) => ({
-      files: [],
-      render: [],
-      extras: [
-        `Turn a file's typed blocks into plain Markdown: contentbit render content/${examples ? 'example' : '<file>'}.md`,
-      ],
-    }),
+    createPlan: ({ examples }) =>
+      Promise.resolve({
+        files: [],
+        render: [],
+        extras: [
+          `Turn a file's typed blocks into plain Markdown: contentbit render content/${examples ? 'example' : '<file>'}.md`,
+        ],
+      }),
   },
   astro: {
     // Astro projects usually reuse their host Markdown pipeline.

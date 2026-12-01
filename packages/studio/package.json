@@ -42,7 +42,7 @@
     "prepublishOnly": "node ../../scripts/require-pnpm-publish.mjs",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "oxlint",
+    "lint": "oxlint --type-aware",
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
     "typecheck": "tsc --noEmit"

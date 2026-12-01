@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { assert, expect, test } from 'vitest'
 import { z } from 'zod'
 
 import { analyzeDocument } from './analyze.js'
@@ -66,15 +66,13 @@ const seoConfig = defineSeoConfig({
 test('parseSeoConfig reports invalid config as SEO errors', () => {
   const parsed = parseSeoConfig({ pageTypes: { alternative: { minOutgoingLinks: -1 } } }, 'seo.ts')
 
-  expect(parsed.ok).toBe(false)
-  if (!parsed.ok) {
-    expect(parsed.findings[0]).toMatchObject({
-      severity: 'error',
-      source: 'seo',
-      code: 'CB_SEO_CONFIG_INVALID',
-      file: 'seo.ts',
-    })
-  }
+  assert(!parsed.ok)
+  expect(parsed.findings[0]).toMatchObject({
+    severity: 'error',
+    source: 'seo',
+    code: 'CB_SEO_CONFIG_INVALID',
+    file: 'seo.ts',
+  })
 })
 
 test('scanContentProject folds SEO findings into the repair plan, and leaves links to the built pages', () => {
@@ -432,7 +430,7 @@ Useful overview text.
   )
 
   expect(scan.seo?.pages).toHaveLength(2)
-  expect(scan.seo?.pages.map((page) => page.id).sort()).toEqual([
+  expect(scan.seo?.pages.map((page) => page.id).toSorted()).toEqual([
     'blog/cooking-oil-smoke-points:en',
     'blog/cooking-oil-smoke-points:fr',
   ])

@@ -1,36 +1,16 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
-
 import { NoBuild, Panel, plural, severityTone, StudioNav } from '../components/studio'
 import { Button } from '../components/ui/button'
-import { fetchSite } from '../lib/api'
-import type { SiteFinding, StudioSite } from '../server/site'
+import { useSite } from '../lib/api'
+import type { SiteFinding } from '../server/site'
 
 export const Route = createFileRoute('/templates')({
   component: TemplateFindings,
 })
 
 function TemplateFindings() {
-  const [site, setSite] = useState<StudioSite | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [refreshing, setRefreshing] = useState(false)
-
-  async function refresh() {
-    setRefreshing(true)
-    setError(null)
-    try {
-      setSite(await fetchSite())
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setRefreshing(false)
-    }
-  }
-
-  useEffect(() => {
-    void refresh()
-  }, [])
+  const { data: site, error, refreshing, refresh } = useSite()
 
   const findings = site?.kind === 'built' ? site.context.templateFindings : []
 

@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { assert, expect, test } from 'vitest'
 
 import { createLinkGraphView } from './link-graph.js'
 import {
@@ -24,19 +24,17 @@ test('parses a full authored link frontmatter', () => {
     keywords: { primary: 'how to make pizza dough', secondary: ['easy dough'] },
     title: 'Beginner Pizza Dough',
   })
-  expect(r.ok).toBe(true)
-  if (r.ok) {
-    expect(r.value?.slug).toBe('beginner-pizza-dough')
-    expect(r.value?.locale).toBe('en')
-    expect(r.value?.key).toBe('pizza-dough')
-    expect(r.value?.linksTo).toEqual(['cold-fermentation-pizza'])
-  }
+  assert(r.ok)
+  expect(r.value?.slug).toBe('beginner-pizza-dough')
+  expect(r.value?.locale).toBe('en')
+  expect(r.value?.key).toBe('pizza-dough')
+  expect(r.value?.linksTo).toEqual(['cold-fermentation-pizza'])
 })
 
 test('a file with no slug is a non-participating page', () => {
   const r = parseLinkFrontmatter({ title: 'Just prose' })
-  expect(r.ok).toBe(true)
-  if (r.ok) expect(r.value).toBeNull()
+  assert(r.ok)
+  expect(r.value).toBeNull()
 })
 
 test('rejects a non-array linksTo', () => {
@@ -62,7 +60,7 @@ test('skips files without a slug', () => {
 })
 
 function codes(rows: { diagnostic: { code: string } }[]): string[] {
-  return rows.map((r) => r.diagnostic.code).sort()
+  return rows.map((r) => r.diagnostic.code).toSorted()
 }
 
 test('errors on a dangling linksTo with a did-you-mean hint', () => {
@@ -265,7 +263,10 @@ test.each(['global-slug', 'same-locale-slug', 'same-locale-key'] as const)(
     const hints = unresolved.map((r) => r.diagnostic.hint)
 
     expect(hints).toEqual(
-      unresolved.map((r) => expectedHint(r.target!, pages[Number.parseInt(r.file)].locale)),
+      unresolved.map(({ target, file }) => {
+        assert(target !== undefined)
+        return expectedHint(target, pages[Number.parseInt(file)].locale)
+      }),
     )
     expect(hints.filter(Boolean).length).toBeGreaterThan(100)
     expect(hints.filter((hint) => !hint).length).toBeGreaterThan(50)

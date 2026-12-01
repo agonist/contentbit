@@ -42,7 +42,7 @@ export async function resolveContentFiles(
   }
   const files = (
     await glob(positionals, { absolute: true, cwd: options.cwd, ignore: ['**/node_modules/**'] })
-  ).sort()
+  ).toSorted()
   if (files.length === 0) {
     if (options.allowEmpty) return []
     throw new ProjectLoadError(2, `${cmd}: no files matched ${positionals.join(' ')}`)
@@ -69,13 +69,14 @@ export async function loadRegistry(
   if (!existsSync(resolvedPath)) {
     throw new ProjectLoadError(2, `Registry module not found: ${resolvedPath}`)
   }
-  let mod: { default?: BlockDefinition<unknown>[] }
+  let mod: { default?: BlockDefinition[] }
   try {
     mod = (await importFresh(resolvedPath)) as typeof mod
   } catch (err) {
     if (err instanceof Error && 'code' in err && err.code === 'ERR_UNKNOWN_FILE_EXTENSION') {
       throw new Error(
         `Importing a TypeScript registry needs Node 22.18+ (native type stripping): ${resolvedPath}`,
+        { cause: err },
       )
     }
     throw err

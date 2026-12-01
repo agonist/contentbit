@@ -59,7 +59,7 @@ export interface LoadSiteInput {
    * site's own Markdown pipeline, such as Starlight's asides, so no block finding is reported. */
   blocks?: boolean
   linkOptions: LinkResolverOptions
-  loadSeo(): Promise<{ config?: unknown; path?: string }>
+  loadSeo: () => Promise<{ config?: unknown; path?: string }>
   build?: string
   origin?: HttpOrigin
   site?: SiteSettings
@@ -199,7 +199,7 @@ export function siteCheck(loaded: LoadedSite): SiteCheck {
   })
 }
 
-export async function buildCommand(root: string): Promise<string> {
+export function buildCommand(root: string): string {
   return detectFramework(root)?.command ?? "your site's build command"
 }
 
@@ -213,7 +213,7 @@ export async function readBuild(cmd: string, path: string, root: string): Promis
     if (code === 'ENOENT') {
       throw new ProjectLoadError(
         2,
-        `${cmd}: the build folder ${displayPath(path)} does not exist. ${await buildAdvice(root)}`,
+        `${cmd}: the build folder ${displayPath(path)} does not exist. ${buildAdvice(root)}`,
       )
     }
     if (code === 'ENOTDIR') {
@@ -224,17 +224,17 @@ export async function readBuild(cmd: string, path: string, root: string): Promis
   if (site.pages.length === 0) {
     throw new ProjectLoadError(
       2,
-      `${cmd}: the build folder ${displayPath(path)} holds no HTML page. ${await buildAdvice(root)}`,
+      `${cmd}: the build folder ${displayPath(path)} holds no HTML page. ${buildAdvice(root)}`,
     )
   }
   return site
 }
 
-async function buildAdvice(root: string): Promise<string> {
+function buildAdvice(root: string): string {
   const framework = detectFramework(root)
   const server = framework && serverRendered(root, framework)
   if (server) return server
-  return `Build the site with ${await buildCommand(root)} first, or set site.build in contentbit.config.ts to the folder its build writes.`
+  return `Build the site with ${buildCommand(root)} first, or set site.build in contentbit.config.ts to the folder its build writes.`
 }
 
 export function displayPath(file: string): string {
@@ -343,10 +343,7 @@ async function loadMarkdown(
   })
 }
 
-async function sourceDocuments({
-  scan,
-  linkOptions,
-}: LoadedContentProject): Promise<SourceDocument[]> {
+function sourceDocuments({ scan, linkOptions }: LoadedContentProject): Promise<SourceDocument[]> {
   const pageUrl = contentPageUrlResolver(linkOptions)
   return Promise.all(
     scan.files.map(async ({ path, source, frontmatter, stats }) => {

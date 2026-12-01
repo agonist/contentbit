@@ -20,7 +20,7 @@ async function collect(dir, ext) {
   const entries = await readdir(dir, { recursive: true })
   const sorted = entries
     .filter((e) => e.endsWith(ext))
-    .sort((a, b) => {
+    .toSorted((a, b) => {
       // Getting started (index.mdx) leads; the rest in path order.
       const ai = a.endsWith('index.mdx') ? 0 : 1
       const bi = b.endsWith('index.mdx') ? 0 : 1

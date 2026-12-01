@@ -11,10 +11,7 @@ export interface MarkdownRenderContext {
   renderNodes(nodes: ContentNode[]): string
 }
 
-export type MarkdownBlockRenderer = (
-  node: ValidatedBlockNode<unknown>,
-  ctx: MarkdownRenderContext,
-) => string
+export type MarkdownBlockRenderer = (node: ValidatedBlockNode, ctx: MarkdownRenderContext) => string
 
 export type MarkdownBlockRendererFor<TDefinition extends BlockDefinition> = (
   node: ValidatedBlockNode<

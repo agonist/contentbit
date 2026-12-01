@@ -4,7 +4,7 @@ import {
   extractFrontmatter,
   readContentPageFacts,
 } from '@contentbit/core'
-import { expect, test } from 'vitest'
+import { assert, expect, test } from 'vitest'
 
 import {
   checkSite,
@@ -304,7 +304,8 @@ test('the SEO config completes the declared facts and the site table, and frontm
       stats: analyzeDocument(text),
     })),
   })
-  const rye = site.pages.find(({ path }) => path === '/blog/rye/')!
+  const rye = site.pages.find(({ path }) => path === '/blog/rye/')
+  assert(rye)
 
   expect(pageContext(contextInput({ seo }), rye).declared).toMatchObject({
     type: 'recipe',

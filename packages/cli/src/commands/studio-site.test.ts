@@ -1,8 +1,9 @@
 import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, assert, expect, test, vi } from 'vitest'
 
+import type * as Studio from '@contentbit/studio'
 import type { StudioServer } from '@contentbit/studio'
 
 import { run } from '../run'
@@ -12,11 +13,11 @@ const servers = vi.hoisted((): StudioServer[] => [])
 
 // The real Studio, except that `closed` settles at once, so `run` returns while it serves.
 vi.mock('@contentbit/studio', async (importOriginal) => {
-  const studio = await importOriginal<typeof import('@contentbit/studio')>()
+  const actual = await importOriginal<typeof Studio>()
   return {
-    ...studio,
-    startStudio: async (options: Parameters<typeof studio.startStudio>[0]) => {
-      const server = await studio.startStudio(options)
+    ...actual,
+    startStudio: async (options: Parameters<typeof actual.startStudio>[0]) => {
+      const server = await actual.startStudio(options)
       servers.push(server)
       return { ...server, closed: Promise.resolve() }
     },
@@ -109,7 +110,9 @@ const counts = (findings: Finding[]) => {
 async function studio(root: string) {
   const started = await inProject(root, ['studio', '--no-open', '--port', '0'])
   expect(started).toMatchObject({ code: 0, err: '' })
-  const { url } = servers.at(-1)!
+  const server = servers.at(-1)
+  assert(server, 'contentbit studio started no server')
+  const { url } = server
   const get = async (path: string) => (await fetch(new URL(path, url))).json()
   return {
     get,

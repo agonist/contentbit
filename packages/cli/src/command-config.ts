@@ -45,7 +45,7 @@ export interface ResolvedContentCommandConfig {
   site?: SiteSettings
   check?: CheckSettings
   resolveLinkOptions(): LinkResolverOptions
-  loadSeo(): Promise<LoadedSeoConfig>
+  loadSeo: () => Promise<LoadedSeoConfig>
 }
 
 /** Resolve invocation flags over Contentbit config or package-script defaults.
