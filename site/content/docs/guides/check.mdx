@@ -23,7 +23,10 @@ contentbit check site/out
 When `contentbit.config.ts` lists `content`, `check` also runs the Markdown
 checks on those files, and checks their blocks when the config names a
 `registry` or sets `genericBlocks: true`. A site without Markdown needs no
-`content`, and a site without a build gets the Markdown checks alone.
+`content`. A site that never names a build folder gets the Markdown checks
+alone when no build is found. A folder that `site.build` or the command line
+names must exist and hold an HTML page, or `check` exits 2, so a CI job fails
+when the build writes no static HTML.
 
 ## Set the build folder and the origin
 
@@ -31,15 +34,15 @@ Name the build folder and the public origin in the config when detection does
 not find them:
 
 ```ts
-import { defineContentConfig } from '@contentbit/core'
+import type { ContentbitConfigInput } from 'contentbit'
 
-export default defineContentConfig({
+export default {
   content: 'content/**/*.md',
   site: {
     build: 'apps/web/dist',
     origin: 'https://example.com',
   },
-})
+} satisfies ContentbitConfigInput
 ```
 
 Without them, `check` takes the origin that most canonical URLs use, and the
@@ -52,13 +55,13 @@ Add page routes so `check` knows which built page each Markdown document
 becomes:
 
 ```ts
-export default defineContentConfig({
+export default {
   content: 'content/**/*.md',
   links: {
     routes: { 'content/blog': '/blog/{slug}/' },
     hostRoutes: ['/pricing'],
   },
-})
+} satisfies ContentbitConfigInput
 ```
 
 With routes, a finding that a document causes points at its line, such as the

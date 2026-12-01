@@ -3,6 +3,8 @@ import { Command, CommanderError, Option, type OptionValues } from 'commander'
 
 import { color, section } from './cli-format.js'
 
+export type { ContentbitConfigInput, SeoConfigInput } from '@contentbit/core'
+
 export interface Io {
   stdout(line: string): void
   stderr(line: string): void
@@ -30,7 +32,7 @@ Usage:
   contentbit <command> [options]
 
 Commands:
-  init          scaffold Content Blocks into a project
+  init          set up check, context, agent guidance and CI in a project
   adopt         inspect an existing Markdown library without changing it
   check         check site health on built pages and Markdown
   context       print what a built page or the site serves, says and links
@@ -42,8 +44,8 @@ Commands:
   agents        install coding-agent guidance
 
 Setup:
-  init [-t react|markdown|astro] [--md ...] [-y] [--seo] [--ci github] [--no-install] [--no-page] [--no-agents]
-  adopt [globs...] [--build <folder>] [--dry-run] [--registry <module.ts>] [--no-generic-blocks] [--json]
+  init [-y] [--ci github] [--seo] [--claude] [--no-install] [--no-agents] [--blocks [-t react|markdown|astro] [--md ...] [--no-page] [--no-styled]]
+  adopt [globs...] [--build <folder>] [--registry <module.ts>] [--no-generic-blocks] [--json]
   agents [--claude] [--check|--dry-run] [--no-agents-md]
 
 Common:
@@ -144,16 +146,17 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
 
   program
     .command('init')
-    .description('scaffold Content Blocks into a project')
+    .description('set up check, context, agent guidance and CI in a project')
+    .option('--blocks', 'Also set up typed Markdown blocks: a registry, renderers and Studio')
     .addOption(
-      new Option('-t, --target <target>', 'Render adapter to scaffold').choices([
+      new Option('-t, --target <target>', 'With --blocks, the render adapter to scaffold').choices([
         'react',
         'markdown',
         'astro',
       ]),
     )
     .addOption(
-      new Option('--md <library>', 'Markdown prose adapter to wire').choices([
+      new Option('--md <library>', 'With --blocks, the Markdown prose adapter to wire').choices([
         'react-markdown',
         'none',
       ]),
@@ -161,9 +164,10 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     .option('-y, --yes', 'Accept detected defaults without prompting')
     .option('--cwd <path>', 'Project directory to initialize')
     .option('--no-install', 'Scaffold files without installing packages')
-    .option('--no-page', 'Skip the example route or page')
-    .option('--no-styled', 'Skip installing the editable styled block pack')
+    .option('--no-page', 'With --blocks, skip the example route or page')
+    .option('--no-styled', 'With --blocks, skip installing the editable styled block pack')
     .option('--no-agents', 'Skip AGENTS.md and Claude Code guidance')
+    .option('--claude', 'Create .claude/ if needed and install Claude Code skills')
     .option('--seo', 'Scaffold SEO contracts and connect them in project config')
     .addOption(
       new Option(
@@ -177,6 +181,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
       setExitCode(
         await initCommand(
           {
+            blocks: Boolean(options.blocks),
             target: options.target,
             md: options.md,
             yes: Boolean(options.yes),
@@ -185,6 +190,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
             noPage: options.page === false,
             noStyled: options.styled === false,
             noAgents: options.agents === false,
+            claude: Boolean(options.claude),
             seo: Boolean(options.seo),
             ci: options.ci,
           },
@@ -200,7 +206,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     .option('--build <folder>', 'Build folder; defaults to site.build or a detected build folder')
     .option('--registry <module>', 'Load custom block definitions from this module')
     .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
-    .option('--dry-run', 'Explicitly confirm the read-only adoption report')
     .option('--json', 'Print stable machine-readable JSON')
     .action(async (globs: string[], rawOptions: Command | OptionValues) => {
       const options = optionsFrom(rawOptions)
@@ -212,7 +217,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
             build: options.build,
             registry: options.registry,
             noGenericBlocks: options.genericBlocks === false,
-            dryRun: Boolean(options.dryRun),
             json: Boolean(options.json),
           },
           io,

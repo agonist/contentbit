@@ -29,7 +29,7 @@ async function linkModules(dir: string): Promise<void> {
 test('init scaffolds a react project non-interactively', async () => {
   const dir = await project({ name: 'x', dependencies: { react: '^19.0.0' } })
   const io = fakeIo()
-  expect(await run(['init', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
 
   await expect(readFile(join(dir, 'blocks/registry.ts'), 'utf8')).resolves.toContain(
     "name: 'quote'",
@@ -65,7 +65,7 @@ test('init scaffolds a react project non-interactively', async () => {
 test('react init wires react-markdown by default and installs it', async () => {
   const dir = await project({ name: 'x', dependencies: { react: '^19.0.0' } })
   const io = fakeIo()
-  expect(await run(['init', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
   const component = await readFile(join(dir, 'components/content-blocks.tsx'), 'utf8')
   expect(component).toContain('ReactMarkdown')
   expect(component).not.toContain('TODO')
@@ -75,10 +75,13 @@ test('react init wires react-markdown by default and installs it', async () => {
 
 test('init --seo scaffolds a starter SEO config', async () => {
   const dir = await project({ name: 'x', dependencies: { react: '^19.0.0' } })
-  expect(await run(['init', '-y', '--seo', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
+  expect(
+    await run(['init', '--blocks', '-y', '--seo', '--no-install', '--cwd', dir], fakeIo()),
+  ).toBe(0)
   const config = await readFile(join(dir, 'contentbit.seo.config.ts'), 'utf8')
 
-  expect(config).toContain('defineSeoConfig')
+  expect(config).toContain("import type { SeoConfigInput } from 'contentbit'")
+  expect(config).toContain('} satisfies SeoConfigInput')
   expect(config).toContain('article')
   expect(config).toContain('alternative')
   expect(config).toContain('requiredSections')
@@ -92,7 +95,9 @@ test('init --seo scaffolds a starter SEO config', async () => {
 
 test('--md none scaffolds the unwired component', async () => {
   const dir = await project({ name: 'x', dependencies: { react: '^19.0.0' } })
-  expect(await run(['init', '-y', '--md', 'none', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
+  expect(
+    await run(['init', '--blocks', '-y', '--md', 'none', '--no-install', '--cwd', dir], fakeIo()),
+  ).toBe(0)
   const component = await readFile(join(dir, 'components/content-blocks.tsx'), 'utf8')
   expect(component).toContain('TODO')
 })
@@ -100,7 +105,7 @@ test('--md none scaffolds the unwired component', async () => {
 test('init without a framework defaults to the markdown target', async () => {
   const dir = await project({ name: 'x' })
   const io = fakeIo()
-  expect(await run(['init', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
   await expect(readFile(join(dir, 'scripts/render-example.mjs'), 'utf8')).rejects.toThrow()
   expect(io.out.join('\n')).toContain('contentbit render content/example.md')
   expect(io.out.join('\n')).not.toContain('@contentbit/html')
@@ -109,7 +114,9 @@ test('init without a framework defaults to the markdown target', async () => {
 test('init rejects an unknown markdown library', async () => {
   const dir = await project({ name: 'x', dependencies: { react: '^19.0.0' } })
   const io = fakeIo()
-  expect(await run(['init', '--md', 'remarkable', '--no-install', '--cwd', dir], io)).toBe(2)
+  expect(
+    await run(['init', '--blocks', '--md', 'remarkable', '--no-install', '--cwd', dir], io),
+  ).toBe(2)
   expect(io.err.join('\n')).toContain('Allowed choices are react-markdown, none')
 })
 
@@ -119,7 +126,7 @@ test('tanstack projects get the component and an example route in src/', async (
     dependencies: { react: '^19.0.0', '@tanstack/react-router': '^1.0.0' },
   })
   await mkdir(join(dir, 'src/routes'), { recursive: true })
-  expect(await run(['init', '-y', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
   const route = await readFile(join(dir, 'src/routes/example.tsx'), 'utf8')
   expect(route).toContain("createFileRoute('/example')")
   expect(route).toContain('example.md?raw')
@@ -128,12 +135,19 @@ test('tanstack projects get the component and an example route in src/', async (
   )
 })
 
-test('next projects get an app-router page reading the file', async () => {
+test('next projects get an app-router page reading the file, with the title and description check asks for', async () => {
   const dir = await project({ name: 'x', dependencies: { react: '^19.0.0', next: '^16.0.0' } })
   await mkdir(join(dir, 'app'), { recursive: true })
-  expect(await run(['init', '-y', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
+  const io = fakeIo()
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
+  expect(io.out.join('\n')).toContain(
+    'found Markdown: none, so init adds example content to content/',
+  )
+  expect(io.out.join('\n')).toContain('Check the built pages and the Markdown')
   const page = await readFile(join(dir, 'app/example/page.tsx'), 'utf8')
   expect(page).toContain('readFile')
+  expect(page).toContain("  title: 'Hello, Content Blocks',")
+  expect(page).toContain('  description: ')
   const component = await readFile(join(dir, 'components/content-blocks.tsx'), 'utf8')
   expect(component).toContain("'use client'")
 })
@@ -143,7 +157,7 @@ test.each(['app', 'src/app'])(
   async (appDir) => {
     const dir = await project({ name: 'x', dependencies: { react: '^19.0.0', next: '^16.0.0' } })
     await mkdir(join(dir, appDir), { recursive: true })
-    expect(await run(['init', '-y', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
+    expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
 
     const pagePath = join(dir, appDir, 'example/page.tsx')
     const page = await readFile(pagePath, 'utf8')
@@ -162,7 +176,9 @@ test('--no-page skips the route scaffold', async () => {
     dependencies: { react: '^19.0.0', '@tanstack/react-router': '^1.0.0' },
   })
   await mkdir(join(dir, 'src/routes'), { recursive: true })
-  expect(await run(['init', '-y', '--no-page', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
+  expect(
+    await run(['init', '--blocks', '-y', '--no-page', '--no-install', '--cwd', dir], fakeIo()),
+  ).toBe(0)
   await expect(readFile(join(dir, 'src/routes/example.tsx'), 'utf8')).rejects.toThrow()
 })
 
@@ -174,17 +190,30 @@ test('shadcn projects get the registry namespace and a styled wrapper', async ()
     'utf8',
   )
   const io = fakeIo()
-  expect(await run(['init', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
   const componentsJson = JSON.parse(await readFile(join(dir, 'components.json'), 'utf8'))
   expect(componentsJson.registries['@contentbit']).toContain('contentbit.dev')
   const wrapper = await readFile(join(dir, 'components/content-blocks.tsx'), 'utf8')
   expect(wrapper).toContain('ContentRenderer')
 })
 
+test('the styled pack hint runs shadcn with the package manager of the project', async () => {
+  const dir = await project({ name: 'x', dependencies: { react: '^19.0.0' } })
+  await writeFile(join(dir, 'package-lock.json'), '{}', 'utf8')
+  const io = fakeIo()
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
+  expect(io.out.join('\n')).toContain(
+    'Styled components: npx shadcn@latest add @contentbit/generic-pack',
+  )
+  expect(io.out.join('\n')).not.toContain('pnpm')
+})
+
 test('--no-styled keeps the headless wrapper in shadcn projects', async () => {
   const dir = await project({ name: 'x', dependencies: { react: '^19.0.0' } })
   await writeFile(join(dir, 'components.json'), '{}', 'utf8')
-  expect(await run(['init', '-y', '--no-styled', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
+  expect(
+    await run(['init', '--blocks', '-y', '--no-styled', '--no-install', '--cwd', dir], fakeIo()),
+  ).toBe(0)
   const wrapper = await readFile(join(dir, 'components/content-blocks.tsx'), 'utf8')
   expect(wrapper).toContain('ContentBlocks')
   expect(wrapper).not.toContain('ContentRenderer')
@@ -192,28 +221,28 @@ test('--no-styled keeps the headless wrapper in shadcn projects', async () => {
 
 test('init without react does not scaffold a component renderer', async () => {
   const dir = await project({ name: 'x' })
-  expect(await run(['init', '-y', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
   await expect(readFile(join(dir, 'components/content-blocks.tsx'), 'utf8')).rejects.toThrow()
 })
 
 test('init is idempotent and never overwrites existing files', async () => {
   const dir = await project({ name: 'x' })
-  await run(['init', '-y', '--no-install', '--cwd', dir], fakeIo())
+  await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], fakeIo())
   await writeFile(join(dir, 'content/example.md'), 'edited by the user\n', 'utf8')
 
   const io = fakeIo()
-  expect(await run(['init', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
   await expect(readFile(join(dir, 'content/example.md'), 'utf8')).resolves.toBe(
     'edited by the user\n',
   )
-  expect(io.out.join('\n')).toContain('skipped: contentbit.config.ts')
+  expect(io.out.join('\n')).toContain('kept: contentbit.config.ts')
   expect(io.out.join('\n')).toContain('skipped: blocks/registry.ts')
 })
 
 test('the scaffolded content validates against the scaffolded registry', async () => {
   const dir = await project({ name: 'x' })
   await linkModules(dir) // simulate the install so registry.mjs is importable
-  await run(['init', '-y', '--no-install', '--cwd', dir], fakeIo())
+  await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], fakeIo())
   // vite-node cannot follow loadRegistry's dynamic import of a scaffolded
   // module, so this one runs end to end against the built binary.
   const bin = fileURLToPath(new URL('../../dist/bin.js', import.meta.url))
@@ -236,19 +265,20 @@ test('init installs the agent integration by default', async () => {
   const dir = await project({ name: 'x' })
   await mkdir(join(dir, '.claude'))
   const io = fakeIo()
-  expect(await run(['init', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
   const agentsMd = await readFile(join(dir, 'AGENTS.md'), 'utf8')
   expect(agentsMd).toContain('<!-- contentbit:start -->')
   await expect(
     readFile(join(dir, '.claude/skills/contentbit-author/SKILL.md'), 'utf8'),
   ).resolves.toContain('contentbit-author')
-  expect(io.out.join('\n')).toContain('Agent integration installed')
 })
 
 test('--no-agents skips the agent integration', async () => {
   const dir = await project({ name: 'x' })
   await mkdir(join(dir, '.claude'))
-  expect(await run(['init', '-y', '--no-agents', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
+  expect(
+    await run(['init', '--blocks', '-y', '--no-agents', '--no-install', '--cwd', dir], fakeIo()),
+  ).toBe(0)
   await expect(readFile(join(dir, 'AGENTS.md'), 'utf8')).rejects.toThrow()
   await expect(
     readFile(join(dir, '.claude/skills/contentbit-author/SKILL.md'), 'utf8'),
@@ -258,14 +288,14 @@ test('--no-agents skips the agent integration', async () => {
 test('init rejects an unknown target', async () => {
   const dir = await project({ name: 'x' })
   const io = fakeIo()
-  expect(await run(['init', '-t', 'vue', '--no-install', '--cwd', dir], io)).toBe(2)
+  expect(await run(['init', '--blocks', '-t', 'vue', '--no-install', '--cwd', dir], io)).toBe(2)
   expect(io.err.join('\n')).toContain('Allowed choices are react, markdown, astro')
 })
 
 test('init fails cleanly without a package.json', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'cb-init-empty-'))
   const io = fakeIo()
-  expect(await run(['init', '-y', '--no-install', '--cwd', dir], io)).toBe(1)
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(1)
   expect(io.err.join('\n')).toContain('No package.json')
 })
 
@@ -276,7 +306,7 @@ test('init scaffolds an astro project non-interactively', async () => {
     dependencies: { astro: '^6.0.0', react: '^19.0.0' },
   })
   const io = fakeIo()
-  expect(await run(['init', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
 
   await expect(readFile(join(dir, 'src/content.config.ts'), 'utf8')).rejects.toThrow()
   const page = await readFile(join(dir, 'src/pages/example.astro'), 'utf8')
@@ -302,7 +332,7 @@ test('astro init leaves an existing content config alone and scaffolds an indepe
   await mkdir(join(dir, 'src'), { recursive: true })
   await writeFile(join(dir, 'src/content.config.ts'), 'export const collections = {}\n', 'utf8')
   const io = fakeIo()
-  expect(await run(['init', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
 
   await expect(readFile(join(dir, 'src/content.config.ts'), 'utf8')).resolves.toBe(
     'export const collections = {}\n',
@@ -310,7 +340,7 @@ test('astro init leaves an existing content config alone and scaffolds an indepe
   await expect(readFile(join(dir, 'src/pages/example.astro'), 'utf8')).resolves.toContain(
     'example.md?raw',
   )
-  expect(io.out.join('\n')).toContain('astro-speedrun-seo')
+  expect(io.out.join('\n')).not.toContain('astro-speedrun-seo')
 })
 
 test('astro init leaves alternate content config filenames untouched', async () => {
@@ -318,20 +348,22 @@ test('astro init leaves alternate content config filenames untouched', async () 
   await mkdir(join(dir, 'src'), { recursive: true })
   await writeFile(join(dir, 'src/content.config.mts'), 'export const collections = {}\n', 'utf8')
   const io = fakeIo()
-  expect(await run(['init', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
 
   // No second config that Astro would silently ignore.
   await expect(readFile(join(dir, 'src/content.config.ts'), 'utf8')).rejects.toThrow()
   await expect(readFile(join(dir, 'src/content.config.mts'), 'utf8')).resolves.toBe(
     'export const collections = {}\n',
   )
-  expect(io.out.join('\n')).toContain('astro-speedrun-seo')
+  expect(io.out.join('\n')).not.toContain('astro-speedrun-seo')
 })
 
 test('--target astro works in a project without astro installed', async () => {
   const dir = await project({ name: 'x' })
   const io = fakeIo()
-  expect(await run(['init', '-y', '--no-install', '--target', 'astro', '--cwd', dir], io)).toBe(0)
+  expect(
+    await run(['init', '--blocks', '-y', '--no-install', '--target', 'astro', '--cwd', dir], io),
+  ).toBe(0)
   await expect(readFile(join(dir, 'src/pages/example.astro'), 'utf8')).resolves.toContain(
     'example.md?raw',
   )
@@ -341,7 +373,7 @@ test('astro init in a shadcn project installs the astro pack and uses ContentRen
   const dir = await project({ name: 'x', dependencies: { astro: '^6.0.0' } })
   await writeFile(join(dir, 'components.json'), '{}', 'utf8')
   const io = fakeIo()
-  expect(await run(['init', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
 
   expect(io.out.join('\n')).toContain('skipped: shadcn add @contentbit/astro-pack')
   const componentsJson = JSON.parse(await readFile(join(dir, 'components.json'), 'utf8'))
@@ -356,7 +388,7 @@ test('astro init in a shadcn project installs the astro pack and uses ContentRen
 test('astro init without components.json stays headless', async () => {
   const dir = await project({ name: 'x', dependencies: { astro: '^6.0.0' } })
   const io = fakeIo()
-  expect(await run(['init', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(0)
   const page = await readFile(join(dir, 'src/pages/example.astro'), 'utf8')
   expect(page).toContain("import { ContentBlocks } from '@contentbit/astro/components'")
   expect(page).not.toContain('ContentRenderer')
@@ -366,7 +398,9 @@ test('astro init with --no-styled stays headless even with components.json', asy
   const dir = await project({ name: 'x', dependencies: { astro: '^6.0.0' } })
   await writeFile(join(dir, 'components.json'), '{}', 'utf8')
   const io = fakeIo()
-  expect(await run(['init', '-y', '--no-install', '--no-styled', '--cwd', dir], io)).toBe(0)
+  expect(
+    await run(['init', '--blocks', '-y', '--no-install', '--no-styled', '--cwd', dir], io),
+  ).toBe(0)
   const page = await readFile(join(dir, 'src/pages/example.astro'), 'utf8')
   expect(page).not.toContain('ContentRenderer')
 })

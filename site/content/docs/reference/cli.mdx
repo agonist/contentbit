@@ -12,12 +12,14 @@ local package binaries, prefix the commands with `pnpm exec`, `npx`, `bunx`, or
 Put shared project settings in `contentbit.config.ts`:
 
 ```ts
-import { defineContentConfig } from '@contentbit/core'
+import type { ContentbitConfigInput } from 'contentbit'
 
-export default defineContentConfig({
+export default {
   content: 'content/**/*.md',
-  registry: './blocks/registry.ts',
-})
+  site: {
+    build: 'dist',
+  },
+} satisfies ContentbitConfigInput
 ```
 
 Commands discover the nearest config by walking upward, stopping at the nearest
@@ -41,7 +43,7 @@ contentbit <command> [options]
 
 | Command | Purpose |
 | --- | --- |
-| `init` | Scaffold contentbit into a project. |
+| `init` | Set a project up for `check`, `context`, agents and CI. |
 | `adopt` | Inspect an existing Markdown library and propose read-only setup. |
 | `check` | Check the built pages and the Markdown content of a site. |
 | `context` | Print what a built page or the site serves, says, and links. |
@@ -54,47 +56,75 @@ contentbit <command> [options]
 
 ## init
 
-Scaffold packages, starter content, a block registry, renderer files, scripts,
-and agent instructions.
+Set a project up for `check` and `context`: the config, the scripts, the agent
+guidance and, with `--ci github`, the CI job.
 
 ```bash
-contentbit init [-t react|markdown|astro] [--md <library>] [-y] [--seo] [--ci github]
+contentbit init [-y] [--ci github] [--seo] [--claude] [--no-install] [--no-agents]
 ```
 
-`init` sets the new `contentbit.config.ts` up for `check`:
+`init` installs `contentbit` as a dev dependency, with the package manager of
+the lockfile it finds in the project or above it, up to the repository root.
+It writes `contentbit.config.ts` with what `check` needs:
 
-- It finds the build folder where the framework writes it, or the folder that
-  `check` detects. Astro writes `dist`, a Next.js static export writes `out`,
-  TanStack Start writes `dist/client`, and Eleventy writes `_site`. It writes
-  `site.build` only when `check` would not find that folder by itself.
-- When a build already exists, it writes the `links.routes`, and the
-  `defaultLocale` and `prefixDefaultLocale` fields, that
-  [`adopt`](#adopt) proposes for the Markdown in `content/`. With no build, the
-  config gets no routes, and the next steps say to build the site and run
-  `contentbit adopt`.
-- It adds a `content:check` script that runs `contentbit check`. Run it after
-  the site's build in CI. `--ci github` writes that job to
-  `.github/workflows/contentbit.yml`.
+- `content`: the site's Markdown and MDX, wherever it lives. `init` leaves out
+  `node_modules`, build folders, dot folders, and repository files such as
+  `README.md`. Each top-level folder gets one glob, one level deeper under
+  `src/`, and a file at the root is named on its own. A site with no Markdown
+  gets no `content`, and `check` reads its built pages alone.
+- `site.build`: the folder the framework builds to, whether the build exists
+  yet or not. Astro writes `dist`, a Next.js static export `out`, TanStack
+  Start `dist/client`, and Eleventy `_site`. Otherwise `init` takes the folder
+  that `check` detects. `check` fails while that folder is missing, so a CI
+  job fails on a site that writes no static HTML. On a Next.js app without
+  `output: 'export'`, or a TanStack Start app without prerendering, `init`
+  says so and names the fix.
+- `links.routes`, with `defaultLocale` and `prefixDefaultLocale` when the
+  build serves a locale without a prefix, when a build exists: the routes
+  that [`adopt`](#adopt) proposes. With no build, the next steps say to build
+  the site and run `contentbit adopt`.
 
-When `content/` already holds Markdown or MDX, `init` adds no example content
-and no example page. Among a site's own content they would become pages its
-build does not have, or posts it publishes. The new config reads
-`content/**/*.{md,mdx}`.
+The config imports only a type, so `check` loads it with nothing but
+`contentbit` installed. `init` adds the `content:check` and `content:context`
+scripts, and writes the `AGENTS.md` block and, when `.claude/` exists, the
+Claude Code skills.
+
+`init` never overwrites a file. Run again on a project that has a config, it
+prints the `site.build`, `links.routes` and `content` that config lacks, for
+you to add. It keeps an existing `content:check` script, and says so when the
+script does not run `contentbit check`.
 
 Options:
 
 | Option | Meaning |
 | --- | --- |
-| `-t, --target <target>` | Force the target instead of detecting it. |
-| `--md <library>` | Choose the Markdown library wiring when supported. |
 | `-y, --yes` | Accept defaults. |
 | `--cwd <path>` | Run setup in another directory. |
 | `--no-install` | Write files without installing packages. |
+| `--no-agents` | Skip `AGENTS.md` and Claude Code skills. |
+| `--claude` | Create `.claude/` and install Claude Code skills. |
+| `--seo` | Scaffold `contentbit.seo.config.ts`. |
+| `--ci github` | Write a GitHub Actions workflow that installs, builds the site with its `build` script and runs `content:check`. See [Run check in CI](/docs/guides/ci). |
+| `--blocks` | Also set up typed blocks. See below. |
+
+### Typed blocks
+
+`init --blocks` also sets up [typed blocks](/docs/guides/typed-blocks): it
+installs `@contentbit/core`, `@contentbit/blocks`, zod 4 when the project has no
+zod, the renderer for the target, and Studio, and writes `blocks/registry.ts`,
+the renderer's files and `contentbit-guide.md`, the block guide for agents.
+When the project has no Markdown, it also adds two example documents and an
+example page. Block props are zod 4 schemas, so a project on zod 3 stops
+before anything is installed or written.
+
+| Option | Meaning |
+| --- | --- |
+| `-t, --target <target>` | `react`, `astro` or `markdown`, instead of the target detected from the dependencies. |
+| `--md <library>` | Choose the Markdown library wiring when supported. |
 | `--no-page` | Skip generated example route/page files. |
 | `--no-styled` | Skip styled component pack setup. |
-| `--no-agents` | Skip `AGENTS.md` and Claude Code skills. |
-| `--seo` | Scaffold `contentbit.seo.config.ts`. |
-| `--ci github` | Write a GitHub Actions workflow that installs, builds the site with its `build` script and runs `content:check`. `init` never overwrites an existing workflow file. It prints the steps to add instead. |
+
+These options need `--blocks`.
 
 ## check
 
@@ -105,11 +135,13 @@ contentbit check [folder] [--origin <url>] [--strict] [--json] [--watch]
 ```
 
 `check` reads the build folder you pass, `site.build` from the config, or the
-first of `dist/client`, `dist`, `out`, `build`, and `public` that has an
-`index.html`. When the config lists `content`, it also runs the Markdown
-checks on those files, and checks their blocks when the config names a
-`registry` or sets `genericBlocks: true`. It needs a build folder, Markdown
-files, or both.
+first folder with an `index.html` among the one the framework in
+`package.json` builds to, then `dist/client`, `dist`, `out`, `build`, `_site`,
+and `public`. A folder you pass or `site.build` names must exist and hold an
+HTML page, or `check` exits 2 and says how to build it. When the config lists
+`content`, `check` also runs the Markdown checks on those files, and checks
+their blocks when the config names a `registry` or sets `genericBlocks: true`.
+It needs a build folder, Markdown files, or both.
 
 With an SEO config, `check` holds each page to its page type. For a Markdown
 file with a built page, `requiredLinksTo`, `minOutgoingLinks`, and
@@ -138,8 +170,9 @@ Exit codes:
 - `1` when errors are found.
 - `1` when warnings are found and `--strict` is passed.
 - `1` when SEO warnings are found and `--strict-seo` is passed.
-- `2` for command input problems: nothing to check, a missing build folder, a
-  URL in place of a folder, or an invalid option value.
+- `2` for command input problems: nothing to check, a build folder that is
+  missing or holds no HTML page, a URL in place of a folder, or an invalid
+  option value.
 
 Every code that `check` can report is in [Finding codes](/docs/reference/finding-codes).
 Use [Check a site](/docs/guides/check) for workflow guidance.
@@ -209,11 +242,12 @@ proposals. This command is always read-only: it never creates, changes, or
 renames files.
 
 ```bash
-contentbit adopt [globs...] [--build <folder>] [--dry-run] [--json]
+contentbit adopt [globs...] [--build <folder>] [--json]
 ```
 
-Without a glob, it scans the `content` of a contentbit config, or
-`content/**/*.{md,mdx}`. The report counts common frontmatter fields, infers a
+Without a glob, it scans the `content` of a contentbit config, or the
+Markdown that [`init`](#init) would find. The report counts common frontmatter
+fields, lists the Markdown findings, infers a
 locale-aware link strategy when appropriate, shows stable-key locale coverage,
 and includes a proposed `contentbit.config.ts`. When the site has a build
 folder, it also proposes the `links.routes` that attach the most Markdown files
@@ -227,7 +261,6 @@ baseline before enforcing it. See [Adopt an existing content library](/docs/guid
 | `--build <folder>` | Read this build folder instead of `site.build` or a detected one. |
 | `--registry <module>` | Load custom block definitions while scanning. |
 | `--no-generic-blocks` | Do not load the generic block pack first. |
-| `--dry-run` | Explicitly confirm the report-only workflow; adoption is always read-only. |
 | `--json` | Print stable machine-readable JSON. |
 
 ## studio
@@ -239,6 +272,10 @@ Markdown documents with their previews and findings.
 ```bash
 contentbit studio [globs...] [--build <folder>] [--origin <url>] [--registry <module.ts>] [--no-open]
 ```
+
+Studio is a separate package, `@contentbit/studio`. `init --blocks` installs
+it. Otherwise, add it as a dev dependency. Without it, `contentbit studio`
+exits 2 and prints the install command for the project's package manager.
 
 Options:
 

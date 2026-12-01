@@ -586,8 +586,8 @@ test('an --origin that is not an absolute http or https URL is an input error', 
   expect(err).toContain('--origin must be an absolute http or https URL')
 })
 
-test('detection takes the first of dist/client, dist, out, build and public with an index.html', async () => {
-  const folders = ['dist/client', 'dist', 'out', 'build', 'public']
+test('detection takes the first of dist/client, dist, out, build, _site and public with an index.html', async () => {
+  const folders = ['dist/client', 'dist', 'out', 'build', '_site', 'public']
   const root = await project(
     Object.fromEntries(folders.map((folder) => [`${folder}/index.html`, page()])),
   )
@@ -604,7 +604,23 @@ test('detection takes the first of dist/client, dist, out, build and public with
   const { code, err } = await check(root)
   expect(code).toBe(2)
   expect(err).toContain('check: nothing to check.')
-  expect(err).toContain('No build folder in dist/client, dist, out, build or public')
+  expect(err).toContain('No build folder in dist/client, dist, out, build, _site or public')
+})
+
+test.each([
+  ['@11ty/eleventy', '_site'],
+  ['next', 'out'],
+  ['astro', 'dist'],
+])('detection looks first where %s writes its build, %s', async (dependency, folder) => {
+  const root = await project({
+    'package.json': JSON.stringify({ devDependencies: { [dependency]: '1.0.0' } }),
+    'dist/client/index.html': page(),
+    [`${folder}/index.html`]: page(),
+  })
+
+  const { code, out } = await check(root, ['--json'])
+  expect(code).toBe(0)
+  expect(JSON.parse(out).input).toEqual({ kind: 'folder', path: folder })
 })
 
 test.each(['http://localhost:4321', 'https://example.com/'])(
@@ -623,7 +639,9 @@ test('a target that does not exist or is not a folder is an input error naming i
 
   const missing = await check(root, ['missing-build'])
   expect(missing.code).toBe(2)
-  expect(missing.err).toBe('check: build folder not found: missing-build')
+  expect(missing.err).toBe(
+    "check: the build folder missing-build does not exist. Build the site with your site's build command first, or set site.build in contentbit.config.ts to the folder its build writes.",
+  )
 
   const file = await check(root, ['notes.txt'])
   expect(file.code).toBe(2)
@@ -646,8 +664,76 @@ test('site.build resolves against the config file, not the current directory', a
   })
   const { code: missingCode, err } = await check(missing)
   expect(missingCode).toBe(2)
-  expect(err).toBe('check: build folder not found: gone')
+  expect(err).toBe(
+    "check: the build folder gone does not exist. Build the site with your site's build command first, or set site.build in contentbit.config.ts to the folder its build writes.",
+  )
 })
+
+test('a folder passed from a monorepo root is checked with the config of the app around it', async () => {
+  const root = await project({
+    'package.json': JSON.stringify({ private: true }),
+    'apps/web/package.json': '{}',
+    'apps/web/contentbit.config.mjs': `export default { content: 'content/*.md', links: { routes: { content: '/{path}' } } }`,
+    'apps/web/content/post.md': '# Post\n\nA [missing page](/gone/).\n',
+    'apps/web/out/index.html': page(),
+    'apps/web/out/post/index.html': page(
+      'https://example.com/post/',
+      '<h1>Post</h1><p>A <a href="/gone/">missing page</a>.</p>',
+    ),
+  })
+
+  const { code, out } = await check(root, ['apps/web/out'])
+  expect(code).toBe(1)
+  expect(out).toMatch(/Markdown\s+1 file/)
+  expect(out).toContain('apps/web/content/post.md:3:18  The link /gone/ points to no built page')
+})
+
+test('a configured build folder that holds no HTML page fails, and says how to build it', async () => {
+  const root = await project({
+    'package.json': JSON.stringify({ dependencies: { astro: '^5.0.0' } }),
+    'contentbit.config.mjs': `export default { content: 'content/*.md', site: { build: 'dist' } }`,
+    'content/post.md': '# Post\n',
+    'dist/_astro/app.js': '',
+  })
+
+  const { code, out, err } = await check(root)
+  expect(code).toBe(2)
+  expect(out).toBe('')
+  expect(err).toBe(
+    'check: the build folder dist holds no HTML page. Build the site with astro build first, or set site.build in contentbit.config.ts to the folder its build writes.',
+  )
+})
+
+test.each([
+  [
+    'next',
+    'next.config.mjs',
+    'export default { reactStrictMode: true }',
+    "Set output: 'export' in next.config",
+  ],
+  [
+    '@tanstack/react-start',
+    'vite.config.ts',
+    'export default defineConfig({ plugins: [tanstackStart()] })',
+    'Turn on prerendering in vite.config',
+  ],
+])(
+  'on a server-rendered %s site, a missing build folder fails and names the fix',
+  async (dependency, configFile, config, fix) => {
+    const root = await project({
+      'package.json': JSON.stringify({ dependencies: { [dependency]: '1.0.0' } }),
+      [configFile]: config,
+      'contentbit.config.mjs': `export default { content: 'content/*.md', site: { build: 'out' } }`,
+      'content/post.md': '# Post\n',
+    })
+
+    const { code, err } = await check(root)
+    expect(code).toBe(2)
+    expect(err).toContain('check: the build folder out does not exist.')
+    expect(err).toContain('renders this site on a server')
+    expect(err).toContain(fix)
+  },
+)
 
 test('without a build, the Markdown checks run alone and a notice names the build command', async () => {
   const root = await project({
@@ -675,7 +761,7 @@ test('without a build, the Markdown checks run alone and a notice names the buil
   expect(result).toMatchObject({
     input: {
       kind: 'none',
-      searched: ['dist/client', 'dist', 'out', 'build', 'public'],
+      searched: ['dist', 'dist/client', 'out', 'build', '_site', 'public'],
     },
     summary: { pages: 0, errors: 1, warnings: 1 },
     pages: [],

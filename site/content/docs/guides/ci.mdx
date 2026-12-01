@@ -17,7 +17,8 @@ npx contentbit@latest init --ci github
 
 `init` writes `.github/workflows/contentbit.yml`. It fills in the project's
 package manager and its version, runs the `build` script, then runs the
-`content:check` script that `init` adds. On a pnpm project:
+`content:check` script that `init` adds. The job runs on pull requests and on
+pushes to the repository's default branch. On a pnpm project:
 
 ```yaml
 name: contentbit
@@ -45,13 +46,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build the site
         run: pnpm run build
-      - name: Check the built pages and the Markdown
+      - name: Check the built pages
         run: pnpm run content:check
 ```
 
+`init` takes the package manager from the lockfile, in the project's folder or
+above it, up to the repository root. For Yarn 2 and later, the job runs
+`corepack enable` first. When the project sits in a folder below the root of
+its repository, as in a monorepo, `init` writes the workflow at the root, where
+GitHub reads it, and runs the job's steps in the project's folder with
+`defaults.run.working-directory`.
+
 `init` never overwrites a workflow file. When `contentbit.yml` already exists,
-or when the project is not at the root of its git repository, `init` prints
-the steps for you to add to a job:
+it prints the steps for you to add to a job:
 
 ```text
 skipped: .github/workflows/contentbit.yml already exists. Add these steps to its job:
@@ -66,7 +73,7 @@ skipped: .github/workflows/contentbit.yml already exists. Add these steps to its
   - run: pnpm install --frozen-lockfile
   - name: Build the site
     run: pnpm run build
-  - name: Check the built pages and the Markdown
+  - name: Check the built pages
     run: pnpm run content:check
 ```
 
@@ -79,10 +86,11 @@ steps, in this order:
 2. Build the site with its own build command.
 3. Run `contentbit check`, or the `content:check` script.
 
-Build before the check. Without a build folder, `check` runs only the Markdown
-checks, says so on stderr, and does not see the links, titles, and ids that
-the pages serve. If the build writes to a folder that `check` does not find by
-itself, set `site.build` in `contentbit.config.ts` or pass the folder:
+Build before the check. `init` sets `site.build` to the folder the build
+writes, and `check` exits 2 when that folder is missing or holds no HTML page,
+so the job fails on a site that renders on a server instead of passing on the
+Markdown alone. If the build writes to another folder, set `site.build` in
+`contentbit.config.ts` or pass the folder:
 
 ```bash
 contentbit check apps/web/dist
@@ -103,8 +111,8 @@ script in `package.json` to fail on more:
 severity is in [Finding codes](/docs/reference/finding-codes).
 
 `check` exits 2 when it has nothing to check, when the build folder you name
-does not exist, or when an option value is invalid. A misconfigured job fails
-instead of passing on an empty check.
+does not exist or holds no HTML page, or when an option value is invalid. A
+misconfigured job fails instead of passing on an empty check.
 
 ## Read the result
 

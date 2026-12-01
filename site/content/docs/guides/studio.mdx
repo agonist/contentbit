@@ -9,20 +9,21 @@ description: Browse a site's built pages, page context, template findings, and M
 Markdown attached to its pages, and the findings of both. It lets a person
 browse page by page what `check` and `context` print.
 
-`contentbit init` adds a `studio` script, which reads `contentbit.config.ts`:
+Studio is a separate development package, so the CLI stays light. Install it
+in the site's project:
 
 ```bash
-pnpm studio
+pnpm add -D @contentbit/studio
+pnpm exec contentbit studio
 ```
 
-Run the command directly for a custom glob, registry, or build folder:
+`contentbit init --blocks` installs it and adds a `studio` script. Studio
+reads `contentbit.config.ts`. Run the command with options for a custom glob,
+registry, or build folder:
 
 ```bash
 contentbit studio "content/**/*.md" --registry ./blocks/registry.ts --build ./dist --no-open
 ```
-
-Studio is a separate development package, so the base CLI stays light. `init`
-installs it. For a manual setup, run `pnpm add -D @contentbit/studio`.
 
 ## What you get
 
@@ -68,7 +69,7 @@ command that makes one. Build the site and press Refresh.
 
 Studio renders previews through `@contentbit/react`. It looks for your React
 block components next to the registry: `blocks/components.tsx` from
-`contentbit init`, or `components.ts`, `preview.tsx`, or `renderers.tsx`.
+`contentbit init --blocks`, or `components.ts`, `preview.tsx`, or `renderers.tsx`.
 A block with no component, including one with only an `.astro` renderer, shows
 as a labelled fallback with its body as Markdown.
 
