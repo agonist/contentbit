@@ -10,7 +10,6 @@ import {
   Globe,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
 
 import {
   Badge,
@@ -22,8 +21,8 @@ import {
   StudioNav,
 } from '../components/studio'
 import { Button } from '../components/ui/button'
-import { fetchPage } from '../lib/api'
-import type { LinkOutTarget, PageContext, StudioPage } from '../server/site'
+import { usePage } from '../lib/api'
+import type { LinkOutTarget, PageContext } from '../server/site'
 
 interface PageSearch {
   path: string
@@ -38,29 +37,8 @@ export const Route = createFileRoute('/page')({
 
 function PageView() {
   const search = Route.useSearch()
-  const [page, setPage] = useState<StudioPage | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [refreshing, setRefreshing] = useState(false)
-
-  async function refresh() {
-    if (!search.path) {
-      setError('Missing page path.')
-      return
-    }
-    setRefreshing(true)
-    setError(null)
-    try {
-      setPage(await fetchPage(search.path))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setRefreshing(false)
-    }
-  }
-
-  useEffect(() => {
-    void refresh()
-  }, [search.path])
+  const { data: page, error: loadError, refreshing, refresh } = usePage(search.path)
+  const error = search.path ? loadError : 'Missing page path.'
 
   const context = page?.context.page === search.path ? page.context : undefined
   const root = page?.root ?? ''

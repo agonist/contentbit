@@ -17,12 +17,12 @@ import {
   Target,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 
 import { StudioNav } from '../components/studio'
 import { Button } from '../components/ui/button'
-import { fetchDocument } from '../lib/api'
-import type { StudioDocument, StudioFinding } from '../server/types'
+import { useDocument } from '../lib/api'
+import type { StudioFinding } from '../server/types'
 
 interface DocumentSearch {
   path: string
@@ -37,29 +37,8 @@ export const Route = createFileRoute('/document')({
 
 function DocumentDetail() {
   const search = Route.useSearch()
-  const [document, setDocument] = useState<StudioDocument | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [refreshing, setRefreshing] = useState(false)
-
-  async function refresh() {
-    if (!search.path) {
-      setError('Missing document path.')
-      return
-    }
-    setRefreshing(true)
-    setError(null)
-    try {
-      setDocument(await fetchDocument(search.path))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setRefreshing(false)
-    }
-  }
-
-  useEffect(() => {
-    void refresh()
-  }, [search.path])
+  const { data: document, error: loadError, refreshing, refresh } = useDocument(search.path)
+  const error = search.path ? loadError : 'Missing document path.'
 
   return (
     <main className="min-h-svh bg-background text-foreground">

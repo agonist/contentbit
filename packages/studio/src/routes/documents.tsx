@@ -11,12 +11,12 @@ import {
   Target,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 
 import { FileFindings, StudioNav } from '../components/studio'
 import { Button } from '../components/ui/button'
-import { fetchProject } from '../lib/api'
-import type { StudioFileSummary, StudioProject, StudioStatus } from '../server/types'
+import { useProject } from '../lib/api'
+import type { StudioFileSummary, StudioStatus } from '../server/types'
 
 type StatusFilter = 'all' | StudioStatus
 type SortKey = 'document' | 'status' | 'blocks' | 'keywords' | 'findings'
@@ -42,25 +42,7 @@ export const Route = createFileRoute('/documents')({
 function Dashboard() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: '/documents' })
-  const [project, setProject] = useState<StudioProject | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [refreshing, setRefreshing] = useState(false)
-
-  async function refresh() {
-    setRefreshing(true)
-    setError(null)
-    try {
-      setProject(await fetchProject())
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setRefreshing(false)
-    }
-  }
-
-  useEffect(() => {
-    void refresh()
-  }, [])
+  const { data: project, error, refreshing, refresh } = useProject()
 
   const files = useMemo(() => {
     if (!project) return []
