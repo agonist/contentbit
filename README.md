@@ -33,7 +33,7 @@ npm run content:context       # the site's pages and links, for an agent
 Built-page findings
   error CB_LINK_PAGE_MISSING  nav a on 5 pages: / (/about/), /blog/ (/about/), /blog/baking/ (/about/) and 2 more
   error CB_LINK_ANCHOR_MISSING  1 finding on 1 page
-     content/blog/proofing.md:15:44  The link /blog/shaping/#pre-shape points to an id that /blog/shaping/ does not have.
+     content/blog/proofing.md:16:53  The link /blog/shaping/#pre-shape points to an id that /blog/shaping/ does not have.
 ```
 
 `check` exits 1 on errors, so the same script fails a CI job. `init --ci github`

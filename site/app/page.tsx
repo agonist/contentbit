@@ -149,7 +149,7 @@ export default function Home() {
                       command: 'contentbit check',
                       exitCode: 1,
                       output:
-                        'error CB_LINK_ANCHOR_MISSING  1 finding on 1 page\n   content/blog/proofing.md:15:44  The link /blog/shaping/#pre-shape points to an id that /blog/shaping/ does not have.',
+                        'error CB_LINK_ANCHOR_MISSING  1 finding on 1 page\n   content/blog/proofing.md:16:53  The link /blog/shaping/#pre-shape points to an id that /blog/shaping/ does not have.',
                     },
                     {
                       kind: 'assistant',
