@@ -40,18 +40,11 @@ test('an Astro-like build reads into built pages sorted by path, without its 404
 test('the sitemap starts from robots.txt and follows the sitemap index', async () => {
   const site = await readBuildFolder(fixture('astro-like'))
 
-  expect(site.robots).toEqual({
-    sitemaps: ['https://harbor.example/sitemap-index.xml'],
-    disallow: [],
-  })
-  expect(site.sitemap).toEqual({
-    files: ['sitemap-index.xml', 'sitemap-0.xml'],
-    urls: [
-      'https://harbor.example/',
-      'https://harbor.example/blog/first-post/',
-      'https://harbor.example/fr/blog/first-post/',
-    ],
-  })
+  expect(site.sitemap).toEqual([
+    'https://harbor.example/',
+    'https://harbor.example/blog/first-post/',
+    'https://harbor.example/fr/blog/first-post/',
+  ])
 })
 
 test('_redirects lines become redirects, 301 unless they give a status', async () => {
@@ -69,15 +62,11 @@ test('a Next-like build skips its error pages and falls back to sitemap.xml', as
   const site = await readBuildFolder(fixture('next-like'))
 
   expect(site.pages.map((built) => built.path)).toEqual(['/', '/docs/'])
-  expect(site.robots).toEqual({ sitemaps: [], disallow: ['/api/'] })
-  expect(site.sitemap).toEqual({
-    files: ['sitemap.xml'],
-    urls: [
-      'https://ledger.example/',
-      'https://ledger.example/docs/',
-      'https://ledger.example/docs/import/',
-    ],
-  })
+  expect(site.sitemap).toEqual([
+    'https://ledger.example/',
+    'https://ledger.example/docs/',
+    'https://ledger.example/docs/import/',
+  ])
   expect(site.redirects).toEqual([])
   expect(site.pages[1]?.facts.links.slice(0, 3)).toStrictEqual([
     { href: '/', selector: 'a.font-semibold', landmark: 'header', text: 'Ledger' },
@@ -111,7 +100,6 @@ test('pages inside build internals, dot folders and error pages are not built pa
     ['/docs/guide', 'docs/guide.html'],
   ])
   expect(site.sitemap).toBeUndefined()
-  expect(site.robots).toBeUndefined()
   expect(site.redirects).toEqual([])
 })
 
@@ -154,10 +142,7 @@ test('the sitemap reads each file once and skips entries outside the build', asy
   })
   const site = await readBuildFolder(root)
 
-  expect(site.sitemap).toEqual({
-    files: ['sitemap-index.xml', 'sitemaps/pages.xml'],
-    urls: ['https://site.example/?ref=a&b=c'],
-  })
+  expect(site.sitemap).toEqual(['https://site.example/?ref=a&b=c'])
 })
 
 test('a sitemap that robots.txt names but the build lacks leaves the site without one', async () => {
@@ -168,7 +153,6 @@ test('a sitemap that robots.txt names but the build lacks leaves the site withou
   })
   const site = await readBuildFolder(root)
 
-  expect(site.robots?.sitemaps).toEqual(['https://site.example/missing.xml'])
   expect(site.sitemap).toBeUndefined()
 })
 

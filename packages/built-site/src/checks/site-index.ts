@@ -112,7 +112,7 @@ export function createSiteIndex(site: BuiltSite, options: SiteIndexOptions = {})
   return {
     pages: site.pages,
     ...(origin && { origin }),
-    ...(site.sitemap && { sitemap: site.sitemap.urls }),
+    ...(site.sitemap && { sitemap: site.sitemap }),
     ...(options.sources && { sources: options.sources }),
     ...(options.seo && { seo: options.seo }),
     hasId: (page, id) => ids.get(page)?.has(id) ?? false,

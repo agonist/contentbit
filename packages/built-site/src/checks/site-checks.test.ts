@@ -137,10 +137,7 @@ const noindex = { robots: { noindex: true, nofollow: false } }
 
 function sitemap(...paths: string[]): Partial<BuiltSite> {
   return {
-    sitemap: {
-      files: ['sitemap.xml'],
-      urls: paths.map((path) => (path.startsWith('http') ? path : `${ORIGIN}${path}`)),
-    },
+    sitemap: paths.map((path) => (path.startsWith('http') ? path : `${ORIGIN}${path}`)),
   }
 }
 

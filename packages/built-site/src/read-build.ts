@@ -30,13 +30,12 @@ export async function readBuildFolder(root: string): Promise<BuiltSite> {
   ])
   const files = found.map(({ file }) => file).sort()
   const pageFiles = found.filter(({ page }) => page).map(({ file }) => file)
-  const robots = robotsText === undefined ? undefined : readRobots(robotsText)
   const [pages, sitemap, builtAtMs] = await Promise.all([
     mapConcurrently(pageFiles, READ_CONCURRENCY, async (file): Promise<BuiltPage> => {
       const html = await readFile(join(buildRoot, file), 'utf8')
       return { path: pagePathFromFile(file), file, facts: readRenderedPageFacts(html) }
     }),
-    readSitemap(buildRoot, robots?.sitemaps ?? []),
+    readSitemap(buildRoot, robotsText === undefined ? [] : robotsSitemaps(robotsText)),
     buildTime(buildRoot, pageFiles),
   ])
   pages.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
@@ -46,7 +45,6 @@ export async function readBuildFolder(root: string): Promise<BuiltSite> {
     pages,
     files,
     ...(sitemap && { sitemap }),
-    ...(robots && { robots }),
     redirects: redirectsText === undefined ? [] : readRedirects(redirectsText),
     ...(builtAtMs !== undefined && { builtAtMs }),
   }
@@ -105,24 +103,17 @@ async function mapConcurrently<T, R>(
   return results
 }
 
-function readRobots(text: string): NonNullable<BuiltSite['robots']> {
+function robotsSitemaps(text: string): string[] {
   const sitemaps = new Set<string>()
-  const disallow = new Set<string>()
   for (const line of text.split(/\r?\n/)) {
-    const match = /^\s*([a-z-]+)\s*:\s*(.*?)\s*$/i.exec(line.replace(/#.*/, ''))
-    if (!match?.[2]) continue
-    const field = match[1].toLowerCase()
-    if (field === 'sitemap') sitemaps.add(match[2])
-    if (field === 'disallow') disallow.add(match[2])
+    const match = /^\s*sitemap\s*:\s*(.*?)\s*$/i.exec(line.replace(/#.*/, ''))
+    if (match?.[1]) sitemaps.add(match[1])
   }
-  return { sitemaps: [...sitemaps], disallow: [...disallow] }
+  return [...sitemaps]
 }
 
-async function readSitemap(
-  root: string,
-  robotsSitemaps: string[],
-): Promise<BuiltSite['sitemap'] | undefined> {
-  const files: string[] = []
+async function readSitemap(root: string, named: string[]): Promise<string[] | undefined> {
+  let found = false
   const urls: string[] = []
   const seen = new Set<string>()
 
@@ -131,19 +122,19 @@ async function readSitemap(
     seen.add(file)
     const xml = await readOptional(join(root, file))
     if (xml === undefined) return
-    files.push(file)
+    found = true
     const entries = readSitemapXml(xml)
     urls.push(...entries.urls)
     for (const url of entries.sitemaps) await visit(sitemapFile(url))
   }
 
-  if (robotsSitemaps.length > 0) {
-    for (const url of robotsSitemaps) await visit(sitemapFile(url))
+  if (named.length > 0) {
+    for (const url of named) await visit(sitemapFile(url))
   } else {
     await visit('sitemap-index.xml')
-    if (files.length === 0) await visit('sitemap.xml')
+    if (!found) await visit('sitemap.xml')
   }
-  return files.length === 0 ? undefined : { files, urls }
+  return found ? urls : undefined
 }
 
 function sitemapFile(url: string): string | undefined {
