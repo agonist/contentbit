@@ -222,6 +222,37 @@ test('on a Next.js app with no static export, init says the build writes no HTML
   expect(config).toContain(`  site: {\n    build: 'out',\n  },`)
 })
 
+const astroServer = {
+  'astro.config.mjs': "export default defineConfig({ output: 'server', adapter: node() })",
+  'src/pages/index.astro': '<h1>Home</h1>',
+}
+
+test('on an Astro app that renders every page on a server, init says the build writes no HTML and names the fix', async () => {
+  const dir = await project({ dependencies: { astro: '^5.0.0' } }, astroServer)
+
+  const { code, out } = await init(dir)
+
+  expect(code).toBe(0)
+  expect(out).toContain(
+    "Astro renders this site on a server, so astro build writes no static HTML. Set output: 'static' in astro.config, or export const prerender = true from the pages that can be static, and astro build writes them as HTML.",
+  )
+})
+
+test('on an Astro server app that prerenders a page, init says nothing about server rendering', async () => {
+  const dir = await project(
+    { dependencies: { astro: '^5.0.0' } },
+    {
+      ...astroServer,
+      'src/pages/about.astro': '---\nexport const prerender = true\n---\n<h1>About</h1>',
+    },
+  )
+
+  const { code, out } = await init(dir)
+
+  expect(code).toBe(0)
+  expect(out).not.toContain('renders this site on a server')
+})
+
 test('init finds the Markdown wherever it lives, outside node_modules, the build and repository files', async () => {
   const dir = await project(
     { dependencies: { astro: '^6.0.0' }, scripts: { build: 'astro build' } },

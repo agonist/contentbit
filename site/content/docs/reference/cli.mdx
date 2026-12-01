@@ -76,7 +76,8 @@ It writes `contentbit.config.ts` with what `check` needs:
   yet or not. Astro writes `dist`, a Next.js static export `out`, TanStack
   Start `dist/client`, and Eleventy `_site`. Otherwise `init` takes the folder
   that `check` detects. `check` fails while that folder is missing, so a CI
-  job fails on a site that writes no static HTML. On a Next.js app without
+  job fails on a site that writes no static HTML. On an Astro app with
+  `output: 'server'` and no prerendered page, a Next.js app without
   `output: 'export'`, or a TanStack Start app without prerendering, `init`
   says so and names the fix.
 - `links.routes`, with `defaultLocale` and `prefixDefaultLocale` when the
