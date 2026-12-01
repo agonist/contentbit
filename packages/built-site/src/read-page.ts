@@ -69,8 +69,12 @@ interface Frame {
   visible: boolean
   svg: boolean
   content: boolean
+  main: boolean
   heading: boolean
 }
+
+/** Content text in sections: the intro, then one section per content heading. */
+type Region = Array<{ heading?: RenderedHeading; parts: string[] }>
 
 interface Capture {
   depth: number
@@ -98,8 +102,14 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   const stack: Frame[] = []
   const captures: Capture[] = []
   let pendingSpace = false
-  let section: RenderedHeading | undefined
-  let sectionParts: string[] = []
+  // The page's content is its main landmark when it has one, unless the page's h1 sits outside
+  // it, as in a hero above main. That is known only at the end, so the text inside main is kept
+  // apart as well as with the rest.
+  const page: Region = [{ parts: [] }]
+  const main: Region = [{ parts: [] }]
+  let hasMain = false
+  let h1OutsideMain = false
+  const regions = (frame: Frame | undefined) => (frame?.main ? [page, main] : [page])
 
   const capture = (finish: Capture['finish'], { visibleOnly = false, imageAlts = false } = {}) =>
     captures.push({ depth: stack.length - 1, parts: [], visibleOnly, imageAlts, finish })
@@ -109,30 +119,22 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   let closed = false
   const breakText = () => {
     for (const open of captures) if (open.parts.at(-1) !== ' ') open.parts.push(' ')
-    if (sectionParts.at(-1) !== ' ') sectionParts.push(' ')
+    for (const region of [page, main]) {
+      const { parts } = region.at(-1)!
+      if (parts.at(-1) !== ' ') parts.push(' ')
+    }
   }
   const append = (parts: string[], text: string) => {
     if (wordBreak && WORD_START.test(text) && WORD_END.test(parts.at(-1) ?? '')) parts.push(' ')
     parts.push(text)
-  }
-  const closeSection = () => {
-    const body = collapseWhitespace(sectionParts.join(''))
-    sectionParts = []
-    if (!section) {
-      facts.intro = body
-      facts.words += countWords(body)
-    } else {
-      section.body = body
-      section.words += countWords(body)
-      facts.words += section.words
-    }
   }
 
   const parser = new Parser(
     {
       onopentag(name, attribs) {
         const parent = stack.at(-1)
-        const landmark = landmarkOf(name, attribs.role) ?? parent?.landmark
+        const own = landmarkOf(name, attribs.role)
+        const landmark = own ?? parent?.landmark
         const visible = (parent?.visible ?? true) && !HIDDEN_TEXT_TAGS.has(name)
         const level = HEADING_LEVELS.get(name)
         const frame: Frame = {
@@ -145,8 +147,10 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
             name !== 'pre' &&
             (parent?.content ?? true) &&
             !(landmark && LAYOUT_LANDMARKS.has(landmark)),
+          main: own === 'main' || (parent?.main ?? false),
           heading: level !== undefined || (parent?.heading ?? false),
         }
+        if (own === 'main' && frame.content) hasMain = true
         if (name !== 'a' && !INLINE_TAGS.has(name)) breakText()
         else if (name === 'a' || closed) wordBreak = true
         stack.push(frame)
@@ -157,9 +161,9 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
           if (attribs.id !== undefined) heading.id = attribs.id
           facts.headings.push(heading)
           if (frame.content && !parent?.heading) {
-            closeSection()
-            section = heading
+            for (const region of regions(frame)) region.push({ heading, parts: [] })
           }
+          if (level === 1 && frame.content && !frame.main) h1OutsideMain = true
           capture(
             (text) => {
               heading.text = collapseWhitespace(text)
@@ -222,7 +226,9 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
         const frame = stack.at(-1)
         const visible = frame?.visible ?? true
         for (const open of captures) if (visible || !open.visibleOnly) append(open.parts, text)
-        if ((frame?.content ?? true) && !frame?.heading) append(sectionParts, text)
+        if ((frame?.content ?? true) && !frame?.heading) {
+          for (const region of regions(frame)) append(region.at(-1)!.parts, text)
+        }
         wordBreak = false
         closed = false
         if (!visible) return
@@ -251,7 +257,17 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   )
   parser.write(html)
   parser.end()
-  closeSection()
+  for (const { heading, parts } of hasMain && !h1OutsideMain ? main : page) {
+    const body = collapseWhitespace(parts.join(''))
+    if (!heading) {
+      facts.intro = body
+      facts.words += countWords(body)
+    } else {
+      heading.body = body
+      heading.words += countWords(body)
+      facts.words += heading.words
+    }
+  }
 
   facts.ids = [...ids]
   return facts

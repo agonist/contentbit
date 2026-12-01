@@ -111,7 +111,8 @@ export interface RenderedPageFacts {
   images: RenderedImage[]
   /**
    * The content text before the first content heading, all of it when there is none. The content
-   * region is the page outside head, title, script, style, template, noscript, pre and the layout
+   * region is the main landmark when the page has one and no h1 outside it, the whole page
+   * otherwise, outside head, title, script, style, template, noscript, pre and the layout
    * landmarks (header, nav, aside, footer). Content text is the region's text outside headings,
    * whitespace collapsed; a content heading is a heading in the region not nested in another.
    */

@@ -280,6 +280,38 @@ test('a heading inside a layout landmark does not end the section around it', ()
   ])
 })
 
+test.each([
+  ['a main element', '<main>', '</main>'],
+  ['the main role', '<div role="main">', '</div>'],
+])('on a page with %s, only the text inside it is content', (_, open, close) => {
+  const facts = readRenderedPageFacts(
+    `<a href="#content">Skip to content</a><div class="toc"><h3>On this page</h3><a href="#steps">Steps</a></div>${open}<h1>Title</h1><p>One two.</p><h2 id="steps">Steps</h2><p>Three.</p>${close}<div class="cookies">We use cookies.</div>`,
+  )
+  expect(facts.intro).toBe('')
+  expect(facts.headings.map(({ text, body, words }) => ({ text, body, words }))).toStrictEqual([
+    { text: 'On this page', body: '', words: 3 },
+    { text: 'Title', body: 'One two.', words: 3 },
+    { text: 'Steps', body: 'Three.', words: 2 },
+  ])
+  expect(facts.words).toBe(5)
+  expect(facts.links.map(({ text }) => text)).toEqual(['Skip to content', 'Steps'])
+})
+
+test('a page whose h1 sits above its main element keeps the whole page as content', () => {
+  const facts = readRenderedPageFacts(
+    '<header><h1>Site</h1></header><section class="hero"><h1>Title</h1><p>Lead.</p></section><main><p>Body.</p></main>',
+  )
+  expect(facts.headings.map(({ text, body }) => ({ text, body }))).toStrictEqual([
+    { text: 'Site', body: '' },
+    { text: 'Title', body: 'Lead. Body.' },
+  ])
+})
+
+test('a main element that does not render leaves the whole page as content', () => {
+  const facts = readRenderedPageFacts('<template><main><p>Card</p></main></template><p>Text.</p>')
+  expect(facts.intro).toBe('Text.')
+})
+
 test("the page's words are its intro and its content headings with their sections", () => {
   const facts = readRenderedPageFacts(
     '<header><h1>Site</h1></header><main><p>Before the title.</p><h1>Title</h1><p>One two</p><aside><h2>Related</h2><p>Skipped</p></aside><p>three.</p><h2>Empty</h2></main><footer><h2>Footer</h2></footer>',
