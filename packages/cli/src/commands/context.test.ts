@@ -177,6 +177,33 @@ test('a page context reports what check reports: its links come from the built p
   expect(result.contract.target).not.toHaveProperty('linkedFrom')
 })
 
+test('a page context in JSON gives paths relative to the project, and a template finding as this page has it', async () => {
+  const built = (path: string, title: string) =>
+    `<title>${title}</title><meta name="description" content="${title}."><link rel="canonical" href="https://bakery.example${path}"><header><nav><a class="menu" href="/gone${path}">Old</a></nav></header><main><h1>${title}</h1></main>`
+  const root = await project({
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { routes: { 'content/blog': '/blog/{slug}/' } } }`,
+    'content/blog/sourdough.md': '---\nslug: sourdough\ntitle: Sourdough\n---\n\n# Sourdough\n',
+    'dist/index.html': built('/', 'Bakery'),
+    'dist/blog/sourdough/index.html': built('/blog/sourdough/', 'Sourdough'),
+    'dist/blog/rye/index.html': built('/blog/rye/', 'Rye'),
+  })
+
+  const result = JSON.parse((await context(root, ['/blog/sourdough/', '--json'])).out)
+  expect(result.source).toEqual({ file: 'content/blog/sourdough.md', route: '/blog/sourdough/' })
+  expect(result.findings).toMatchObject([
+    {
+      code: 'CB_LINK_PAGE_MISSING',
+      origin: { kind: 'template', pages: ['/', '/blog/rye/', '/blog/sourdough/'] },
+      message:
+        'nav a.menu gives this finding on 3 pages, so the layout or a shared component renders it. On this page: /gone/blog/sourdough/.',
+    },
+  ])
+
+  const { out } = await context(root, ['/blog/sourdough/'])
+  expect(out).toContain('On this page: /gone/blog/sourdough/.')
+  expect(out).not.toContain('On /:')
+})
+
 test('a page context in JSON carries the links in with their placement', async () => {
   const root = await project(bakery)
 
