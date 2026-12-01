@@ -50,7 +50,6 @@ This second page closes the loop and keeps the graph free of dangling links.
   const project = await scanProject({
     globs: ['content/*.md'],
     cwd: dir,
-    minSectionWords: 0,
   })
 
   expect(project.summary.files).toBe(2)
@@ -96,8 +95,6 @@ ${Array.from({ length: 260 }, (_, index) => `word${index}`).join(' ')}
 
   expect(codes).toContain('CB_PROPS_INVALID')
   expect(codes).toContain('CB_LINK_UNRESOLVED')
-  expect(codes).toContain('CB_THIN_SECTION')
-  expect(codes).toContain('CB_BLOCKLESS_DOCUMENT')
   expect(codes).toContain('CB_IMAGE_ALT_MISSING')
   expect(codes.indexOf('CB_PROPS_INVALID')).toBeLessThan(codes.indexOf('CB_LINK_UNRESOLVED'))
 })
@@ -123,7 +120,6 @@ Useful body.
   const project = await scanProject({
     globs: ['content/*.md'],
     cwd: dir,
-    minSectionWords: 0,
   })
 
   expect(project.keywordCoverage).toEqual({ total: 1, withPrimary: 1, withSecondary: 1 })
@@ -173,7 +169,7 @@ Custom block content for the local registry.
   await linkContentbitCore(dir)
 
   const document = await scanDocument(
-    { globs: ['content/*.md'], cwd: dir, registryPath: 'blocks/registry.mjs', minSectionWords: 0 },
+    { globs: ['content/*.md'], cwd: dir, registryPath: 'blocks/registry.mjs' },
     'content/a.md',
   )
 
@@ -216,7 +212,6 @@ Project-owned quick reference content.
       cwd: dir,
       registryPath: 'blocks/registry.mjs',
       includeGenericBlocks: false,
-      minSectionWords: 0,
     },
     'content/a.md',
   )
@@ -232,7 +227,7 @@ test('scanGraph returns resolved and unresolved edges', async () => {
     'content/b.md': '---\nslug: beta\n---\n\n# Beta\n\nBody.',
   })
 
-  const graph = await scanGraph({ globs: ['content/*.md'], cwd: dir, minSectionWords: 0 })
+  const graph = await scanGraph({ globs: ['content/*.md'], cwd: dir })
 
   expect(graph.nodes).toHaveLength(2)
   expect(graph.edges.some((edge) => edge.status === 'resolved' && edge.target === 'beta')).toBe(
@@ -277,7 +272,6 @@ Useful overview body.
   const project = await scanProject({
     globs: ['content/*.md'],
     cwd: dir,
-    minSectionWords: 0,
     loadSeo: async () => ({ config: seoConfig }),
   })
   expect(project.seo).toMatchObject({
@@ -298,7 +292,6 @@ Useful overview body.
     {
       globs: ['content/*.md'],
       cwd: dir,
-      minSectionWords: 0,
       loadSeo: async () => ({ config: seoConfig }),
     },
     'content/a.md',
@@ -318,7 +311,6 @@ test('scanProject and scanDocument cover a Cookwise-style multilingual SEO fixtu
   const options = {
     globs: ['content/**/*.md'],
     cwd: dir,
-    minSectionWords: 0,
     linkOptions: { resolve: 'same-locale-key' as const },
     loadSeo: async () => ({ config: seoConfig }),
   }
@@ -373,7 +365,6 @@ test('startStudio serves read-only local API responses on port 0', async () => {
     cwd: dir,
     port: 0,
     open: false,
-    minSectionWords: 0,
   })
   runningServers.push(server)
 
@@ -503,7 +494,6 @@ slug: alpha
     registryPath: 'blocks/registry.mjs',
     port: 0,
     open: false,
-    minSectionWords: 0,
   })
   runningServers.push(server)
 

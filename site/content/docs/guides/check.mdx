@@ -87,13 +87,13 @@ Built-page findings
      /blog/  The page has no meta description.
 
 Markdown findings
-  1. info stats CB_THIN_SECTION
+  1. warning integrity CB_HEADING_LEVEL_SKIPPED
      at content/blog/baking.md:20:1
-     section "Cool the loaf" has 10 words
-     hint Add detail or merge it with a nearby section. Threshold: 25 words.
+     heading "Cool the loaf" jumps from h2 to h4
+     hint Insert an h3 heading or lower this heading level.
 
   Errors    2
-  Warnings  1
+  Warnings  2
 ```
 
 Built-page findings come first, grouped by code with errors before warnings.
@@ -111,8 +111,8 @@ A finding points at the place to fix it:
   listing page that the layout renders, so `check` names the page.
 
 [Finding codes](/docs/reference/finding-codes) lists every code `check` can
-report, with its severity. `info` findings, such as `CB_THIN_SECTION`, are
-suggestions and never change the exit code.
+report, with its severity. `info` findings are suggestions and never change
+the exit code.
 
 Each problem is reported once. When a Markdown file has a built page, the
 built page reports duplicate titles and descriptions, several h1 headings, and
@@ -154,7 +154,7 @@ without the page finding on `/blog/`:
   "schemaVersion": "contentbit.site-check.v1",
   "input": { "kind": "folder", "path": "/repo/dist" },
   "origin": { "url": "https://bakery.example", "source": "canonicals" },
-  "summary": { "pages": 5, "errors": 2, "warnings": 1 },
+  "summary": { "pages": 5, "errors": 2, "warnings": 2 },
   "findings": [
     {
       "code": "CB_LINK_PAGE_MISSING",
@@ -195,14 +195,14 @@ without the page finding on `/blog/`:
     "files": 3,
     "findings": [
       {
-        "severity": "info",
-        "source": "stats",
-        "code": "CB_THIN_SECTION",
+        "severity": "warning",
+        "source": "integrity",
+        "code": "CB_HEADING_LEVEL_SKIPPED",
         "file": "/repo/content/blog/baking.md",
         "line": 20,
         "column": 1,
-        "message": "section \"Cool the loaf\" has 10 words",
-        "hint": "Add detail or merge it with a nearby section. Threshold: 25 words."
+        "message": "heading \"Cool the loaf\" jumps from h2 to h4",
+        "hint": "Insert an h3 heading or lower this heading level."
       }
     ]
   }

@@ -152,8 +152,6 @@ const MARKDOWN_GROUPS = [
     title: 'Content suggestions',
     intro: '`check` and Studio report these as suggestions. They never change the exit code.',
     codes: {
-      CB_THIN_SECTION: 'A section has fewer words than `--min-section-words`, 25 by default.',
-      CB_BLOCKLESS_DOCUMENT: 'A document has 250 words or more and no block.',
       CB_IMAGE_ALT_MISSING: 'A Markdown image has no alt text.',
     },
   },

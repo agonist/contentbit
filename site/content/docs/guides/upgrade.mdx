@@ -19,7 +19,6 @@ Change each script and CI step:
 | `contentbit doctor --strict-warnings` | `contentbit check --strict` |
 | `contentbit doctor --strict-seo` | `contentbit check --strict-seo` |
 | `contentbit doctor --watch` | `contentbit check --watch` |
-| `contentbit doctor --min-section-words <n>` | `contentbit check --min-section-words <n>` |
 
 Then review these differences:
 
@@ -90,6 +89,10 @@ The two link findings are errors, where the Markdown codes were warnings. A
 run with no build no longer checks internal URLs or `#anchor` links in
 Markdown. `CB_MARKDOWN_LINK_UNRESOLVED` still reports a relative `.md` or
 `.mdx` link to a file that does not exist.
+
+The suggestions about blocks and section length are gone too:
+`CB_BLOCKLESS_DOCUMENT`, `CB_THIN_SECTION`, and the `--min-section-words`
+option of `check` and `studio`.
 
 ## Configuration
 

@@ -34,7 +34,6 @@ export interface CheckCommandInput extends LinkOptionValues {
   strict?: boolean
   strictSeo?: boolean
   watch?: boolean
-  minSectionWords?: string
   origin?: string
   registry?: string
   noGenericBlocks?: boolean
@@ -46,7 +45,6 @@ interface CheckSettings {
   startDir: string
   target?: string
   origin?: string
-  minSectionWords?: number
 }
 
 interface CheckRun {
@@ -71,7 +69,6 @@ export async function checkCommand(input: CheckCommandInput, io: Io): Promise<nu
     startDir: process.cwd(),
     target: input.target === undefined ? undefined : resolve(input.target),
     origin: input.origin,
-    minSectionWords: parseMinSectionWords(input.minSectionWords),
   }
   const first = await checkOnce(input, settings, io)
   if (!input.watch) return first.exitCode
@@ -85,12 +82,7 @@ async function checkOnce(
 ): Promise<CheckRun> {
   const loaded = await loadSite(
     'check',
-    {
-      ...input,
-      build: settings.target,
-      origin: settings.origin,
-      minSectionWords: settings.minSectionWords,
-    },
+    { ...input, build: settings.target, origin: settings.origin },
     settings.startDir,
   )
   const { root, searched, site, markdown } = loaded
@@ -206,14 +198,6 @@ function contentFolders(files: string[]): string[] {
     shared.push(part)
   }
   return [shared.join(sep) || sep]
-}
-
-function parseMinSectionWords(value: string | undefined): number | undefined {
-  if (value === undefined) return undefined
-  if (!/^\d+$/.test(value)) {
-    throw new CliError(2, 'check: --min-section-words must be a non-negative integer.')
-  }
-  return Number(value)
 }
 
 function formatCheck(check: SiteCheck): string {

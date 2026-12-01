@@ -10,7 +10,6 @@ declare module '@contentbit/studio' {
     port?: number
     open?: boolean
     linkOptions?: LinkResolverOptions
-    minSectionWords?: number
     build?: string
     origin?: string
     site?: { buildPath?: string; origin?: string; draftField?: string; dateField?: string }

@@ -51,7 +51,6 @@ export interface LoadSiteInput {
   registry?: string
   includeGenericBlocks?: boolean
   linkOptions: LinkResolverOptions
-  minSectionWords?: number
   loadSeo(): Promise<{ config?: unknown; path?: string }>
   build?: string
   origin?: HttpOrigin
@@ -231,7 +230,6 @@ async function loadMarkdown({
   registry,
   includeGenericBlocks,
   linkOptions,
-  minSectionWords,
   loadSeo,
 }: LoadSiteInput): Promise<LoadedContentProject | undefined> {
   const files = await resolveContentFiles(globs, cmd, { cwd: root, allowEmpty: true })
@@ -242,7 +240,7 @@ async function loadMarkdown({
     registry,
     includeGenericBlocks,
     linkOptions,
-    scan: { minSectionWords, seoConfig: seoConfig.config, seoConfigPath: seoConfig.path },
+    scan: { seoConfig: seoConfig.config, seoConfigPath: seoConfig.path },
   })
 }
 

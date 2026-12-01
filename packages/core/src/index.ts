@@ -21,7 +21,6 @@ export {
   type LinkItem,
 } from './analyze.js'
 export {
-  DEFAULT_MIN_SECTION_WORDS,
   compareContentProjectFindings,
   scanContentProject,
   summarizeContentProjectFindings,

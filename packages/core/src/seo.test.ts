@@ -233,7 +233,6 @@ Useful overview text.
     ],
     registry(),
     {
-      minSectionWords: 0,
       seoConfig: defineSeoConfig({
         pageTypes: {
           guide: {
@@ -300,7 +299,6 @@ Useful overview text.
     ],
     registry(),
     {
-      minSectionWords: 0,
       linkOptions: {
         resolve: 'same-locale-key',
         localeField: 'lang',
@@ -375,7 +373,6 @@ Useful overview text.
     ],
     registry(),
     {
-      minSectionWords: 0,
       seoConfig: defineSeoConfig({
         pageTypes: {
           guide: {

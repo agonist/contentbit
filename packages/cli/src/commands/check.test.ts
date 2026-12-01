@@ -676,22 +676,19 @@ test('the SEO config is read only when a Markdown file matches, so a site withou
   expect(report.content).toBeUndefined()
 })
 
-test('--min-section-words sets the thin-section threshold and must be a whole number', async () => {
+test('check never nags about blocks: a long document without one and a short section are fine', async () => {
   const root = await project({
     'contentbit.config.mjs': `export default { content: 'content/*.md' }`,
-    'content/post.md': '## Deploy\n\nShip it on Fridays only.\n',
+    'content/post.md': `# Post\n\n${'Plain prose. '.repeat(150)}\n\n## Deploy\n\nShip it.\n`,
   })
-  const thin = async (args: string[]) =>
-    JSON.parse((await check(root, ['--json', ...args])).out).content.findings.filter(
-      ({ code }: { code: string }) => code === 'CB_THIN_SECTION',
-    )
 
-  expect(await thin([])).toMatchObject([{ severity: 'info', line: 1 }])
-  expect(await thin(['--min-section-words', '3'])).toEqual([])
+  const { code, out } = await check(root, ['--json'])
+  expect(code).toBe(0)
+  expect(JSON.parse(out).content.findings).toEqual([])
 
-  const invalid = await check(root, ['--min-section-words', 'many'])
-  expect(invalid.code).toBe(2)
-  expect(invalid.err).toBe('check: --min-section-words must be a non-negative integer.')
+  const flag = await check(root, ['--min-section-words', '3'])
+  expect(flag.code).toBe(1)
+  expect(flag.err).toContain("Unknown option '--min-section-words'")
 })
 
 test('a Claude Code skill older than the one the CLI ships is a warning', async () => {

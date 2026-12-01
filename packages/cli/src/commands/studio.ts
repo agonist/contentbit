@@ -22,7 +22,6 @@ export interface StudioCommandInput extends LinkOptionValues {
   host?: string
   noOpen?: boolean
   noGenericBlocks?: boolean
-  minSectionWords?: string
   seoConfig?: string
   noSeo?: boolean
 }
@@ -35,15 +34,9 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
     return 2
   }
 
-  const minSectionWords = parseMinSectionWords(input.minSectionWords)
-  if (minSectionWords === null) {
-    io.stderr('studio: --min-section-words must be a non-negative integer.')
-    return 2
-  }
-
   const origin = input.origin === undefined ? undefined : parseFlagOrigin('studio', input.origin)
   const build = input.build === undefined ? undefined : resolve(input.build)
-  await requireSiteToShow(config, { build, origin, minSectionWords })
+  await requireSiteToShow(config, { build, origin })
 
   let studioUrl: string | undefined
   try {
@@ -78,7 +71,6 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
     ...(port !== undefined ? { port } : {}),
     open: !input.noOpen,
     linkOptions: config.resolveLinkOptions(),
-    minSectionWords,
     loadSeo: config.loadSeo,
     agentGuidanceFindings: skillDriftFindings,
     build,
@@ -151,10 +143,4 @@ function parsePort(value: string | undefined): number | null | undefined {
   if (!/^\d+$/.test(value)) return null
   const port = Number(value)
   return port >= 0 && port <= 65535 ? port : null
-}
-
-function parseMinSectionWords(value: string | undefined): number | null | undefined {
-  if (value === undefined) return undefined
-  if (!/^\d+$/.test(value)) return null
-  return Number(value)
 }

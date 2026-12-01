@@ -41,7 +41,7 @@ Too short.
     registry(),
   )
 
-  expect(scan.summary).toEqual({ errors: 2, warnings: 1, suggestions: 2 })
+  expect(scan.summary).toEqual({ errors: 2, warnings: 1, suggestions: 1 })
   expect(scan.linkGraph).toMatchObject({ pages: 1, links: 1, orphans: 1 })
   expect(scan.files[0].frontmatter).toMatchObject({ slug: 'alpha' })
   expect(scan.files[0].stats.blocks.byName).toEqual({ callout: 1 })
@@ -49,15 +49,16 @@ Too short.
     'CB_PROPS_INVALID',
     'CB_LINK_UNRESOLVED',
     'CB_LINK_ORPHAN',
-    'CB_THIN_SECTION',
     'CB_IMAGE_ALT_MISSING',
   ])
 })
 
 test('scanContentProject can omit stats findings for validation-only adapters', () => {
-  const scan = scanContentProject([{ path: 'thin.md', source: '# Tiny\n\nShort.\n' }], registry(), {
-    includeStatsFindings: false,
-  })
+  const scan = scanContentProject(
+    [{ path: 'image.md', source: '# Tiny\n\nShort.\n\n![](/hero.png)\n' }],
+    registry(),
+    { includeStatsFindings: false },
+  )
 
   expect(scan.summary).toEqual({ errors: 0, warnings: 0, suggestions: 0 })
   expect(scan.findings).toEqual([])
@@ -100,7 +101,7 @@ description: the alpha guide.
     registry(),
   )
 
-  expect(scan.summary).toEqual({ errors: 0, warnings: 6, suggestions: 3 })
+  expect(scan.summary).toEqual({ errors: 0, warnings: 6, suggestions: 0 })
   expect(scan.findings.map((finding) => finding.code)).toEqual(
     expect.arrayContaining([
       'CB_HEADING_LEVEL_SKIPPED',

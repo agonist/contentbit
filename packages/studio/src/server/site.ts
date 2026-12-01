@@ -70,7 +70,6 @@ async function readSite(options: StudioOptions): Promise<LoadedSite> {
     registry: options.registryPath,
     includeGenericBlocks: options.includeGenericBlocks,
     linkOptions: options.linkOptions ?? {},
-    minSectionWords: options.minSectionWords,
     loadSeo: options.loadSeo ?? (async () => ({})),
     build: options.build,
     origin: options.origin === undefined ? undefined : parseOrigin(options.origin),

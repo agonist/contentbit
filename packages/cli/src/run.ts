@@ -47,7 +47,7 @@ Setup:
   agents [--claude] [--check|--dry-run] [--no-agents-md]
 
 Common:
-  check [folder] [--origin <url>] [--watch] [--strict] [--strict-seo] [--json] [--min-section-words <n>] [--registry <module.ts>] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
+  check [folder] [--origin <url>] [--watch] [--strict] [--strict-seo] [--json] [--registry <module.ts>] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
   context [target] [--build <folder>] [--origin <url>] [--json]
   validate [globs...] [--registry <module.ts>] [--no-generic-blocks] [--strict-warnings] [--link-resolve <mode>]
   studio [globs...] [--build <folder>] [--origin <url>] [--registry <module.ts>] [--port <n>] [--host <host>] [--no-open] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
@@ -229,7 +229,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     .option('--strict-seo', 'Exit 1 when SEO warnings are present')
     .option('--watch', 'Re-run when a content or build file changes')
     .option('--json', 'Print stable machine-readable JSON')
-    .option('--min-section-words <n>', 'Set the thin-section suggestion threshold')
     .option('--registry <module>', 'Load custom block definitions from this module')
     .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
     .option('--seo-config <module>', 'Load SEO contracts from this module')
@@ -247,7 +246,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
           strictSeo: Boolean(options.strictSeo),
           watch: Boolean(options.watch),
           json: Boolean(options.json),
-          minSectionWords: options.minSectionWords,
           registry: options.registry,
           noGenericBlocks: options.genericBlocks === false,
           seoConfig: options.seoConfig,
@@ -316,7 +314,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     .option('--host <host>', 'Host interface to bind; defaults to 127.0.0.1')
     .option('--no-open', 'Do not open Studio in the default browser')
     .option('--no-generic-blocks', 'Do not include generic blocks or previews')
-    .option('--min-section-words <n>', 'Set the thin-section suggestion threshold')
     .option('--seo-config <module>', 'Load SEO contracts from this module')
     .option('--no-seo', 'Disable SEO config discovery and findings')
   addLinkOptions(studio)
@@ -334,7 +331,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
           host: options.host,
           noOpen: options.open === false,
           noGenericBlocks: options.genericBlocks === false,
-          minSectionWords: options.minSectionWords,
           seoConfig: options.seoConfig,
           noSeo: options.seo === false ? true : undefined,
           ...linkOptionsFrom(options),

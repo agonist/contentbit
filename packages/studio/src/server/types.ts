@@ -126,7 +126,6 @@ export interface StudioOptions {
   includeGenericBlocks?: boolean
   cwd?: string
   linkOptions?: LinkResolverOptions
-  minSectionWords?: number
   /** Called on each read of the site that matches Markdown files, so a refresh shows an edited config. */
   loadSeo?: () => Promise<{ config?: unknown; path?: string }>
   /** Called with the matched Markdown files each time Studio summarizes the built pages or the documents; each view counts its findings and lists them, as check does. */
