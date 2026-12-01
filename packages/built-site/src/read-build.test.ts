@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
 import { expect, test } from 'vitest'
 
 import { readBuildFolder } from './index.js'
@@ -143,6 +144,19 @@ test('the sitemap reads each file once and skips entries outside the build', asy
   const site = await readBuildFolder(root)
 
   expect(site.sitemap).toEqual(['https://site.example/?ref=a&b=c'])
+})
+
+test('a gzipped sitemap reads like a plain one', async () => {
+  const root = await buildFolder({
+    'index.html': page('Home'),
+    'robots.txt': 'Sitemap: https://site.example/sitemap.xml.gz\n',
+  })
+  await writeFile(
+    join(root, 'sitemap.xml.gz'),
+    gzipSync('<urlset><url><loc>https://site.example/</loc></url></urlset>'),
+  )
+
+  expect((await readBuildFolder(root)).sitemap).toEqual(['https://site.example/'])
 })
 
 test('a sitemap that robots.txt names but the build lacks leaves the site without one', async () => {

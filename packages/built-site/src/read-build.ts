@@ -1,5 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 
 import { Parser } from 'htmlparser2'
 
@@ -86,6 +87,18 @@ async function readOptional(path: string): Promise<string | undefined> {
   }
 }
 
+async function readSitemapFile(path: string): Promise<string | undefined> {
+  let bytes: Buffer
+  try {
+    bytes = await readFile(path)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    throw error
+  }
+  const gzipped = bytes[0] === 0x1f && bytes[1] === 0x8b
+  return (gzipped ? gunzipSync(bytes) : bytes).toString('utf8')
+}
+
 async function mapConcurrently<T, R>(
   items: T[],
   limit: number,
@@ -120,7 +133,7 @@ async function readSitemap(root: string, named: string[]): Promise<string[] | un
   const visit = async (file: string | undefined) => {
     if (file === undefined || seen.has(file)) return
     seen.add(file)
-    const xml = await readOptional(join(root, file))
+    const xml = await readSitemapFile(join(root, file))
     if (xml === undefined) return
     found = true
     const entries = readSitemapXml(xml)
