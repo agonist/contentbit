@@ -1,10 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 
 import type { Io } from '../run.js'
 
 import { loadContentbitConfig } from '../project-config.js'
+import { writeFileAtomic } from '../write-file.js'
 import agentsMdTemplate from './agent-templates/AGENTS.md?raw'
 import auditSkill from './agent-templates/contentbit-audit/SKILL.md?raw'
 import authorSkill from './agent-templates/contentbit-author/SKILL.md?raw'
@@ -171,7 +172,7 @@ async function writeRootPointerIfNeeded(cwd: string, io: Io): Promise<void> {
   const rootAgentsPath = join(root, 'AGENTS.md')
   const existing = await readTextIfExists(rootAgentsPath)
   const created = existing === ''
-  await writeFile(rootAgentsPath, upsertBlock(existing, rootPointerBlock(packagePath)), 'utf8')
+  await writeFileAtomic(rootAgentsPath, upsertBlock(existing, rootPointerBlock(packagePath)))
   io.stdout(
     `${created ? 'created' : 'updated'}: ${displayRelative(cwd, rootAgentsPath)} (contentbit root pointer)`,
   )
@@ -182,7 +183,7 @@ async function importAgentsMd(cwd: string, io: Io): Promise<void> {
   const existing = await readTextIfExists(path)
   const updated = withAgentsImport(existing)
   if (updated === existing) return
-  await writeFile(path, updated, 'utf8')
+  await writeFileAtomic(path, updated)
   io.stdout(`${existing === '' ? 'created' : 'updated'}: ${CLAUDE_MD}`)
 }
 
@@ -296,11 +297,7 @@ export async function installAgentIntegration(
     const path = join(cwd, 'AGENTS.md')
     const existing = await readTextIfExists(path)
     const created = existing === ''
-    await writeFile(
-      path,
-      upsertBlock(existing, render(agentsMdTemplate, guidance).trimEnd()),
-      'utf8',
-    )
+    await writeFileAtomic(path, upsertBlock(existing, render(agentsMdTemplate, guidance).trimEnd()))
     io.stdout(`${created ? 'created' : 'updated'}: AGENTS.md (contentbit block)`)
     await writeRootPointerIfNeeded(cwd, io)
     if (claude) await importAgentsMd(cwd, io)
@@ -308,9 +305,10 @@ export async function installAgentIntegration(
 
   if (claude) {
     for (const [name, template] of SKILLS) {
-      const dir = join(cwd, '.claude/skills', name)
-      await mkdir(dir, { recursive: true })
-      await writeFile(join(dir, 'SKILL.md'), render(template, guidance), 'utf8')
+      await writeFileAtomic(
+        join(cwd, '.claude/skills', name, 'SKILL.md'),
+        render(template, guidance),
+      )
       io.stdout(`installed: .claude/skills/${name}/SKILL.md`)
     }
     if (!claudeDirExists) {

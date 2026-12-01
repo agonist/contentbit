@@ -1,10 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import type { Io } from '../run.js'
 
 import { loadRegistry } from '../content-project.js'
+import { writeFileAtomic } from '../write-file.js'
 import type { PackageManager } from './init-ci.js'
 import { runInstall } from './package-manager.js'
 import { detectTarget, TARGET_ADAPTERS, TARGETS, type Md, type Target } from './init-targets.js'
@@ -264,7 +265,7 @@ export async function writeBlockGuide(cwd: string, io: Io): Promise<void> {
     registry = await loadRegistry() // packages not installed yet (--no-install)
   }
   const guide = registry.toAuthoringGuide({ audience: 'llm', includeExamples: true })
-  await writeFile(join(cwd, GUIDE_PATH), guide, 'utf8')
+  await writeFileAtomic(join(cwd, GUIDE_PATH), guide)
   io.stdout(`created: ${GUIDE_PATH} (LLM authoring instructions)`)
 }
 
@@ -304,7 +305,7 @@ async function installStyledPack(
   componentsJson.registries ??= {}
   if (!componentsJson.registries['@contentbit']) {
     componentsJson.registries['@contentbit'] = 'https://contentbit.dev/r/{name}.json'
-    await writeFile(componentsJsonPath, `${JSON.stringify(componentsJson, null, 2)}\n`, 'utf8')
+    await writeFileAtomic(componentsJsonPath, `${JSON.stringify(componentsJson, null, 2)}\n`)
     io.stdout('added @contentbit registry to components.json')
   }
   if (noInstall) {
