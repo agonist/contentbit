@@ -121,8 +121,9 @@ and `linksOut` has a `placement` of `content` or `layout`. Each link out has a
 `target` with a `kind` of `page`, `external`, `redirect`, `host-route`, `file`,
 or `missing`, and the page path for a page. `contract` holds what the page
 type asks for, with its acceptance checks, and the findings that break it are
-in `findings` and `contentFindings`. File paths in JSON are absolute, and the
-Markdown output shows them relative to the current folder.
+in `findings` and `contentFindings`. File paths in JSON are relative to the
+project root, and the Markdown output shows them relative to the current
+folder.
 
 ## Use it before an agent writes
 

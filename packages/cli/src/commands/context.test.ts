@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
 
 import { run } from '../run.js'
@@ -80,7 +80,7 @@ test('with no target, context prints the site: its pages, competing keywords and
   )
 })
 
-test('--json prints the versioned site context and nothing else', async () => {
+test('--json prints the versioned site context and nothing else, with paths relative to the project', async () => {
   const root = await project(bakery)
 
   const { code, out, err } = await context(root, ['--json'])
@@ -89,7 +89,7 @@ test('--json prints the versioned site context and nothing else', async () => {
   const result = JSON.parse(out)
   expect(result).toMatchObject({
     schemaVersion: 'contentbit.site-context.v1',
-    build: join(root, 'dist'),
+    build: 'dist',
     origin: { url: 'https://bakery.example', source: 'canonicals' },
     keywords: [{ keyword: 'sourdough BREAD', pages: ['/blog/rye/', '/blog/sourdough/'] }],
     unlinked: ['/about/'],
@@ -355,10 +355,7 @@ test('with prefixDefaultLocale false, the default locale attaches without a loca
 
   const { pages } = JSON.parse((await context(root, ['--json'])).out)
   expect(
-    pages.map(({ path, source }: { path: string; source?: string }) => [
-      path,
-      source && relative(root, source),
-    ]),
+    pages.map(({ path, source }: { path: string; source?: string }) => [path, source]),
   ).toEqual([
     ['/', undefined],
     ['/blog/salt/', 'content/blog/salt/en.md'],
