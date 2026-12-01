@@ -39,7 +39,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "mdast-util-from-markdown": "^2.1.0"
+    "mdast-util-from-markdown": "^2.0.3"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
