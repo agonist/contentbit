@@ -103,7 +103,7 @@ test('scanSite lists every built page with its source, findings and the template
   expect(site.findingCountsByPage['/about/']).toEqual({ errors: 1, warnings: 0 })
   expect(site.findingCountsByPage['/blog/sourdough/']).toEqual({ errors: 2, warnings: 1 })
   expect(site.findingCountsByPage['/blog/spelt/']).toEqual({ errors: 1, warnings: 2 })
-  expect(site.summary).toEqual({ pages: 5, errors: 2, warnings: 5 })
+  expect(site.summary).toEqual({ pages: 5, errors: 2, warnings: 5, ignored: 0 })
   expect(site.staleSources).toEqual([])
 })
 

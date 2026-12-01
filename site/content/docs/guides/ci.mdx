@@ -108,7 +108,10 @@ script in `package.json` to fail on more:
 | `contentbit check --strict` | Errors and every warning. |
 
 `info` findings never fail the job. Each code's
-severity is in [Finding codes](/docs/reference/finding-codes).
+severity is in [Finding codes](/docs/reference/finding-codes). When a finding
+is there on purpose, ignore it or change its severity in the config, as
+[Ignore a finding](/docs/guides/check#ignore-a-finding-or-change-its-severity)
+shows, instead of loosening the job.
 
 `check` exits 2 when it has nothing to check, when the build folder you name
 does not exist or holds no HTML page, or when an option value is invalid. A

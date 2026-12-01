@@ -148,13 +148,7 @@ export function ContentFindingItem({ finding }: { finding: ContentProjectFinding
   )
 }
 
-export function AgentGuidanceFindings({
-  root,
-  findings,
-}: {
-  root: string
-  findings: ContentFinding[]
-}) {
+export function FileFindings({ root, findings }: { root: string; findings: ContentFinding[] }) {
   return (
     <ul className="space-y-3">
       {findings.map((finding, index) => (

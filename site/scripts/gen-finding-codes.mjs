@@ -1,4 +1,8 @@
-import { DEFAULT_SEVERITY_BY_CODE, SEO_CONTRACT_CODES } from '@contentbit/built-site'
+import {
+  CONTENT_FINDING_CODES,
+  DEFAULT_SEVERITY_BY_CODE,
+  SEO_CONTRACT_CODES,
+} from '@contentbit/built-site'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import ts from 'typescript'
@@ -184,6 +188,15 @@ const MARKDOWN_GROUPS = [
         'An installed `contentbit-author` or `contentbit-audit` skill has another version than the one the CLI ships. Run `contentbit agents` to refresh it.',
     },
   },
+  {
+    title: 'Check settings',
+    intro:
+      '`check` and Studio report this for the `check` field of `contentbit.config.ts`. Only `check.severity` can turn it off.',
+    codes: {
+      CB_CONFIG_IGNORE_UNUSED:
+        'An entry of `check.ignore` matches no finding. An entry for built-page codes only is not judged without a build, and an entry for other codes only, without Markdown.',
+    },
+  },
 ]
 
 async function sourceFiles(dir) {
@@ -258,10 +271,11 @@ function findingSeverity(code, file) {
   return undefined
 }
 
-/** Every code in the core and CLI sources, with the severities of the findings that report it. */
+/** Every code in the core, project and CLI sources but the built-page codes, with the severities of the findings that report it. */
 async function markdownSeverities() {
   const files = [
     ...(await sourceFiles(path.join(PACKAGES, 'core/src'))),
+    ...(await sourceFiles(path.join(PACKAGES, 'project/src'))),
     ...(await sourceFiles(path.join(PACKAGES, 'cli/src'))),
   ]
   const severities = new Map()
@@ -269,7 +283,11 @@ async function markdownSeverities() {
     const text = await readFile(fileName, 'utf8')
     const file = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true)
     const visit = (node) => {
-      if (ts.isStringLiteralLike(node) && /^CB_[A-Z0-9_]+$/.test(node.text)) {
+      if (
+        ts.isStringLiteralLike(node) &&
+        /^CB_[A-Z0-9_]+$/.test(node.text) &&
+        !(node.text in DEFAULT_SEVERITY_BY_CODE)
+      ) {
         if (!severities.has(node.text)) severities.set(node.text, new Set())
         const severity = findingSeverity(node, file)
         if (severity) severities.get(node.text).add(severity)
@@ -281,14 +299,19 @@ async function markdownSeverities() {
   return severities
 }
 
-function assertSameCodes(label, actual, documented) {
+function assertSameCodes(
+  label,
+  actual,
+  documented,
+  where = 'the tables in site/scripts/gen-finding-codes.mjs',
+) {
   const missing = [...actual].filter((code) => !documented.has(code))
   const extra = [...documented].filter((code) => !actual.has(code))
   if (missing.length === 0 && extra.length === 0) return
-  const lines = [`gen-finding-codes: the ${label} codes and their descriptions differ.`]
-  if (missing.length > 0) lines.push(`  No description: ${missing.join(', ')}`)
+  const lines = [`gen-finding-codes: the ${label} codes and their list differ.`]
+  if (missing.length > 0) lines.push(`  Not listed: ${missing.join(', ')}`)
   if (extra.length > 0) lines.push(`  No such code: ${extra.join(', ')}`)
-  lines.push('  Update the tables in site/scripts/gen-finding-codes.mjs.')
+  lines.push(`  Update ${where}.`)
   throw new Error(lines.join('\n'))
 }
 
@@ -305,6 +328,13 @@ assertSameCodes(
   'Markdown',
   new Set(markdownSeverity.keys()),
   new Set(MARKDOWN_GROUPS.flatMap(({ codes }) => Object.keys(codes))),
+)
+// The config's check settings accept only known codes, so the CLI keeps their list.
+assertSameCodes(
+  'Markdown',
+  new Set(markdownSeverity.keys()),
+  new Set(CONTENT_FINDING_CODES),
+  'CONTENT_FINDING_CODES in packages/built-site/src/site-check.ts',
 )
 const unclear = [...markdownSeverity].filter(([, severities]) => severities.size !== 1)
 if (unclear.length > 0) {
@@ -364,12 +394,16 @@ from the codes in contentbit's source.
 | --- | --- |
 | \`error\` | \`check\` and \`validate\` exit 1. |
 | \`warning\` | \`check --strict\` and \`validate --strict-warnings\` exit 1. |
-| \`info\` | None. \`check\` prints it with the Markdown findings and leaves it out of the counts. |
+| \`info\` | None. \`check\` prints it and leaves it out of the counts. |
 
 \`check --strict-seo\` also exits 1 on the warnings of an SEO page type:
 ${strictSeoCodes.join(', ')}, and the \`CB_SEO_\` warnings.
 
-When a Markdown document changed after the build, every built-page finding at
+The severities below are the defaults. \`check.severity\` in \`contentbit.config.ts\`
+gives a code another one, and \`check.ignore\` ignores its findings on some pages
+or files. See [Ignore a finding](/docs/guides/check#ignore-a-finding-or-change-its-severity).
+
+When a Markdown document changed after the build, every built-page error at
 that document or on its page is a warning, since a rebuild may clear it.
 
 ## Built-page findings

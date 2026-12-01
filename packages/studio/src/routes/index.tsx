@@ -1,9 +1,18 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { AlertTriangle, ArrowRight, Bot, KeyRound, Link2Off, RefreshCw, Search } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowRight,
+  Bot,
+  KeyRound,
+  Link2Off,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import {
-  AgentGuidanceFindings,
+  FileFindings,
   Metric,
   NoBuild,
   Panel,
@@ -112,6 +121,12 @@ function SiteView() {
                     ? 'none'
                     : `${plural(built.markdownFiles, 'file')}, ${attached} with a built page`}
                 </dd>
+                {built.summary.ignored > 0 && (
+                  <>
+                    <dt className="text-muted-foreground">Ignored</dt>
+                    <dd>{`${plural(built.summary.ignored, 'finding')}, by check.severity and check.ignore`}</dd>
+                  </>
+                )}
               </dl>
               <div className="grid gap-px overflow-hidden rounded-sm border bg-border md:grid-cols-4">
                 <Metric label="pages" value={built.summary.pages} />
@@ -262,9 +277,15 @@ function SiteView() {
               </Panel>
             )}
 
+            {built.configFindings.length > 0 && (
+              <Panel title="Check settings" icon={<SlidersHorizontal className="size-4" />}>
+                <FileFindings root={built.root} findings={built.configFindings} />
+              </Panel>
+            )}
+
             {built.agentGuidanceFindings.length > 0 && (
               <Panel title="Agent guidance" icon={<Bot className="size-4" />}>
-                <AgentGuidanceFindings root={built.root} findings={built.agentGuidanceFindings} />
+                <FileFindings root={built.root} findings={built.agentGuidanceFindings} />
               </Panel>
             )}
 
