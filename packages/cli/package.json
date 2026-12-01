@@ -57,10 +57,10 @@
     "@contentbit/built-site": "workspace:*",
     "@contentbit/project": "workspace:*",
     "@contentbit/studio": "workspace:*",
-    "@types/node": "^25.9.12",
+    "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22.18"

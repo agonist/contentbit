@@ -41,7 +41,7 @@
     "@contentbit/studio": "workspace:*",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/mdx": "^2.0.14",
-    "@types/node": "^25.9.12",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "contentbit": "workspace:*",
     "serve": "^14.2.8",
