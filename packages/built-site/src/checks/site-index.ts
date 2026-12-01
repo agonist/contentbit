@@ -42,6 +42,8 @@ export interface SiteIndex {
 }
 
 const UNKNOWN_ORIGIN = 'https://site.invalid'
+/** The _redirects statuses that serve a page or send the reader to one. A 404 or 410 rule serves an error page. */
+const RESOLVING_STATUSES: ReadonlySet<number> = new Set([200, 301, 302, 303, 307, 308])
 const BROWSER_RENDERED_TEXT = 50
 
 /** A meta refresh page is a redirect, not browser-rendered. */
@@ -161,8 +163,8 @@ function anchorOf(hash: string): string | undefined {
 function redirectMatcher(redirects: Redirect[]): (path: PagePath) => boolean {
   const exact = new Set<string>()
   const patterns: RegExp[] = []
-  for (const { from } of redirects) {
-    if (!from.startsWith('/')) continue
+  for (const { from, status } of redirects) {
+    if (!from.startsWith('/') || !RESOLVING_STATUSES.has(status)) continue
     const route = routeKey(pagePath(from))
     if (route.includes('*') || route.includes('/:')) patterns.push(redirectPattern(route))
     else exact.add(route)
