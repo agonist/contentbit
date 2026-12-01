@@ -240,6 +240,38 @@ test('with links.routes, a finding that a Markdown source writes points at its f
   )
 })
 
+test('a layout link is one template finding, and the same link in each document points at its line, once', async () => {
+  const pages = ['a', 'b', 'c']
+  const root = await project({
+    'contentbit.config.mjs': `export default { content: 'content/*.md', links: { routes: { content: '/{path}/' } } }`,
+    'dist/index.html':
+      '<title>Home</title><meta name="description" content="Home."><link rel="canonical" href="https://example.com/"><h1>Home</h1>',
+    ...Object.fromEntries(
+      pages.flatMap((name) => [
+        [
+          `content/${name}.md`,
+          `---\ntitle: Page ${name}\n---\n\nSee the [pricing](/pricing/) page.\n`,
+        ],
+        [
+          `dist/${name}/index.html`,
+          `<title>Page ${name}</title><meta name="description" content="Page ${name}."><link rel="canonical" href="https://example.com/${name}/"><nav><a class="nav" href="/pricing/">Pricing</a></nav><main><h1>Page ${name}</h1><p>See the <a href="/pricing/">pricing</a> page.</p></main>`,
+        ],
+      ]),
+    ),
+  })
+
+  const { out } = await check(root)
+  const report = out.slice(out.indexOf('Built-page findings'), out.indexOf('  Errors'))
+  expect(report).toContain(
+    'error CB_LINK_PAGE_MISSING  nav a.nav on 3 pages: /a/ (/pricing/), /b/ (/pricing/) and /c/ (/pricing/)',
+  )
+  expect(report).toContain('error CB_LINK_PAGE_MISSING  3 findings on 3 pages')
+  for (const name of pages) {
+    expect(report.split(`content/${name}.md:5:19 `)).toHaveLength(2)
+  }
+  expect(out).toMatch(/Errors\s+4/)
+})
+
 const routedBlog = {
   'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { routes: { 'content/blog': '/blog/{slug}/' } }, site: { dateField: 'publishedOn' } }`,
   'content/blog/post.md': '---\nslug: post\ntitle: How to proof dough\n---\n\nText.\n',

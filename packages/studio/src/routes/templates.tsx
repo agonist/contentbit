@@ -93,7 +93,7 @@ function TemplateFinding({ finding }: { finding: SiteFinding }) {
           <span className={severityTone(finding.severity)}>{finding.severity}</span> {finding.code}
         </h2>
         <span className="text-xs text-muted-foreground">
-          {element !== undefined && <span className="mr-2 font-mono">{element}</span>}
+          <span className="mr-2 font-mono">{element}</span>
           on {plural(pages.length, 'page')}
         </span>
       </div>

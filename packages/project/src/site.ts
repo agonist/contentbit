@@ -12,11 +12,10 @@ import {
   type SeoProjectEvaluation,
 } from '@contentbit/core'
 import {
-  attributeToSources,
   checkSite,
   createSiteCheck,
-  groupTemplateFindings,
   inferOrigin,
+  locateFindings,
   readBuildFolder,
   siteSources,
   type BuiltSite,
@@ -139,7 +138,7 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   })
   const contentFindings = markdown ? notOwnedByBuiltPages(markdown.scan.findings, sources) : []
   const { hostRoutes } = linkOptions
-  const findings = attributeToSources(
+  const findings = locateFindings(
     checkSite(site, { origin: origin?.url, hostRoutes, sources, seo }),
     sources.pages,
   )
@@ -153,7 +152,7 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
     hostRoutes,
     documents,
     sources,
-    findings: groupTemplateFindings(findings),
+    findings,
     contentFindings,
   }
 }

@@ -7,10 +7,9 @@ import {
 import { expect, test } from 'vitest'
 
 import {
-  attributeToSources,
   checkSite,
   findContextPage,
-  groupTemplateFindings,
+  locateFindings,
   pageContext,
   pagePath,
   readRenderedPageFacts,
@@ -95,9 +94,7 @@ const documents = [
 function contextInput(overrides: Partial<ContextInput> = {}): ContextInput {
   const sources = siteSources(site, documents, { now: new Date('2026-11-29') })
   const origin = { url: 'https://bakery.example', source: 'config' as const }
-  const findings = groupTemplateFindings(
-    attributeToSources(checkSite(site, { origin: origin.url, sources }), sources.pages),
-  )
+  const findings = locateFindings(checkSite(site, { origin: origin.url, sources }), sources.pages)
   return {
     site,
     origin,

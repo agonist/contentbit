@@ -44,7 +44,7 @@ export const SEO_CONTRACT_CODES: ReadonlySet<SiteFindingCode> = new Set<SiteFind
 
 export type SiteFindingOrigin =
   | { kind: 'source'; file: string; line: number; column?: number; page: PagePath }
-  | { kind: 'template'; element?: FindingElement; pages: PagePath[] }
+  | { kind: 'template'; element: FindingElement; pages: PagePath[] }
   | { kind: 'page'; page: PagePath }
 
 export interface SiteFindingSubject {

@@ -386,7 +386,8 @@ may clear it.
 \`check\` and Studio read these from the build folder, and
 \`contentbit context <page>\` lists the ones of its page. A page finding that
 the same layout element gives on two or more pages is reported once, as a
-template finding, with every page it affects.
+template finding, with every page it affects. A finding with no element, such
+as a sitemap finding, is reported on each page.
 
 ${builtPageSections.join('\n\n')}
 

@@ -2,9 +2,8 @@ import { analyzeDocument, extractFrontmatter, readContentPageFacts } from '@cont
 import { expect, test } from 'vitest'
 
 import {
-  attributeToSources,
   checkSite,
-  groupTemplateFindings,
+  locateFindings,
   pagePath,
   siteFinding,
   type BuiltPage,
@@ -66,7 +65,7 @@ function sources(documents: Record<string, string>): Map<PagePath, SourceDocumen
 }
 
 const origins = (site: BuiltSite, documents: Record<string, string>) =>
-  attributeToSources(checkSite(site), sources(documents)).map(({ code, target, origin }) => ({
+  locateFindings(checkSite(site), sources(documents)).map(({ code, target, origin }) => ({
     code,
     target,
     origin,
@@ -164,27 +163,23 @@ test('a missing title or description is a source finding at line 1 when the fron
     origins(site, {
       '/a/': '---\ndescription: About A.\n---\n\nText.\n',
       '/b/': '---\ntitle: B\n---\n\nText.\n',
-    }).map(({ code, origin }) => [code, origin]),
+    }).map(({ code, origin }) => [code, origin.kind === 'template' ? origin.pages : origin]),
   ).toEqual([
-    ['CB_PAGE_CANONICAL_MISSING', { kind: 'page', page: '/a/' }],
-    ['CB_PAGE_DESCRIPTION_MISSING', { kind: 'page', page: '/a/' }],
+    ['CB_PAGE_CANONICAL_MISSING', ['/a/', '/b/', '/c/']],
+    ['CB_PAGE_DESCRIPTION_MISSING', ['/a/', '/c/']],
     ['CB_PAGE_TITLE_MISSING', { kind: 'source', file: '/site/content/a.md', line: 1, page: '/a/' }],
-    ['CB_PAGE_CANONICAL_MISSING', { kind: 'page', page: '/b/' }],
     [
       'CB_PAGE_DESCRIPTION_MISSING',
       { kind: 'source', file: '/site/content/b.md', line: 1, page: '/b/' },
     ],
-    ['CB_PAGE_TITLE_MISSING', { kind: 'page', page: '/b/' }],
-    ['CB_PAGE_CANONICAL_MISSING', { kind: 'page', page: '/c/' }],
-    ['CB_PAGE_DESCRIPTION_MISSING', { kind: 'page', page: '/c/' }],
-    ['CB_PAGE_TITLE_MISSING', { kind: 'page', page: '/c/' }],
+    ['CB_PAGE_TITLE_MISSING', ['/b/', '/c/']],
   ])
 })
 
 const noindex = { robots: { noindex: true, nofollow: false } }
 
 const located = (site: BuiltSite, documents: Record<string, string> = {}) =>
-  groupTemplateFindings(attributeToSources(checkSite(site), sources(documents)))
+  locateFindings(checkSite(site), sources(documents))
 
 const places = (findings: ReturnType<typeof located>) =>
   findings.map(({ code, element, origin }) =>
@@ -275,28 +270,17 @@ test('duplicate titles and descriptions never group: each finding already names 
   ])
 })
 
-test('findings without an element group by code alone', () => {
+test('a finding without an element never becomes a template finding', () => {
   const sitemap = (page: string) =>
     siteFinding(
       'CB_SITE_SITEMAP_URL_NOT_BUILT',
       { kind: 'page', page: pagePath(page) },
       `The sitemap lists ${page}, which is not built.`,
-      undefined,
-      { target: `https://example.com${page}` },
     )
 
-  expect(groupTemplateFindings([sitemap('/x/'), sitemap('/y/')])).toEqual([
-    {
-      code: 'CB_SITE_SITEMAP_URL_NOT_BUILT',
-      severity: 'error',
-      message:
-        'This finding comes up on 2 pages. On /x/: The sitemap lists /x/, which is not built.',
-      origin: { kind: 'template', pages: ['/x/', '/y/'] },
-      occurrences: [
-        { page: '/x/', target: 'https://example.com/x/' },
-        { page: '/y/', target: 'https://example.com/y/' },
-      ],
-    },
+  expect(locateFindings([sitemap('/x/'), sitemap('/y/')], new Map())).toEqual([
+    sitemap('/x/'),
+    sitemap('/y/'),
   ])
 })
 
@@ -315,5 +299,51 @@ test('a finding its source document writes is not grouped with the page findings
     'CB_LINK_PAGE_MISSING main a at /site/content/a.md:1',
     'CB_LINK_PAGE_MISSING main a at /site/content/b.md:1',
     'CB_LINK_PAGE_MISSING main a at /c/',
+  ])
+})
+
+test('a layout link is never a source finding, though the document writes the same href', () => {
+  const site = builtSite(
+    ['/a/', '/b/', '/c/'].map((path) =>
+      builtPage(path, {
+        links: [link('/pricing/', 'nav', 'a.nav'), link('/pricing/', 'main')],
+      }),
+    ),
+  )
+  const written = 'See the [pricing](/pricing/) page.\n'
+
+  expect(places(located(site, { '/a/': written, '/b/': written, '/c/': written }))).toEqual([
+    'CB_LINK_PAGE_MISSING nav a.nav on /a/ /b/ /c/',
+    'CB_LINK_PAGE_MISSING main a at /site/content/a.md:1',
+    'CB_LINK_PAGE_MISSING main a at /site/content/b.md:1',
+    'CB_LINK_PAGE_MISSING main a at /site/content/c.md:1',
+  ])
+})
+
+test('a link with a class in the content, which a component renders, stays on its page', () => {
+  const site = builtSite([
+    builtPage('/a/', { links: [link('/gone/', 'main', 'a.card'), link('/gone/', 'aside')] }),
+  ])
+
+  expect(places(located(site, { '/a/': 'Read [the old page](/gone/).\n' }))).toEqual([
+    'CB_LINK_PAGE_MISSING main a.card at /a/',
+    'CB_LINK_PAGE_MISSING aside a at /a/',
+  ])
+})
+
+test('an extra h1 that several pages repeat is a template finding; different ones stay on their page', () => {
+  const h1s = (...texts: string[]) =>
+    texts.map((text) => ({ level: 1 as const, text, body: '', words: 0 }))
+  const site = builtSite([
+    builtPage('/a/', { headings: h1s('A', 'Fond') }),
+    builtPage('/b/', { headings: h1s('B', 'Fond') }),
+    builtPage('/c/', { headings: h1s('C', 'Team') }),
+    builtPage('/d/', { headings: h1s('D', 'Prices') }),
+  ])
+
+  expect(places(located(site))).toEqual([
+    'CB_PAGE_H1_MULTIPLE h1 on /a/ /b/',
+    'CB_PAGE_H1_MULTIPLE h1 at /c/',
+    'CB_PAGE_H1_MULTIPLE h1 at /d/',
   ])
 })

@@ -69,7 +69,9 @@ concept earns a name, add it here.
   of those documents as warnings, since a rebuild may clear them.
 - **Template finding** — a finding caused by what a site's layout or shared
   components render rather than by a source document, reported once with every
-  built page it affects. _Avoid:_ layout error, global finding.
+  built page it affects. It always names the element; a finding with no
+  element, such as a sitemap finding, is never one. _Avoid:_ layout error,
+  global finding.
 - **Link placement** — where a link on a built page sits: `layout` inside the
   header, nav, aside or footer landmarks, an article's own header included,
   `content` anywhere else. An

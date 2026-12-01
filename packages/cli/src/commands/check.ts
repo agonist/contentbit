@@ -317,8 +317,7 @@ function formatTemplate(
     examples.length < 2
       ? examples.join('')
       : `${examples.slice(0, -1).join(', ')} and ${examples.at(-1)}`
-  const subject = element === undefined ? '' : `${shortElement(element)} `
-  return `${subject}on ${plural(pages.length, 'page')}: ${list}`
+  return `${shortElement(element)} on ${plural(pages.length, 'page')}: ${list}`
 }
 
 function shortElement(element: FindingElement): string {

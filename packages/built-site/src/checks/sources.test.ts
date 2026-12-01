@@ -2,8 +2,8 @@ import { analyzeDocument, extractFrontmatter, readContentPageFacts } from '@cont
 import { expect, test } from 'vitest'
 
 import {
-  attributeToSources,
   checkSite,
+  locateFindings,
   pagePath,
   siteSources,
   type BuiltPage,
@@ -67,7 +67,7 @@ function sourceFindings(
   sourceOptions: Partial<SiteSourceOptions> = {},
 ) {
   const sources = siteSources(site, documents, { now: NOW, ...sourceOptions })
-  return attributeToSources(checkSite(site, { ...options, sources }), sources.pages)
+  return locateFindings(checkSite(site, { ...options, sources }), sources.pages)
     .filter(({ code }) => SOURCE_CODES.test(code))
     .map(({ code, severity, target, element, origin }) => ({
       code,
