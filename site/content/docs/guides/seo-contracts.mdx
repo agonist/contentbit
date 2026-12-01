@@ -18,15 +18,15 @@ The examples on this page come from a small Astro blog: one hub post,
 Point `contentbit.config.ts` at the SEO config:
 
 ```ts
-import { defineContentConfig } from '@contentbit/core'
+import type { ContentbitConfigInput } from 'contentbit'
 
-export default defineContentConfig({
+export default {
   content: 'content/**/*.{md,mdx}',
   seo: './contentbit.seo.config.ts',
   links: {
     routes: { 'content/blog': '/blog/{path}' },
   },
-})
+} satisfies ContentbitConfigInput
 ```
 
 `contentbit init --seo` writes both files. With
@@ -39,9 +39,9 @@ Each entry in `pageTypes` is a contract. This config has two types, and gives
 the technique type to every file under `content/blog/`:
 
 ```ts
-import { defineSeoConfig } from '@contentbit/core'
+import type { SeoConfigInput } from 'contentbit'
 
-export default defineSeoConfig({
+export default {
   pageTypes: {
     guide: {
       requiredFrontmatter: ['title', 'description', 'keywords.primary'],
@@ -54,7 +54,7 @@ export default defineSeoConfig({
     },
   },
   pageDefaults: [{ pathPrefix: 'content/blog/', type: 'technique', intent: 'how-to' }],
-})
+} satisfies SeoConfigInput
 ```
 
 A page type can hold these fields:

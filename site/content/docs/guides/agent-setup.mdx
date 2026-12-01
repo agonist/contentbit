@@ -15,64 +15,46 @@ Change nothing yet. Find:
 - **The site's folder.** The folder with the site's `package.json` and build
   script. In a monorepo it is a subfolder, such as `apps/web/`. Run every
   command below from it.
-- **The framework,** from the dependencies in `package.json`.
-- **The package manager,** from the lockfile: `pnpm-lock.yaml`,
-  `package-lock.json`, `yarn.lock` or `bun.lock`. In a monorepo the lockfile
-  may sit at the repository root.
-- **The build command and its output folder.** Astro writes `dist`, Eleventy
-  `_site`, and Next.js writes `out` with `output: 'export'`. A site that
-  renders on a server and writes no static HTML gets only the Markdown checks.
-  Don't change how it builds. Say so in the report.
-- **The Markdown,** the folders that hold the `.md` and `.mdx` files of the
-  pages, such as `content/blog/` or `src/content/blog/`.
 - **GitHub,** whether `git remote -v` lists a github.com remote.
 
 ## 2. Run init
 
 ```bash
-npx contentbit@latest init -y --target markdown --ci github
+npx contentbit@latest init -y --ci github
 ```
 
-Run it with the package runner of the project's package manager: `pnpm dlx`,
-`yarn dlx`, `bunx` or `npx`. `init` then installs with that package manager,
-even when the lockfile sits at the root of a monorepo.
+`pnpm dlx`, `yarn dlx` and `bunx` work too: `init` installs with the package
+manager of the project's lockfile either way. Leave out `--ci github` when the
+repository is not on GitHub. If you are Claude Code, add `--claude` to install
+the `contentbit-author` and `contentbit-audit` skills.
 
-- `-y` takes the detected defaults without prompts.
-- `--target markdown` adds no React or Astro render components to the site.
-  Leave it out only when the person asked to render typed blocks.
-- `--ci github` writes `.github/workflows/contentbit.yml`. Leave it out when
-  the repository is not on GitHub.
-
-`init` installs `contentbit` and `@contentbit/studio` as dev dependencies, and
-`@contentbit/core`, `@contentbit/blocks` and `zod`, which its files import. It
-writes `contentbit.config.ts`, `blocks/registry.ts` for typed blocks,
-`contentbit-guide.md` and the `AGENTS.md` block, and adds the `content:check`,
-`content:context` and `studio` scripts. When it finds a build, it also writes
-the page routes that attach each Markdown file to its built page. It never
-overwrites a file. Keep what it writes.
+`init` installs `contentbit` as a dev dependency. It finds the site's Markdown
+and its build folder, and writes `contentbit.config.ts` with them, the
+`content:check` and `content:context` scripts, the `AGENTS.md` block, and the
+workflow. In a monorepo it writes the workflow at the repository root, set to
+run in the site's folder. When it finds a build, it also writes the page routes
+that attach each Markdown file to its built page. It never overwrites a file.
+Keep what it writes.
 
 Then act on its output:
 
-- **`created: content/example.md`.** `init` found no Markdown in `content/`
-  and added two examples. If the site's Markdown lives elsewhere, delete
-  `content/example.md` and `content/related.md`, and set `content` in
-  `contentbit.config.ts` to a glob of the site's Markdown, such as
-  `'src/content/**/*.{md,mdx}'`. If the site has no Markdown, delete them too.
-- **`skipped: .github/workflows/contentbit.yml, since GitHub reads workflows
-  only at the repository root`.** Write that file at the repository root
-  yourself: one `check` job on `ubuntu-latest`, run on pushes to `main` and on
-  pull requests, with `permissions: contents: read`,
-  `defaults.run.working-directory` set to the site's folder, and the steps
-  `init` printed.
-- **`skipped: .claude/skills`.** If you are Claude Code, run
-  `npx contentbit agents --claude` to install the `contentbit-author`
-  and `contentbit-audit` skills.
+- **`found Markdown:`** names the globs it wrote to `content`. If one holds
+  files that are not pages of the site, such as a folder of developer notes,
+  remove it from `content` in `contentbit.config.ts`.
+- **`renders this site on a server`.** The build writes no static HTML, so
+  `check` fails until the line's fix is made. Don't change how the site builds.
+  Say so in the report, and skip to step 7.
+- **`kept: contentbit.config.ts. Add what check needs to it`.** Add the fields
+  it prints to the config, merged with the ones it has.
+- **`kept script: content:check`.** Change the script to `contentbit check`.
+- **`skipped: .github/workflows/contentbit.yml already exists`.** Add the steps
+  it prints to that workflow's job.
 
 ## 3. Build the site
 
 Run the site's build script, such as `pnpm run build`. `check` reads the HTML
-it writes. If `check` later says it found no build folder, set `site.build` in
-`contentbit.config.ts` to the folder the build wrote.
+it writes. If `check` later says the build folder does not exist, set
+`site.build` in `contentbit.config.ts` to the folder the build wrote.
 
 ## 4. Attach every Markdown file to its page
 
@@ -88,9 +70,9 @@ npx contentbit adopt
 ```
 
 Copy `links.routes` from its suggested `contentbit.config.ts` into yours.
-Leave its suggested frontmatter repairs alone. Run `context` again. A file
-that still has no built page is a draft or a page the site does not publish:
-list it in the report.
+Leave its suggested frontmatter alone. Run `context` again. A file that still
+has no built page is a draft or a page the site does not publish: list it in
+the report.
 
 ## 5. Check, and fix only what is safe
 
@@ -106,7 +88,7 @@ it ranks for:
 
 | Finding | Fix | Why it is safe |
 | --- | --- | --- |
-| `CB_LINK_ANCHOR_MISSING` | When the target page has one id for the same section, such as `#preshape` for `#pre-shape`, point the link at it. `npx contentbit context <page>` lists the page's ids. | The link still reaches the section the author meant. |
+| `CB_LINK_ANCHOR_MISSING` | When the target page has one id for the same section, such as `#preshape` for `#pre-shape`, point the link at it. The outline in `npx contentbit context <page>` gives each heading's id, as in `h2 Preshape #preshape`. | The link still reaches the section the author meant. |
 | `CB_PAGE_STRUCTURED_DATA_INVALID` | Fix the JSON syntax of the JSON-LD block, such as a trailing comma, without changing a value. | Search engines skip a block that does not parse. The fix lets them read what the author wrote. |
 | `CB_SKILL_DRIFT` | Run `npx contentbit agents`. | It refreshes contentbit's own skill files. |
 | Markdown changed after the build | Rebuild the site and check again. | No source file changes. |
@@ -123,12 +105,9 @@ After your fixes, build and check again.
 ## 6. Leave the agent guidance in place
 
 Make sure `AGENTS.md` holds the block between `<!-- contentbit:start -->` and
-`<!-- contentbit:end -->`. If it doesn't, run `npx contentbit agents`.
-From now on, an agent working on this site uses:
-
-- `npx contentbit context <page>` before it edits a page, and
-  `npx contentbit context` for the whole site.
-- `npx contentbit check` after it builds the site.
+`<!-- contentbit:end -->`. If it doesn't, run `npx contentbit agents`. It tells
+the next agent to read a page's context before it edits the page, and to check
+the site after it builds it.
 
 ## 7. Report
 
