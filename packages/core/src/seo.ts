@@ -204,7 +204,7 @@ export function evaluateSeoProject(input: EvaluateSeoProjectInput): SeoProjectEv
   return {
     schemaVersion: SEO_RESULT_SCHEMA_VERSION,
     pages,
-    findings: findings.sort(compareSeoFindings),
+    findings: findings.toSorted(compareSeoFindings),
     config: parsed.config,
   }
 }
@@ -344,7 +344,7 @@ function normalizeSeoPages(
   }
 
   const unclaimed = [...plannedById.values()].filter((page) => !claimed.has(page))
-  return [...existing, ...unclaimed].sort((a, b) => a.id.localeCompare(b.id))
+  return [...existing, ...unclaimed].toSorted((a, b) => a.id.localeCompare(b.id))
 }
 
 function duplicatePageIdFindings(pages: SeoPage[]): SeoFinding[] {

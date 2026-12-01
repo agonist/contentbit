@@ -162,7 +162,7 @@ test('stray close fence is a warning and literal text', () => {
 test('multiple errors are all reported (recovery)', () => {
   const src = [':::callout{bad="x', 'body', ':::', ':::steps', '1. one'].join('\n')
   const { diagnostics } = parseDocument(src)
-  const codes = diagnostics.map((d) => d.code).sort()
+  const codes = diagnostics.map((d) => d.code).toSorted()
   expect(codes).toEqual(['CB_PROPS_SYNTAX', 'CB_UNCLOSED_BLOCK'])
 })
 

@@ -31,7 +31,7 @@ export async function readBuildFolder(root: string): Promise<BuiltSite> {
     readOptional(join(buildRoot, 'robots.txt')),
     readOptional(join(buildRoot, '_redirects')),
   ])
-  const files = found.map(({ file }) => file).sort()
+  const files = found.map(({ file }) => file).toSorted()
   const pageFiles = found.filter(({ page }) => page).map(({ file }) => file)
   const [pages, sitemap, builtAtMs] = await Promise.all([
     mapConcurrently(pageFiles, READ_CONCURRENCY, async (file): Promise<BuiltPage> => {

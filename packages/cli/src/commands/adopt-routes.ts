@@ -106,7 +106,7 @@ function localeOptions(
   const unprefixed = [...new Set(files.map(({ facts }) => facts.locale))]
     .filter((locale): locale is string => locale !== undefined && !segments.has(locale))
     .filter((locale) => defaultLocale === undefined || locale === defaultLocale)
-    .sort()
+    .toSorted()
   return [
     { defaultLocale },
     ...unprefixed.map((locale) => ({ defaultLocale: locale, prefixDefaultLocale: false })),
@@ -222,7 +222,7 @@ function candidatePatterns(dir: string, files: RouteFile[], inference: Inference
       }
     }
   }
-  return [...patterns].sort(byPreference)
+  return [...patterns].toSorted(byPreference)
 }
 
 function byPreference(a: string, b: string): number {
@@ -269,9 +269,9 @@ function coverage(
 ): PageRouteProposal {
   const fromRoot = (path: string) => relative(root, path).split(sep).join('/') || '.'
   const attached = ownLanguageAttached(plan.routes, tree.allFiles, inference)
-  const dirs = Object.keys(plan.routes).sort()
+  const dirs = Object.keys(plan.routes).toSorted()
   const ownRoute = (file: string) =>
-    dirs.filter((dir) => file.startsWith(`${dir}/`)).sort((a, b) => b.length - a.length)[0]
+    dirs.filter((dir) => file.startsWith(`${dir}/`)).toSorted((a, b) => b.length - a.length)[0]
   const routes = dirs.map((dir): ProposedRoute => {
     const own = tree.allFiles.filter(({ file }) => ownRoute(file) === dir)
     const missing = own.filter(({ file }) => !attached.has(file))
@@ -316,7 +316,7 @@ function contentDir(path: string, files: RouteFile[]): ContentDir {
   }
   const children = [...groupBy(files, (file) => childOf(file) ?? '')]
     .filter(([child]) => child !== '')
-    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .toSorted(([a], [b]) => (a < b ? -1 : 1))
     .map(([child, childFiles]) => contentDir(child, childFiles))
   return {
     path,

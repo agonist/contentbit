@@ -62,7 +62,7 @@ test('skips files without a slug', () => {
 })
 
 function codes(rows: { diagnostic: { code: string } }[]): string[] {
-  return rows.map((r) => r.diagnostic.code).sort()
+  return rows.map((r) => r.diagnostic.code).toSorted()
 }
 
 test('errors on a dangling linksTo with a did-you-mean hint', () => {

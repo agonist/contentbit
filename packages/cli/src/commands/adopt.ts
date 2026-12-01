@@ -284,8 +284,8 @@ function coverageByKey(frontmatters: Record<string, unknown>[]): AdoptionReport[
     coverage.set(key, locales)
   }
   return [...coverage]
-    .map(([key, locales]) => ({ key, locales: [...locales].sort() }))
-    .sort((a, b) => a.key.localeCompare(b.key))
+    .map(([key, locales]) => ({ key, locales: [...locales].toSorted() }))
+    .toSorted((a, b) => a.key.localeCompare(b.key))
 }
 
 function valuesForField(frontmatters: Record<string, unknown>[], field: string): string[] {
@@ -293,7 +293,7 @@ function valuesForField(frontmatters: Record<string, unknown>[], field: string):
     ...new Set(
       frontmatters.map((fm) => stringValue(fm[field])).filter((value) => value !== undefined),
     ),
-  ].sort()
+  ].toSorted()
 }
 
 function inferContracts(files: ContentProjectFileScan[], pageTypes: string[]): ContractProposal[] {
@@ -318,7 +318,7 @@ function inferContracts(files: ContentProjectFileScan[], pageTypes: string[]): C
         ? []
         : [...sectionSets[0]]
             .filter((section) => sectionSets.every((set) => set.has(section)))
-            .sort()
+            .toSorted()
     return { type, files: members.length, requiredFrontmatter, requiredSections }
   })
 }

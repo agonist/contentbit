@@ -42,7 +42,7 @@ export async function resolveContentFiles(
   }
   const files = (
     await glob(positionals, { absolute: true, cwd: options.cwd, ignore: ['**/node_modules/**'] })
-  ).sort()
+  ).toSorted()
   if (files.length === 0) {
     if (options.allowEmpty) return []
     throw new ProjectLoadError(2, `${cmd}: no files matched ${positionals.join(' ')}`)

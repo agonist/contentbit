@@ -432,7 +432,7 @@ Useful overview text.
   )
 
   expect(scan.seo?.pages).toHaveLength(2)
-  expect(scan.seo?.pages.map((page) => page.id).sort()).toEqual([
+  expect(scan.seo?.pages.map((page) => page.id).toSorted()).toEqual([
     'blog/cooking-oil-smoke-points:en',
     'blog/cooking-oil-smoke-points:fr',
   ])

@@ -84,7 +84,7 @@ function Dashboard() {
           (search.status === 'all' || file.status === search.status) && haystack.includes(query)
         )
       })
-      .sort((a, b) => compareFiles(a, b, search.sort, search.dir))
+      .toSorted((a, b) => compareFiles(a, b, search.sort, search.dir))
   }, [project, search.dir, search.q, search.sort, search.status])
 
   function setSearch(next: Partial<DashboardSearch>) {

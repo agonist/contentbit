@@ -27,7 +27,7 @@ const CHECKS: Array<(index: SiteIndex) => SiteFinding[]> = [
 
 export function checkSite(site: BuiltSite, options: SiteIndexOptions = {}): SiteFinding[] {
   const index = createSiteIndex(site, options)
-  return CHECKS.flatMap((check) => check(index)).sort(
+  return CHECKS.flatMap((check) => check(index)).toSorted(
     (a, b) => compare(findingPage(a), findingPage(b)) || compare(a.code, b.code),
   )
 }

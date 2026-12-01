@@ -96,7 +96,7 @@ test('childBlocks validates allowed names and child count', () => {
   const { report: r2, diags: d2 } = collect()
   const bad = firstBlock(':::tabs\n::oops{title="A"}\nx\n:::')
   childBlocks({ allowed: ['tab'], minChildren: 2 }).parse(bad, r2)
-  const codes = d2.map((d) => d.code).sort()
+  const codes = d2.map((d) => d.code).toSorted()
   expect(codes).toEqual(['CB_CHILD_COUNT', 'CB_CHILD_NOT_ALLOWED'])
 })
 

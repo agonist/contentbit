@@ -383,7 +383,7 @@ function declaredKeywords(input: ContextInput): SiteContext['keywords'] {
       })
     }
   }
-  return [...byKeyword.values()].sort(
+  return [...byKeyword.values()].toSorted(
     (a, b) =>
       b.pages.length - a.pages.length ||
       compare(a.keyword, b.keyword) ||

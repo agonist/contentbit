@@ -27,7 +27,7 @@ export function contentPageUrlResolver(
       }
       return { dir: normalizePath(dir).replace(/\/$/, ''), url }
     })
-    .sort((a, b) => b.dir.length - a.dir.length)
+    .toSorted((a, b) => b.dir.length - a.dir.length)
 
   return (path, facts) => {
     const file = normalizePath(path)
