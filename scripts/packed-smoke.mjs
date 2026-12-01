@@ -84,7 +84,7 @@ async function cli(dir, args, env) {
 }
 
 // pnpm add resolves explicit package versions before applying file overrides.
-// Serve real candidate metadata so init can install an unpublished RC. Other
+// Serve real candidate metadata so init can install an unpublished prerelease. Other
 // packages still come from npm; nothing is published by this test registry.
 async function candidateRegistry() {
   const server = createServer((request, response) => {
@@ -96,7 +96,7 @@ async function candidateRegistry() {
       response.end(
         JSON.stringify({
           name: path,
-          'dist-tags': { latest: artifact.version, rc: artifact.version },
+          'dist-tags': { latest: artifact.version, next: artifact.version },
           versions: {
             [artifact.version]: {
               ...artifact.manifest,
