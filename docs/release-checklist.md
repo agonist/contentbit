@@ -118,9 +118,8 @@ Promote the last prerelease when it passes all release gates, fresh npm and
 pnpm installs from `next` work, and the release-blocking regressions are
 fixed. Before you do:
 
-- Write the 2.0.0 entry of `site/content/docs/changelog.mdx`.
-- Confirm that the compatibility page and the upgrade guide describe the final
-  prerelease.
+- Confirm that the 2.0.0 entry of `site/content/docs/changelog.mdx`, the
+  compatibility page and the upgrade guide describe the final prerelease.
 
 Then:
 
