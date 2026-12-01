@@ -1,8 +1,6 @@
 import {
-  compareContentProjectFindings,
   createSeoBrief,
   readContentPageFacts,
-  type ContentProjectFinding,
   type ContentProjectScan,
   type DocumentStats,
   type SeoPage,
@@ -128,9 +126,28 @@ async function scanContext(options: StudioOptions): Promise<ScanContext> {
   const loaded = await loadSiteOrJoinInFlight(options)
   const files = loaded.markdown?.files ?? []
   const scan = loaded.markdown?.scan
-  const findings = loaded.contentFindings
-    .map((finding) => findingFromProjectFinding(finding, cwd))
-    .sort(compareFindings)
+  const findings = [
+    ...(loaded.findings ?? []).flatMap(({ severity, code, message, hint, origin }) =>
+      origin.kind === 'source'
+        ? [
+            studioFinding(
+              {
+                severity,
+                source: 'page',
+                code,
+                file: origin.file,
+                line: origin.line,
+                column: origin.column,
+                message,
+                hint,
+              },
+              cwd,
+            ),
+          ]
+        : [],
+    ),
+    ...loaded.contentFindings.map((finding) => studioFinding(finding, cwd)),
+  ]
   const summaries = (scan?.files ?? []).map((file) =>
     fileSummary(
       file.path,
@@ -151,7 +168,7 @@ async function scanContext(options: StudioOptions): Promise<ScanContext> {
   }
 }
 
-function findingFromProjectFinding(finding: ContentProjectFinding, cwd: string): StudioFinding {
+function studioFinding(finding: Omit<StudioFinding, 'relativePath'>, cwd: string): StudioFinding {
   return {
     severity: finding.severity,
     source: finding.source,
@@ -233,16 +250,6 @@ function findAllowedFile(context: ScanContext, cwd: string, requestedPath: strin
     context.files.find(
       (file) => file === requestedPath || relativePath(cwd, file) === requestedPath,
     ) ?? null
-  )
-}
-
-function compareFindings(a: StudioFinding, b: StudioFinding): number {
-  return (
-    compareContentProjectFindings(a, b) ||
-    a.relativePath.localeCompare(b.relativePath) ||
-    (a.line ?? 0) - (b.line ?? 0) ||
-    (a.column ?? 0) - (b.column ?? 0) ||
-    a.code.localeCompare(b.code)
   )
 }
 

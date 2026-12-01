@@ -8,7 +8,8 @@ import type { BlockComponent } from '@contentbit/react'
 
 export type StudioSeverity = 'error' | 'warning' | 'info'
 export type StudioStatus = 'error' | 'warning' | 'suggestion' | 'healthy'
-export type StudioFindingSource = 'validation' | 'links' | 'stats' | 'integrity' | 'seo'
+/** `page` marks a built-page finding that check puts at a line of a Markdown file. */
+export type StudioFindingSource = 'validation' | 'links' | 'stats' | 'integrity' | 'seo' | 'page'
 
 export type AgentGuidanceFinding = Omit<ContentProjectFinding, 'source'> & { source: 'agents' }
 
@@ -87,6 +88,7 @@ export interface StudioDocument {
   source: string
   frontmatter: Record<string, unknown>
   stats: DocumentStats
+  /** The findings check puts at this file: its built-page findings, then its Markdown findings. */
   findings: StudioFinding[]
   seoBrief?: SeoBrief
   previewHtml: string
