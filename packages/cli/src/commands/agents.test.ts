@@ -77,6 +77,16 @@ test('a project that defines blocks gets one line that sends the agent to its bl
   expect(audit).not.toContain('contentbit-guide')
 })
 
+test('a second run changes no file and says so', async () => {
+  const { dir, agentsMd } = await guidance({ 'package.json': scripts })
+
+  const io = fakeIo()
+  expect(await run(['agents', '--cwd', dir], io)).toBe(0)
+
+  expect(io.out.join('\n')).toContain('unchanged: AGENTS.md (contentbit block)')
+  expect(await readFile(join(dir, 'AGENTS.md'), 'utf8')).toBe(agentsMd)
+})
+
 test('without the scripts, the guidance runs the installed CLI through the package manager', async () => {
   const { agentsMd } = await guidance({ 'package.json': '{}', 'package-lock.json': '{}' })
   expect(agentsMd).toContain('Run `npx contentbit check`.')

@@ -166,7 +166,6 @@ test('adopt proposes a {path} route for a docs site', async () => {
 export default {
   content: 'content/**/*.{md,mdx}',
   links: {
-    resolve: 'global-slug',
     routes: {
       'content/docs': '/docs/{path}',
     },

@@ -357,7 +357,10 @@ function contentbitConfigProposal(
 ): string {
   return configFile([
     ...contentConfig(globs),
-    ...linksConfig({ resolve: linkResolve, ...pageRoutes }),
+    ...linksConfig({
+      resolve: linkResolve === 'global-slug' ? undefined : linkResolve,
+      ...pageRoutes,
+    }),
     ...(build === undefined ? [] : siteBuildConfig(build)),
   ])
 }
