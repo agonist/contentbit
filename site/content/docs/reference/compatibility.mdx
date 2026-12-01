@@ -4,8 +4,9 @@ description: The compatibility promise for packages, configuration, diagnostics,
 ---
 
 This policy took effect with Contentbit 1.0.0, and 2.0 is a major release
-under it. A `schemaVersion` ending in `.v1` identifies a data format, not the
-package's release version, so the 2.0 outputs carry `.v1` identifiers.
+under it. A `schemaVersion` suffix such as `.v1` is the version of a data
+format, not of the package. A format keeps its suffix until it changes
+incompatibly, as the SEO brief and the adoption report did in 2.0.
 
 ## Public interfaces
 
@@ -57,7 +58,9 @@ same release version.
 In 2.0, `contentbit check` replaces `doctor`, and `contentbit context` replaces
 `links`, `stats`, `snapshot`, and `brief`. `@contentbit/core` no longer reports
 three Markdown diagnostics that `check` now reports from the built pages, and no
-longer exports the link index functions. For a Markdown file with a built page,
+longer exports the link index functions. `@contentbit/studio` no longer exports
+`scanGraph` or `StudioGraph`, and `startStudio` takes `loadSeo` in place of
+`seoConfig` and `seoConfigPath`. For a Markdown file with a built page,
 the SEO link minimums report `CB_PAGE_` codes in place of the `CB_SEO_` codes.
 `content` is optional in the Contentbit config, which gains a `site` section.
 [Upgrade from 1.x](/docs/guides/upgrade) lists each change and its migration.
@@ -102,7 +105,7 @@ These outputs carry an explicit format identifier:
 | `contentbit check --json` | `contentbit.site-check.v1` |
 | `contentbit context <target> --json` | `contentbit.page-context.v1` |
 | `contentbit context --json` | `contentbit.site-context.v1` |
-| `contentbit adopt --json` | `contentbit.adoption.v1` |
+| `contentbit adopt --json` | `contentbit.adoption.v2` |
 | Core SEO brief, the `contract` of a page context | `contentbit.seo.brief.v2` |
 | Core SEO evaluation | `contentbit.seo.v1` |
 

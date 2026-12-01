@@ -54,6 +54,9 @@ contentbit <command> [options]
 | `docs` | Print generated human block docs. |
 | `agents` | Install or refresh coding-agent guidance. |
 
+When the reader of its output stops early, as in `contentbit init | head -4`,
+a command stops too. It prints nothing more and exits 141, as a Unix tool does.
+
 ## init
 
 Set a project up for `check` and `context`: the config, the scripts, the agent
@@ -148,7 +151,7 @@ It needs a build folder, Markdown files, or both.
 With an SEO config, `check` holds each page to its page type. For a Markdown
 file with a built page, `requiredLinksTo`, `minOutgoingLinks`, and
 `minIncomingLinks` count content links between built pages, not links in the
-header, nav, aside, or footer, and report `CB_PAGE_LINK_REQUIRED`,
+header, nav, aside, or footer landmarks, and report `CB_PAGE_LINK_REQUIRED`,
 `CB_PAGE_OUTGOING_LINKS_MIN`, and `CB_PAGE_INCOMING_LINKS_MIN`. Links are
 checked on the built pages only, so `check` reports no finding about
 frontmatter `linksTo`.
@@ -266,7 +269,7 @@ baseline before enforcing it. See [Adopt an existing content library](/docs/guid
 | `--build <folder>` | Read this build folder instead of `site.build` or a detected one. |
 | `--registry <module>` | Load custom block definitions while scanning. |
 | `--no-generic-blocks` | Do not load the generic block pack first. |
-| `--json` | Print stable machine-readable JSON. |
+| `--json` | Print one `contentbit.adoption.v2` report, with paths relative to the project root. |
 
 ## studio
 

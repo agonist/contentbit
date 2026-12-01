@@ -47,8 +47,10 @@ the packages share one version and must match.
   and `CB_IMAGE_ALT_MISSING`.
 - The SEO config's `requiredLinksTo`, `minOutgoingLinks` and
   `minIncomingLinks` count content links between built pages. A link in the
-  header, nav, aside or footer does not count, and neither does a frontmatter
-  `linksTo` that the page does not render. `CB_PAGE_LINK_REQUIRED`,
+  page's header, nav, aside or footer landmarks does not count, and neither
+  does a frontmatter `linksTo` that the page does not render. A `header` or
+  `footer` inside `main`, an `article` or a `section` is content, so its links
+  count. `CB_PAGE_LINK_REQUIRED`,
   `CB_PAGE_OUTGOING_LINKS_MIN` and `CB_PAGE_INCOMING_LINKS_MIN` replace
   `CB_SEO_LINK_REQUIRED`, `CB_SEO_OUTGOING_LINKS_MIN` and
   `CB_SEO_INCOMING_LINKS_MIN`, and a Markdown file with no built page gets none
@@ -103,7 +105,9 @@ in the config, but `validate` still needs it or explicit globs.
   Remove the scripts that run removed commands.
 - `adopt` has no `--dry-run`, which did nothing, since `adopt` changes no file.
   It proposes a frontmatter `title` only where one is missing, and no `slug`.
-  In `--json`, proposal paths are relative to the project root.
+  `adopt --json` prints a `contentbit.adoption.v2`, where 1.x printed a
+  `contentbit.adoption.v1`. Its finding and proposal paths are relative to the
+  project root, and it has no `dryRun` field.
 - The agent guidance that 1.x installed tells agents to run removed commands.
   Run `contentbit agents` to replace it. `check` warns with `CB_SKILL_DRIFT`
   while an installed skill is older than version 10.
