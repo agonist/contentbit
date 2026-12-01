@@ -109,14 +109,14 @@ test('a title or description the page does not render is a finding on its frontm
     {
       code: 'CB_PAGE_DESCRIPTION_MISMATCH',
       severity: 'warning',
-      target: 'Proof it cold.',
+      target: 'All about bread.',
       element: 'meta[name=description]',
       at: '/site/content/post.md:4',
     },
     {
       code: 'CB_PAGE_TITLE_MISMATCH',
       severity: 'warning',
-      target: 'How to proof dough',
+      target: 'Bread basics | Fond',
       element: 'title',
       at: '/site/content/post.md:3',
     },
@@ -131,7 +131,7 @@ test('a mismatch the frontmatter writes with YAML escapes points at line 1', () 
     {
       code: 'CB_PAGE_TITLE_MISMATCH',
       severity: 'warning',
-      target: 'Say "rise"',
+      target: 'Bread basics',
       element: 'title',
       at: '/site/content/post.md:1',
     },
@@ -230,6 +230,6 @@ test('a document that changed after the build gets warnings that say to rebuild'
   ).toEqual([
     { code: 'CB_SITE_SOURCE_NOT_BUILT', severity: 'warning', target: '/new/', rebuild: true },
     { code: 'CB_SITE_SOURCE_NOT_BUILT', severity: 'error', target: '/old/', rebuild: false },
-    { code: 'CB_PAGE_TITLE_MISMATCH', severity: 'warning', target: 'New title', rebuild: true },
+    { code: 'CB_PAGE_TITLE_MISMATCH', severity: 'warning', target: 'Old title', rebuild: true },
   ])
 })

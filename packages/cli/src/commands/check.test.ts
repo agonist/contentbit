@@ -311,7 +311,7 @@ test('with links.routes, check compares each source document with its built page
       message:
         'The page\'s title "Bread basics | Example" does not contain the title "How to proof dough" from its source document.',
       hint: expect.any(String),
-      target: 'How to proof dough',
+      target: 'Bread basics | Example',
       element: 'title',
       origin: {
         kind: 'source',

@@ -6,6 +6,7 @@ import {
   locateFindings,
   pagePath,
   siteFinding,
+  siteSources,
   type BuiltPage,
   type BuiltSite,
   type Landmark,
@@ -345,5 +346,23 @@ test('an extra h1 that several pages repeat is a template finding; different one
     'CB_PAGE_H1_MULTIPLE h1 on /a/ /b/',
     'CB_PAGE_H1_MULTIPLE h1 at /c/',
     'CB_PAGE_H1_MULTIPLE h1 at /d/',
+  ])
+})
+
+test('a title the layout renders in place of each document title is one template finding, which its duplicates leave to it', () => {
+  const site = builtSite([
+    builtPage('/', { title: 'My Site' }),
+    builtPage('/a/', { title: 'My Site' }),
+    builtPage('/b/', { title: 'My Site' }),
+    builtPage('/c/', { title: 'Bread | My Site' }),
+  ])
+  const titled = (title: string) => `---\ntitle: ${title}\n---\n\nText.\n`
+  const documents = sources({ '/a/': titled('A'), '/b/': titled('B'), '/c/': titled('C') })
+  const joined = siteSources(site, [...documents.values()], { now: new Date() })
+
+  expect(places(locateFindings(checkSite(site, { sources: joined }), joined.pages))).toEqual([
+    'CB_PAGE_TITLE_DUPLICATE title at /',
+    'CB_PAGE_TITLE_MISMATCH title on /a/ /b/',
+    'CB_PAGE_TITLE_MISMATCH title at /site/content/c.md:2',
   ])
 })

@@ -75,7 +75,7 @@ function mismatches(page: BuiltPage, document: SourceDocument, stale: boolean): 
       { kind: 'page', page: page.path },
       `The page's ${label} "${rendered}" does not contain the ${fact} "${written}" from its source document.${stale ? CHANGED_AFTER_BUILD : ''}`,
       `Render the frontmatter ${fact} in the ${tag}, or change the frontmatter to the ${fact} the page shows.`,
-      { target: written, element, ...(stale && STALE_SEVERITY) },
+      { target: rendered, element, ...(stale && STALE_SEVERITY) },
     )
   })
 }

@@ -10,16 +10,26 @@ import {
 import { LAYOUT_LANDMARKS, type PagePath } from './model.js'
 import type { SourceDocument } from './sources.js'
 
-const FRONTMATTER_FACTS: Partial<Record<SiteFindingCode, 'title' | 'description'>> = {
+type Fact = 'title' | 'description'
+
+const MISSING_FACTS: Partial<Record<SiteFindingCode, Fact>> = {
   CB_PAGE_TITLE_MISSING: 'title',
   CB_PAGE_DESCRIPTION_MISSING: 'description',
 }
 
-// The frontmatter writes the target of these findings, even where its YAML escapes or folds it.
-const WRITTEN_IN_FRONTMATTER = new Set<SiteFindingCode>([
-  'CB_PAGE_TITLE_MISMATCH',
-  'CB_PAGE_DESCRIPTION_MISMATCH',
-])
+// A mismatch's target is the value the page renders. The frontmatter writes the other one, even
+// where its YAML escapes or folds it, so a mismatch the layout does not repeat points there.
+const MISMATCHED_FACTS: Partial<Record<SiteFindingCode, Fact>> = {
+  CB_PAGE_TITLE_MISMATCH: 'title',
+  CB_PAGE_DESCRIPTION_MISMATCH: 'description',
+}
+
+// A layout that renders one title on pages whose documents each write their own also makes
+// those pages share it: the template finding of the mismatch is the duplicate's cause.
+const EXPLAINED_DUPLICATES: Partial<Record<SiteFindingCode, SiteFindingCode>> = {
+  CB_PAGE_TITLE_MISMATCH: 'CB_PAGE_TITLE_DUPLICATE',
+  CB_PAGE_DESCRIPTION_MISMATCH: 'CB_PAGE_DESCRIPTION_DUPLICATE',
+}
 
 // Besides a link or image in the page content, a source document writes these in its frontmatter.
 const FRONTMATTER_SUBJECTS = new Set<FindingElement>([
@@ -36,8 +46,12 @@ const NEVER_GROUPED = new Set<SiteFindingCode>([
   ...SEO_CONTRACT_CODES,
 ])
 
-// One extra h1 that several pages repeat comes from the layout; different ones are each page's own.
-const GROUPED_BY_TARGET = new Set<SiteFindingCode>(['CB_PAGE_H1_MULTIPLE'])
+// One value that several pages repeat comes from the layout; different ones are each page's own.
+const GROUPED_BY_TARGET = new Set<SiteFindingCode>([
+  'CB_PAGE_H1_MULTIPLE',
+  'CB_PAGE_TITLE_MISMATCH',
+  'CB_PAGE_DESCRIPTION_MISMATCH',
+])
 
 const VALUE_EDGE = /[\s"'`()<>[\]{},]/
 
@@ -45,9 +59,9 @@ type TemplateMember = SiteFinding & { origin: { kind: 'page' }; element: Finding
 
 /**
  * Gives each page finding the place to fix it. Page findings that no source document writes
- * group first: those that one element gives on two or more pages become one template finding.
- * A finding left that its source document writes then points at that line, and the rest stay
- * on their page. A source document writes only what Markdown can render: a link or image in
+ * group first: those that one element gives on two or more pages become one template finding,
+ * and so does a mismatch whose rendered value the layout repeats. A finding left that its
+ * source document writes then points at that line, and the rest stay on their page. A source document writes only what Markdown can render: a link or image in
  * the page content, a heading, or a frontmatter fact. A finding with no element never groups.
  */
 export function locateFindings(
@@ -63,7 +77,7 @@ export function locateFindings(
     const location = source && sourceLocation(finding, source)
     if (source && location) {
       written.set(finding, { kind: 'source', file: source.file, ...location, page })
-      continue
+      if (!MISMATCHED_FACTS[finding.code]) continue
     }
     const key = groupKey(finding)
     if (key === undefined) continue
@@ -75,18 +89,25 @@ export function locateFindings(
 
   const templates = new Map<SiteFinding, SiteFinding>()
   const grouped = new Set<SiteFinding>()
+  const explained = new Set<string>()
   for (const group of groups.values()) {
     const pages = [...new Set(group.map(({ origin }) => origin.page))]
     if (pages.length < 2) continue
     templates.set(group[0], templateFinding(group, pages))
-    for (const member of group) grouped.add(member)
+    for (const member of group) {
+      grouped.add(member)
+      const duplicate = EXPLAINED_DUPLICATES[member.code]
+      if (duplicate) explained.add(`${duplicate} ${member.origin.page} ${member.target}`)
+    }
   }
   return findings.flatMap((finding) => {
     const template = templates.get(finding)
     if (template) return template
     if (grouped.has(finding)) return []
-    const origin = written.get(finding)
-    return origin ? { ...finding, origin } : finding
+    const { code, origin, target } = finding
+    if (origin.kind !== 'template' && explained.has(`${code} ${origin.page} ${target}`)) return []
+    const source = written.get(finding)
+    return source ? { ...finding, origin: source } : finding
   })
 }
 
@@ -94,15 +115,24 @@ function sourceLocation(
   { code, element, target }: SiteFinding,
   { text, facts, outline }: SourceDocument,
 ): { line: number; column?: number } | undefined {
-  const fact = FRONTMATTER_FACTS[code]
-  if (fact) return facts[fact] ? undefined : { line: 1 }
+  const missing = MISSING_FACTS[code]
+  if (missing) return facts[missing] ? undefined : { line: 1 }
+  const mismatched = MISMATCHED_FACTS[code]
+  if (mismatched) return textLocation(text, facts[mismatched]) ?? { line: 1 }
   if (code === 'CB_PAGE_H1_MULTIPLE') {
     const heading = outline.find((entry) => entry.level === 1 && entry.text === target)
     return heading && { line: heading.line }
   }
   if (element === undefined || !markdownWrites(element)) return undefined
-  const index = target ? indexOfWholeValue(text, target) : -1
-  if (index === -1) return WRITTEN_IN_FRONTMATTER.has(code) ? { line: 1 } : undefined
+  return textLocation(text, target)
+}
+
+function textLocation(
+  text: string,
+  value: string | undefined,
+): { line: number; column: number } | undefined {
+  const index = value ? indexOfWholeValue(text, value) : -1
+  if (index === -1) return undefined
   const before = text.slice(0, index)
   return { line: before.split('\n').length, column: index - before.lastIndexOf('\n') }
 }
