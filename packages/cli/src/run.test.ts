@@ -123,9 +123,9 @@ test.each(['--version', '-V'])('%s prints the package version and exits 0', asyn
   expect(io.err).toEqual([])
 })
 
-test('an unrecognized flag exits 1 with a clean error', async () => {
+test('an unrecognized flag is a usage error, so it exits 2 with a clean error', async () => {
   const io = fakeIo()
-  expect(await run(['instructions', '--bogus-flag'], io)).toBe(1)
+  expect(await run(['instructions', '--bogus-flag'], io)).toBe(2)
   expect(io.err.join('\n')).toContain('contentbit instructions')
   expect(io.err.join('\n')).toContain("error Unknown option '--bogus-flag'")
 })

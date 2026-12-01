@@ -166,7 +166,6 @@ const MARKDOWN_CHECKS = {
   CB_HEADING_LEVEL_SKIPPED: 'A heading skips a level, such as an h4 right under an h2.',
   CB_LOCALE_KEY_MISSING: 'A translated page has no key to pair it with its other languages.',
   CB_LOCALE_KEY_INCOMPLETE: "A page is missing in one of the site's languages.",
-  CB_IMAGE_ALT_MISSING: 'A Markdown image has no alt text.',
 }
 
 const MARKDOWN_ORDER = [
@@ -574,8 +573,9 @@ description: The ${builtPageCodes.length} problems contentbit check reports on a
 {/* GENERATED FILE — do not edit. Run scripts/gen-finding-codes.mjs */}
 
 \`contentbit check\` reads the HTML your build wrote and reports
-${builtPageCodes.length} kinds of problem. An error fails the command, and so
-fails a CI job. A warning does not, unless you run \`check --strict\`.
+${builtPageCodes.length} kinds of problem on the built pages. An error fails
+the command, and so fails a CI job. A warning does not, unless you run
+\`check --strict\`.
 
 Most checks skip a page marked \`noindex\`, since a search engine does not
 index it.
@@ -598,8 +598,9 @@ of the layout that repeats the problem on several pages, or a page.
 ## Next steps
 
 - [Ignore a finding](/docs/guides/ignore) when one is there on purpose, or change its severity.
-- [Finding codes](/docs/reference/finding-codes) gives the exact condition of every code, with the
-  codes for typed blocks and for \`validate\`.
+- [Finding codes](/docs/reference/finding-codes) gives the exact condition of every code. It also
+  lists the codes this page leaves out: SEO contracts, typed blocks, the check settings, the
+  installed agent skills, and \`validate\`.
 `
 
 await writeFile(CHECKS_OUT, checksPage, 'utf8')
