@@ -49,6 +49,8 @@
     "tinyglobby": "^0.2.10"
   },
   "devDependencies": {
+    "@contentbit/built-site": "workspace:*",
+    "@contentbit/project": "workspace:*",
     "@contentbit/studio": "workspace:*",
     "@types/node": "^25.0.9",
     "esbuild": "^0.28.0",
