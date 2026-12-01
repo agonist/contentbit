@@ -3,48 +3,47 @@ import { readFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 
 import { extractFrontmatter, readContentPageFacts } from '@contentbit/core'
-import { detectBuildFolder, detectionWouldFind, readBuild } from '@contentbit/project'
+import {
+  detectBuildFolder,
+  detectFramework,
+  readBuild,
+  serverRendered,
+  type Framework,
+} from '@contentbit/project'
 
 import { withCliErrors } from '../content-project.js'
 import { proposePageRoutes, type PageRouteProposal, type RouteFile } from './adopt-routes.js'
-import { frameworkBuildFolder } from './init-targets.js'
 
 export interface SiteSetup {
+  framework?: Framework
+  /** Why the framework's build writes no static HTML, and the fix. */
+  serverRendered?: string
+  /** The build folder, from the root, when init knows where the build writes. */
   siteBuild?: string
   foundBuild?: { path: string; pages: number }
   proposal?: PageRouteProposal
 }
 
-export async function setUpSite(
-  root: string,
-  deps: Record<string, string>,
-  markdown: string[],
-): Promise<SiteSetup> {
-  const folder = buildFolder(root, deps)
-  if (folder === undefined) return {}
-  const siteBuild = detectionWouldFind(root, folder) ? undefined : fromRoot(root, folder)
-  if (!isBuilt(folder)) return { siteBuild }
+export async function setUpSite(root: string, markdown: string[]): Promise<SiteSetup> {
+  const framework = detectFramework(root)
+  const server = framework && serverRendered(root, framework)
+  const facts: SiteSetup = {
+    ...(framework && { framework }),
+    ...(server && { serverRendered: server }),
+  }
+  const folder = detectBuildFolder(root) ?? (framework && join(root, framework.build))
+  if (folder === undefined) return facts
+  const siteBuild = fromRoot(root, folder)
+  if (!existsSync(join(folder, 'index.html'))) return { ...facts, siteBuild }
 
-  const site = await withCliErrors(() => readBuild('init', folder))
+  const site = await withCliErrors(() => readBuild('init', folder, root))
   const files = await routeFiles(markdown)
   return {
+    ...facts,
     siteBuild,
-    foundBuild: { path: fromRoot(root, folder), pages: site.pages.length },
+    foundBuild: { path: siteBuild, pages: site.pages.length },
     proposal: files.length === 0 ? undefined : proposePageRoutes(site, files, { root }),
   }
-}
-
-function buildFolder(root: string, deps: Record<string, string>): string | undefined {
-  const framework = frameworkBuildFolder(deps)
-  const expected = framework === undefined ? undefined : join(root, framework)
-  if (expected !== undefined && isBuilt(expected)) return expected
-  const detected = detectBuildFolder(root)
-  if (detected !== undefined) return detected
-  return expected
-}
-
-function isBuilt(folder: string): boolean {
-  return existsSync(join(folder, 'index.html'))
 }
 
 function routeFiles(files: string[]): Promise<RouteFile[]> {

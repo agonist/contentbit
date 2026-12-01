@@ -139,10 +139,8 @@ export interface BuiltSite {
   /** Sorted by path. */
   pages: BuiltPage[]
   files: string[]
-  /** Absent when the build has no sitemap. files: posix paths relative to the root, in the order read. */
-  sitemap?: { files: string[]; urls: string[] }
-  /** Absent when the build has no robots.txt. */
-  robots?: { sitemaps: string[]; disallow: string[] }
+  /** Every URL the sitemap lists, in the order read; absent when the build has no sitemap. */
+  sitemap?: string[]
   /** From _redirects (Cloudflare Pages and Netlify format); [] when absent. */
   redirects: Redirect[]
   builtAtMs?: number

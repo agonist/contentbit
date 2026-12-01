@@ -10,10 +10,7 @@ interface NamedPage {
   locale?: string
 }
 
-/**
- * Twins of core's CB_SEO_* link checks, counted on content links between built pages instead
- * of frontmatter linksTo.
- */
+/** The link contract of each page's SEO page type, counted on content links between built pages. */
 export function checkLinkContracts(index: SiteIndex): SiteFinding[] {
   const { sources, seo } = index
   if (!sources || !seo) return []

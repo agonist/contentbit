@@ -41,7 +41,9 @@ test('studio reads the configured build when the config has no content', async (
   const io = fakeIo()
 
   expect(await withCwd(root, () => run(['studio', '--no-open'], io))).toBe(2)
-  expect(io.err.join('\n')).toBe('studio: build folder not found: dist')
+  expect(io.err.join('\n')).toBe(
+    "studio: the build folder dist does not exist. Build the site with your site's build command first, or set site.build in contentbit.config.ts to the folder its build writes.",
+  )
 })
 
 test('a config without content still serves commands given explicit globs', async () => {

@@ -7,10 +7,9 @@ import {
 import { expect, test } from 'vitest'
 
 import {
-  attributeToSources,
   checkSite,
   findContextPage,
-  groupTemplateFindings,
+  locateFindings,
   pageContext,
   pagePath,
   readRenderedPageFacts,
@@ -95,9 +94,7 @@ const documents = [
 function contextInput(overrides: Partial<ContextInput> = {}): ContextInput {
   const sources = siteSources(site, documents, { now: new Date('2026-11-29') })
   const origin = { url: 'https://bakery.example', source: 'config' as const }
-  const findings = groupTemplateFindings(
-    attributeToSources(checkSite(site, { origin: origin.url, sources }), sources.pages),
-  )
+  const findings = locateFindings(checkSite(site, { origin: origin.url, sources }), sources)
   return {
     site,
     origin,
@@ -106,18 +103,18 @@ function contextInput(overrides: Partial<ContextInput> = {}): ContextInput {
     findings,
     contentFindings: [
       {
-        severity: 'info',
-        source: 'stats',
-        code: 'CB_THIN_SECTION',
+        severity: 'warning',
+        source: 'integrity',
+        code: 'CB_HEADING_LEVEL_SKIPPED',
         file: '/site/content/blog/sourdough.md',
-        message: 'section "Shape" has 3 words',
+        message: 'heading "Shape" jumps from h2 to h4',
       },
       {
-        severity: 'info',
-        source: 'stats',
-        code: 'CB_THIN_SECTION',
+        severity: 'warning',
+        source: 'integrity',
+        code: 'CB_HEADING_LEVEL_SKIPPED',
         file: '/site/content/blog/rye.md',
-        message: 'section "Proof" has 0 words',
+        message: 'heading "Proof" jumps from h1 to h3',
       },
     ],
     ...overrides,
@@ -235,7 +232,7 @@ test("a page context has its own findings, the template findings that include it
     ['CB_SITE_HREFLANG_NOT_RECIPROCAL', 'page'],
   ])
   expect(context.contentFindings.map(({ message }) => message)).toEqual([
-    'section "Shape" has 3 words',
+    'heading "Shape" jumps from h2 to h4',
   ])
 
   const guide = pageContext(contextInput(), pages[3])

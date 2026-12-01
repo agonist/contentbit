@@ -64,10 +64,9 @@ contentbit instructions --audience llm --out contentbit-guide.md
 contentbit docs --out docs/blocks.md
 ```
 
-The `AGENTS.md` block and the skills that
-[`contentbit agents`](/docs/guides/agents) installs run
-`contentbit instructions` themselves, so they never carry a stale copy of the
-schemas.
+When the contentbit config names a registry, the `AGENTS.md` block and the
+skills that [`contentbit agents`](/docs/guides/agents) installs send the agent
+to `contentbit-guide.md` before it writes a block.
 
 ## Validate what the agent wrote
 

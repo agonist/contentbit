@@ -8,9 +8,9 @@ description: Fields, defaults, discovery, paths, and command overrides for conte
 `contentbit adopt` proposes one for an existing site.
 
 ```ts
-import { defineContentConfig } from '@contentbit/core'
+import type { ContentbitConfigInput } from 'contentbit'
 
-export default defineContentConfig({
+export default {
   content: 'content/**/*.{md,mdx}',
   registry: './blocks/registry.ts',
   genericBlocks: true,
@@ -26,8 +26,13 @@ export default defineContentConfig({
     build: 'dist',
     origin: 'https://example.com',
   },
-})
+} satisfies ContentbitConfigInput
 ```
+
+The file default-exports a plain object. Its one import is a type, which Node
+leaves out, so the config loads with only `contentbit` installed.
+`defineContentConfig` from `@contentbit/core` still works where core is
+installed.
 
 ## File discovery
 
@@ -41,7 +46,7 @@ configuration file, not the shell's current directory.
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `content` | `string \| string[]` | None | One or more Markdown or MDX files/globs. `defineContentConfig` normalizes a string to an array. A site without Markdown can leave it out. |
+| `content` | `string \| string[]` | None | One or more Markdown or MDX files/globs. A string is read as a list of one. A site without Markdown can leave it out. |
 | `registry` | `string` | None | Module that default-exports custom block definitions. |
 | `genericBlocks` | `boolean` | `true` | Include the built-in generic block pack before the custom registry. |
 | `links` | `LinkResolverOptions` | Global slug resolution | Shared page identity and locale fields for the internal-link graph. |
@@ -49,25 +54,29 @@ configuration file, not the shell's current directory.
 | `site` | `ContentbitSiteConfig` | None | The build folder and public origin that `contentbit check` reads. See [Site fields](#site-fields). |
 
 `validate` needs `content` or explicit globs. `check` and `context` read
-Markdown only from `content`, and read the built pages without it.
+Markdown only from `content`, and read the built pages without it. They check
+blocks only when the config names a `registry` or sets `genericBlocks: true`.
+Otherwise a `:::` directive belongs to the site's own Markdown pipeline, such
+as Starlight's asides.
 
 ## Site fields
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `build` | `string` | The first of `dist/client`, `dist`, `out`, `build`, and `public` that has an `index.html` | The static build folder, relative to the config file. |
+| `build` | `string` | The first folder with an `index.html` among the framework's build folder, `dist/client`, `dist`, `out`, `build`, `_site`, and `public` | The static build folder, relative to the config file. When it is set, `check` and `context` fail while it is missing or holds no HTML page. |
 | `origin` | `string` | The origin most canonical URLs use | The site's public origin, such as `https://example.com`. It must be an absolute `http` or `https` URL. Only its origin is kept. |
 | `draftField` | `string` | `draft` | Frontmatter field that marks a document as a draft when it is `true`. |
 | `dateField` | `string` | `date` | Frontmatter field with a document's publication date. |
 
-`check` neither expects a built page for a draft or a document dated after
-today, nor compares one with its source document.
+`check` leaves out a draft and a document dated after today: it expects no
+built page for it, reports no finding on it, and the checks across files do
+not see it.
 
 ## Link resolver fields
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `resolve` | `global-slug \| same-locale-slug \| same-locale-key \| prefer-same-locale-key-fallback-slug` | `global-slug` | How a `linksTo` target identifies a page. |
+| `resolve` | `global-slug \| same-locale-slug \| same-locale-key \| prefer-same-locale-key-fallback-slug` | `global-slug` | How `validate` resolves a `linksTo` target to a page. |
 | `localeField` | `string` | `locale` | Frontmatter field containing the page locale. |
 | `slugField` | `string` | `slug` | Frontmatter field containing the public slug. |
 | `keyField` | `string` | `key` | Frontmatter field containing stable translation identity. |
@@ -97,7 +106,7 @@ must continue to resolve.
 your host app serves, for example by file path:
 
 ```ts
-export default defineContentConfig({
+export default {
   content: 'content/**/*.{md,mdx}',
   links: {
     routes: {
@@ -106,7 +115,7 @@ export default defineContentConfig({
     },
     hostRoutes: ['/pricing', '/playground'],
   },
-})
+} satisfies ContentbitConfigInput
 ```
 
 Each key is a directory relative to the config file. A page takes its URL from

@@ -6,6 +6,7 @@ import {
   type ContentPageFacts,
   type ContentProjectFinding,
   type SeoBrief,
+  type SeoFinding,
   type SeoPage,
   type SeoProjectEvaluation,
 } from '@contentbit/core'
@@ -17,6 +18,7 @@ import {
   type LinkTarget,
   type SiteIndex,
 } from './checks/site-index.js'
+import { templateReach } from './finding-origins.js'
 import { findingPages, type SiteFinding } from './findings.js'
 import {
   linkPlacement,
@@ -66,6 +68,8 @@ export interface LinkOut {
 
 export interface PageContext {
   schemaVersion: typeof PAGE_CONTEXT_SCHEMA_VERSION
+  /** The SEO config's problems when it is invalid. The context then has no page types, planned pages or contracts from it. */
+  seoConfigFindings?: SeoFinding[]
   page: PagePath
   /** Absent when the origin is unknown. */
   url?: string
@@ -87,7 +91,8 @@ export interface PageContext {
   outline: RenderedHeading[]
   linksIn: LinkIn[]
   linksOut: LinkOut[]
-  /** The page and source findings of this page, and the template findings that include it. */
+  /** The page and source findings of this page, and the template findings that include it, each
+   * with this page's targets in place of another page's example. */
   findings: SiteFinding[]
   /** The Markdown findings of the source document. */
   contentFindings: ContentProjectFinding[]
@@ -107,6 +112,8 @@ export interface SiteContextPage {
 
 export interface SiteContext {
   schemaVersion: typeof SITE_CONTEXT_SCHEMA_VERSION
+  /** As in the page context. */
+  seoConfigFindings?: SeoFinding[]
   build: string
   origin?: SiteOrigin
   pages: SiteContextPage[]
@@ -213,6 +220,7 @@ export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
   })
   return {
     schemaVersion: PAGE_CONTEXT_SCHEMA_VERSION,
+    ...seoConfigFindings(input),
     page: page.path,
     ...(input.origin && { url: pageUrl(page.path, input.origin.url) }),
     ...(document && { source: { file: document.file, route: document.route } }),
@@ -238,7 +246,9 @@ export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
       placement: linkPlacement(link),
       target: linkOutTarget(index.resolveLink(link.href, page)),
     })),
-    findings: input.findings.filter((finding) => findingPages(finding).includes(page.path)),
+    findings: input.findings
+      .filter((finding) => findingPages(finding).includes(page.path))
+      .map((finding) => onPage(finding, page.path)),
     contentFindings: document
       ? input.contentFindings.filter(({ file }) => file === document.file)
       : [],
@@ -284,6 +294,7 @@ export function siteContext(input: ContextInput): SiteContext {
   })
   return {
     schemaVersion: SITE_CONTEXT_SCHEMA_VERSION,
+    ...seoConfigFindings(input),
     build: input.site.root,
     ...(input.origin && { origin: input.origin }),
     pages,
@@ -292,6 +303,19 @@ export function siteContext(input: ContextInput): SiteContext {
       .filter((page) => page.path !== '/' && isIndexable(page) && !linksIn.get(page)!.content)
       .map(({ path }) => path),
     templateFindings: input.findings.filter(({ origin }) => origin.kind === 'template'),
+  }
+}
+
+function onPage(finding: SiteFinding, page: PagePath): SiteFinding {
+  const { origin, occurrences = [] } = finding
+  if (origin.kind !== 'template') return finding
+  const targets = occurrences.flatMap((occurrence) =>
+    occurrence.page === page && occurrence.target !== undefined ? [occurrence.target] : [],
+  )
+  const reach = templateReach(origin.element, origin.pages.length)
+  return {
+    ...finding,
+    message: targets.length === 0 ? reach : `${reach} On this page: ${targets.join(', ')}.`,
   }
 }
 
@@ -315,6 +339,14 @@ function linkOutTarget(target: LinkTarget): LinkOutTarget {
 
 function pageUrl(path: PagePath, origin: string): string {
   return new URL(path.split('/').map(encodeURIComponent).join('/'), origin).href
+}
+
+/** The CB_SEO_CONFIG_INVALID findings of an SEO config that failed to parse. */
+export function seoConfigFindings({ seo }: Pick<ContextInput, 'seo'>): {
+  seoConfigFindings?: SeoFinding[]
+} {
+  const findings = seo?.findings.filter(({ code }) => code === 'CB_SEO_CONFIG_INVALID') ?? []
+  return findings.length > 0 ? { seoConfigFindings: findings } : {}
 }
 
 function seoPageOf({ seo }: ContextInput, { file }: SourceDocument): SeoPage | undefined {

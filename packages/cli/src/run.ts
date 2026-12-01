@@ -3,6 +3,8 @@ import { Command, CommanderError, Option, type OptionValues } from 'commander'
 
 import { color, section } from './cli-format.js'
 
+export type { ContentbitConfigInput, SeoConfigInput } from '@contentbit/core'
+
 export interface Io {
   stdout(line: string): void
   stderr(line: string): void
@@ -42,13 +44,13 @@ Commands:
   agents        install coding-agent guidance
 
 Setup:
-  init [-t react|markdown|astro] [--md ...] [-y] [--seo] [--ci github] [--no-install] [--no-page] [--no-agents]
-  adopt [globs...] [--build <folder>] [--dry-run] [--registry <module.ts>] [--no-generic-blocks] [--json]
+  init [-y] [--ci github] [--seo] [--claude] [--no-install] [--no-agents] [--blocks [-t react|markdown|astro] [--md ...] [--no-page] [--no-styled]]
+  adopt [globs...] [--build <folder>] [--registry <module.ts>] [--no-generic-blocks] [--json]
   agents [--claude] [--check|--dry-run] [--no-agents-md]
 
 Common:
-  check [folder] [--origin <url>] [--watch] [--strict] [--strict-seo] [--json] [--min-section-words <n>] [--registry <module.ts>] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
-  context [target] [--build <folder>] [--origin <url>] [--json]
+  check [folder] [--origin <url>] [--watch] [--strict] [--strict-seo] [--json] [--seo-config <module.ts>] [--no-seo]
+  context [target] [--build <folder>] [--origin <url>] [--seo-config <module.ts>] [--no-seo] [--json]
   validate [globs...] [--registry <module.ts>] [--no-generic-blocks] [--strict-warnings] [--link-resolve <mode>]
   studio [globs...] [--build <folder>] [--origin <url>] [--registry <module.ts>] [--port <n>] [--host <host>] [--no-open] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
   render <file> [--target markdown] [--registry <module.ts>] [--no-generic-blocks] [--out <file>]
@@ -147,15 +149,16 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
   program
     .command('init')
     .description('set a project up for check and context')
+    .option('--blocks', 'Also set up typed Markdown blocks: a registry, renderers and Studio')
     .addOption(
-      new Option('-t, --target <target>', 'Render adapter to scaffold').choices([
+      new Option('-t, --target <target>', 'With --blocks, the render adapter to scaffold').choices([
         'react',
         'markdown',
         'astro',
       ]),
     )
     .addOption(
-      new Option('--md <library>', 'Markdown prose adapter to wire').choices([
+      new Option('--md <library>', 'With --blocks, the Markdown prose adapter to wire').choices([
         'react-markdown',
         'none',
       ]),
@@ -163,9 +166,10 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     .option('-y, --yes', 'Accept detected defaults without prompting')
     .option('--cwd <path>', 'Project directory to initialize')
     .option('--no-install', 'Scaffold files without installing packages')
-    .option('--no-page', 'Skip the example route or page')
-    .option('--no-styled', 'Skip installing the editable styled block pack')
+    .option('--no-page', 'With --blocks, skip the example route or page')
+    .option('--no-styled', 'With --blocks, skip installing the editable styled block pack')
     .option('--no-agents', 'Skip AGENTS.md and Claude Code guidance')
+    .option('--claude', 'Create .claude/ if needed and install Claude Code skills')
     .option('--seo', 'Scaffold SEO contracts and connect them in project config')
     .addOption(
       new Option(
@@ -179,6 +183,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
       setExitCode(
         await initCommand(
           {
+            blocks: Boolean(options.blocks),
             target: options.target,
             md: options.md,
             yes: Boolean(options.yes),
@@ -187,6 +192,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
             noPage: options.page === false,
             noStyled: options.styled === false,
             noAgents: options.agents === false,
+            claude: Boolean(options.claude),
             seo: Boolean(options.seo),
             ci: options.ci,
           },
@@ -202,7 +208,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     .option('--build <folder>', 'Build folder; defaults to site.build or a detected build folder')
     .option('--registry <module>', 'Load custom block definitions from this module')
     .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
-    .option('--dry-run', 'Explicitly confirm the read-only adoption report')
     .option('--json', 'Print stable machine-readable JSON')
     .action(async (globs: string[], rawOptions: Command | OptionValues) => {
       const options = optionsFrom(rawOptions)
@@ -214,7 +219,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
             build: options.build,
             registry: options.registry,
             noGenericBlocks: options.genericBlocks === false,
-            dryRun: Boolean(options.dryRun),
             json: Boolean(options.json),
           },
           io,
@@ -231,12 +235,9 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     .option('--strict-seo', 'Exit 1 when SEO warnings are present')
     .option('--watch', 'Re-run when a content or build file changes')
     .option('--json', 'Print stable machine-readable JSON')
-    .option('--min-section-words <n>', 'Set the thin-section suggestion threshold')
-    .option('--registry <module>', 'Load custom block definitions from this module')
-    .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
     .option('--seo-config <module>', 'Load SEO contracts from this module')
     .option('--no-seo', 'Disable SEO config discovery and findings')
-  addLinkOptions(check)
+  addPageFieldOptions(check)
   check.action(async (target: string | undefined, rawOptions: Command | OptionValues) => {
     const options = optionsFrom(rawOptions)
     const { checkCommand } = await import('./commands/check.js')
@@ -249,9 +250,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
           strictSeo: Boolean(options.strictSeo),
           watch: Boolean(options.watch),
           json: Boolean(options.json),
-          minSectionWords: options.minSectionWords,
-          registry: options.registry,
-          noGenericBlocks: options.genericBlocks === false,
           seoConfig: options.seoConfig,
           noSeo: options.seo === false ? true : undefined,
           ...linkOptionsFrom(options),
@@ -270,13 +268,22 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     )
     .option('--build <folder>', 'Build folder; defaults to site.build or a detected build folder')
     .option('--origin <url>', "Site origin; defaults to site.origin or the pages' canonicals")
+    .option('--seo-config <module>', 'Load SEO contracts from this module')
+    .option('--no-seo', 'Disable SEO config discovery and contracts')
     .option('--json', 'Print stable machine-readable JSON')
     .action(async (target: string | undefined, rawOptions: Command | OptionValues) => {
       const options = optionsFrom(rawOptions)
       const { contextCommand } = await import('./commands/context.js')
       setExitCode(
         await contextCommand(
-          { target, build: options.build, origin: options.origin, json: Boolean(options.json) },
+          {
+            target,
+            build: options.build,
+            origin: options.origin,
+            seoConfig: options.seoConfig,
+            noSeo: options.seo === false ? true : undefined,
+            json: Boolean(options.json),
+          },
           io,
         ),
       )
@@ -318,7 +325,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     .option('--host <host>', 'Host interface to bind; defaults to 127.0.0.1')
     .option('--no-open', 'Do not open Studio in the default browser')
     .option('--no-generic-blocks', 'Do not include generic blocks or previews')
-    .option('--min-section-words <n>', 'Set the thin-section suggestion threshold')
     .option('--seo-config <module>', 'Load SEO contracts from this module')
     .option('--no-seo', 'Disable SEO config discovery and findings')
   addLinkOptions(studio)
@@ -336,7 +342,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
           host: options.host,
           noOpen: options.open === false,
           noGenericBlocks: options.genericBlocks === false,
-          minSectionWords: options.minSectionWords,
           seoConfig: options.seoConfig,
           noSeo: options.seo === false ? true : undefined,
           ...linkOptionsFrom(options),
@@ -455,15 +460,19 @@ function optionsFrom(raw: Command | OptionValues): OptionValues {
 }
 
 function addLinkOptions(command: Command): void {
+  command.addOption(
+    new Option('--link-resolve <mode>', 'Internal-link identity strategy').choices([
+      'global-slug',
+      'same-locale-slug',
+      'same-locale-key',
+      'prefer-same-locale-key-fallback-slug',
+    ]),
+  )
+  addPageFieldOptions(command)
+}
+
+function addPageFieldOptions(command: Command): void {
   command
-    .addOption(
-      new Option('--link-resolve <mode>', 'Internal-link identity strategy').choices([
-        'global-slug',
-        'same-locale-slug',
-        'same-locale-key',
-        'prefer-same-locale-key-fallback-slug',
-      ]),
-    )
     .option('--locale-field <name>', 'Frontmatter field containing the locale')
     .option('--slug-field <name>', 'Frontmatter field containing the page slug')
     .option('--key-field <name>', 'Frontmatter field containing the stable page key')

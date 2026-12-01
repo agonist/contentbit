@@ -2,8 +2,8 @@ import { analyzeDocument, extractFrontmatter, readContentPageFacts } from '@cont
 import { expect, test } from 'vitest'
 
 import {
-  attributeToSources,
   checkSite,
+  locateFindings,
   pagePath,
   siteSources,
   type BuiltPage,
@@ -67,7 +67,7 @@ function sourceFindings(
   sourceOptions: Partial<SiteSourceOptions> = {},
 ) {
   const sources = siteSources(site, documents, { now: NOW, ...sourceOptions })
-  return attributeToSources(checkSite(site, { ...options, sources }), sources.pages)
+  return locateFindings(checkSite(site, { ...options, sources }), sources)
     .filter(({ code }) => SOURCE_CODES.test(code))
     .map(({ code, severity, target, element, origin }) => ({
       code,
@@ -109,14 +109,14 @@ test('a title or description the page does not render is a finding on its frontm
     {
       code: 'CB_PAGE_DESCRIPTION_MISMATCH',
       severity: 'warning',
-      target: 'Proof it cold.',
+      target: 'All about bread.',
       element: 'meta[name=description]',
       at: '/site/content/post.md:4',
     },
     {
       code: 'CB_PAGE_TITLE_MISMATCH',
       severity: 'warning',
-      target: 'How to proof dough',
+      target: 'Bread basics | Fond',
       element: 'title',
       at: '/site/content/post.md:3',
     },
@@ -131,7 +131,7 @@ test('a mismatch the frontmatter writes with YAML escapes points at line 1', () 
     {
       code: 'CB_PAGE_TITLE_MISMATCH',
       severity: 'warning',
-      target: 'Say "rise"',
+      target: 'Bread basics',
       element: 'title',
       at: '/site/content/post.md:1',
     },
@@ -207,29 +207,44 @@ test('site.draftField and site.dateField name the frontmatter fields that hold t
   ).toEqual(['/dated/'])
 })
 
-test('a document that changed after the build gets warnings that say to rebuild', () => {
-  const site = builtSite([builtPage('/post/', { title: 'Old title' })], { builtAtMs: 1_000 })
+test('every finding at or on the page of a document changed after the build is a warning that says to rebuild', () => {
+  const links = (href: string) => [{ href, selector: 'a', text: 'Gone' }]
+  const site = builtSite(
+    [
+      builtPage('/post/', { title: 'Old title', links: links('/gone-a/') }),
+      builtPage('/kept/', { links: links('/gone-b/') }),
+    ],
+    { builtAtMs: 1_000 },
+  )
   const documents = [
     document('/post/', frontmatter({ title: 'New title' }), 2_000),
+    document('/kept/', frontmatter({ title: 'Title of /kept/' }), 500),
     document('/new/', frontmatter({ title: 'New post' }), 2_000),
     document('/old/', frontmatter({ title: 'Old post' }), 500),
+    document('/draft/', frontmatter({ title: 'Draft', draft: 'true' }), 2_000),
   ]
   const sources = siteSources(site, documents, { now: NOW })
 
+  expect([...sources.stale].map(({ file }) => file)).toEqual([
+    '/site/content/post.md',
+    '/site/content/new.md',
+  ])
   expect(
-    checkSite(site, { sources })
-      .filter(({ code }) => SOURCE_CODES.test(code))
-      .map(({ code, severity, target, message }) => ({
+    locateFindings(checkSite(site, { sources }), sources).map(
+      ({ code, severity, origin, message }) => ({
         code,
         severity,
-        target,
+        page: origin.kind === 'template' ? origin.pages : origin.page,
         rebuild: message.endsWith(
           'The document changed after the build, so rebuild the site and check again.',
         ),
-      })),
+      }),
+    ),
   ).toEqual([
-    { code: 'CB_SITE_SOURCE_NOT_BUILT', severity: 'warning', target: '/new/', rebuild: true },
-    { code: 'CB_SITE_SOURCE_NOT_BUILT', severity: 'error', target: '/old/', rebuild: false },
-    { code: 'CB_PAGE_TITLE_MISMATCH', severity: 'warning', target: 'New title', rebuild: true },
+    { code: 'CB_LINK_PAGE_MISSING', severity: 'error', page: '/kept/', rebuild: false },
+    { code: 'CB_SITE_SOURCE_NOT_BUILT', severity: 'warning', page: '/new/', rebuild: true },
+    { code: 'CB_SITE_SOURCE_NOT_BUILT', severity: 'error', page: '/old/', rebuild: false },
+    { code: 'CB_LINK_PAGE_MISSING', severity: 'warning', page: '/post/', rebuild: true },
+    { code: 'CB_PAGE_TITLE_MISMATCH', severity: 'warning', page: '/post/', rebuild: true },
   ])
 })

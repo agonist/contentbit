@@ -11,8 +11,8 @@ rest:
 
 To set it up yourself, follow this tutorial. It adds contentbit to a site that
 builds to static HTML, such as an Astro site, a Next.js static export, or an
-Eleventy site, with its Markdown in `content/`. The examples come from a small
-Astro blog with three posts in `content/blog/`.
+Eleventy site. The examples come from a small Astro blog with three posts in
+`content/blog/`.
 
 ## 1. Set up the project
 
@@ -46,9 +46,9 @@ yarn dlx contentbit@latest init
 
 </Tabs>
 
-`init` installs contentbit and writes the files the other commands read. The
-blog had been built once, so `init` found its build and attached each post to
-its built page:
+`init` installs contentbit and writes the files the other commands read. It
+finds the site's Markdown wherever it lives. The blog had been built once, so
+`init` found its build and attached each post to its built page:
 
 <TerminalDemo
   title="~/bakery"
@@ -56,23 +56,21 @@ its built page:
   lines={[
     { text: 'npx contentbit@latest init -y', type: 'command' },
     { text: 'found build: dist, 5 pages', delay: 400 },
+    { text: 'found Markdown: 3 files in content/**/*.{md,mdx}' },
     { text: 'links.routes: 3 of 3 Markdown files attach to built pages' },
     { text: '  content/blog  /blog/{path}' },
-    { text: 'content/ already holds 3 Markdown files, so init adds no example content or page' },
     { text: 'created: contentbit.config.ts' },
-    { text: 'created: blocks/registry.ts' },
-    { text: 'created: blocks/QuoteBlock.astro' },
     { text: 'added script: content:check' },
     { text: 'added script: content:context' },
-    { text: 'added script: studio' },
-    { text: 'created: contentbit-guide.md (LLM authoring instructions)' },
     { text: 'created: AGENTS.md (contentbit block)', delay: 350 },
     { text: 'Done. Next steps:', type: 'success' },
   ]}
 />
 
 If the site has no build yet, `init` writes no page routes. Build it, then run
-[`contentbit adopt`](/docs/guides/adoption) to propose them.
+[`contentbit adopt`](/docs/guides/adoption) to propose them. Typed Markdown
+blocks are opt-in: `init --blocks` also sets up a block registry, renderers and
+Studio.
 
 ## 2. Build the site
 
@@ -98,7 +96,7 @@ contentbit check
 
   Build     dist, 5 pages
   Origin    https://bakery.example (inferred from canonicals)
-  Markdown  3 files
+  Markdown  3 files, 3 with a built page
 
 Built-page findings
   error CB_LINK_PAGE_MISSING  nav a on 5 pages: / (/about/), /blog/ (/about/), /blog/baking/ (/about/) and 2 more
@@ -132,7 +130,7 @@ contentbit check
 
   Build     dist, 5 pages
   Origin    https://bakery.example (inferred from canonicals)
-  Markdown  3 files
+  Markdown  3 files, 3 with a built page
 
   Errors    0
   Warnings  0

@@ -11,9 +11,6 @@ export type SiteCommand = 'check' | 'context' | 'studio'
 export interface LoadSiteInput extends LinkOptionValues {
   build?: string
   origin?: string
-  minSectionWords?: number
-  registry?: string
-  noGenericBlocks?: boolean
   seoConfig?: string
   noSeo?: boolean
 }
@@ -21,7 +18,6 @@ export interface LoadSiteInput extends LinkOptionValues {
 export interface SiteFlags {
   build?: string
   origin?: HttpOrigin
-  minSectionWords?: number
 }
 
 export const ORIGIN_SOURCES: Record<SiteOrigin['source'], string> = {
@@ -53,8 +49,8 @@ export function loadConfiguredSite(
       globs: config.globs,
       registry: config.registry,
       includeGenericBlocks: config.includeGenericBlocks,
+      blocks: config.blocks,
       linkOptions: config.resolveLinkOptions(),
-      minSectionWords: flags.minSectionWords,
       loadSeo: config.loadSeo,
       build: flags.build,
       origin: flags.origin,

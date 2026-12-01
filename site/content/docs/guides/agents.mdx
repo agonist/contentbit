@@ -1,11 +1,11 @@
 ---
 title: Agent skills
-description: Install the AGENTS.md block and the Claude Code skills that make a coding agent read a page's context before it edits, and check the site after.
+description: Install the AGENTS.md block and the Claude Code skills that teach a coding agent to check the site, read a page's context, fix the source, and check again.
 ---
 
 `contentbit agents` installs the guidance that puts contentbit in a coding
-agent's loop: read the page's context before the edit, validate the Markdown
-after it, and run `check` once the site is rebuilt. It works in any agent that
+agent's loop: check the built pages, read the context of the page, fix the
+source of each finding, rebuild, and check again. It works in any agent that
 reads `AGENTS.md` and runs shell commands, such as Codex, Cursor, Copilot, or
 Claude Code.
 
@@ -21,49 +21,43 @@ A session with the guidance installed looks like this:
 <AgentSession
   title="agent · bakery"
   steps={[
-    { kind: 'user', text: 'fix the broken links on the blog' },
+    { kind: 'user', text: 'fix what contentbit check reports' },
     {
       kind: 'command',
-      command: 'contentbit check',
+      command: 'npm run content:check',
       exitCode: 1,
       output:
-        'error CB_LINK_PAGE_MISSING  nav a on 5 pages: / (/about/), /blog/ (/about/), /blog/baking/ (/about/) and 2 more\nerror CB_LINK_ANCHOR_MISSING  1 finding on 1 page\n   content/blog/proofing.md:15:44  The link /blog/shaping/#pre-shape points to an id that /blog/shaping/ does not have.',
+        'error CB_LINK_PAGE_MISSING  nav a on 4 pages: / (/about/), /blog/ (/about/), /blog/proofing/ (/about/) and 1 more\nerror CB_LINK_ANCHOR_MISSING  1 finding on 1 page\n   content/blog/proofing.md:16:56  The link /blog/shaping/#pre-shape points to an id that /blog/shaping/ does not have.\nwarning CB_PAGE_DESCRIPTION_MISSING  1 finding on 1 page\n   content/blog/shaping.md:1  The page has no meta description.',
     },
     {
       kind: 'assistant',
-      text: 'The nav links to a missing /about/ page on every page, so the fix goes in the layout. The proofing post links to an id that the shaping page does not have. Reading the shaping page to find its ids.',
+      text: 'The nav links to a missing /about/ page on every page, so the fix goes in the layout, once. The proofing post links to an id that the shaping page does not have. Reading the shaping page for its ids.',
     },
     {
       kind: 'command',
-      command: 'contentbit context /blog/shaping/',
+      command: 'npm run content:context /blog/shaping/',
       exitCode: 0,
       output:
-        '## Outline, 99 words\n\n- h1 Shaping a loaf, 30 words\n  - h2 Preshape #preshape, 31 words\n  - h2 Final shape #final-shape, 38 words',
+        '## Outline, 71 words\n\n- h1 Shaping a loaf #shaping-a-loaf, 21 words\n  - h2 Preshape #preshape, 19 words\n  - h2 Final shape #final-shape, 31 words',
     },
     {
       kind: 'assistant',
-      text: 'The heading id is #preshape. Fixing the link in proofing.md, removing the About link from the layout, then building and checking again.',
+      text: 'The heading id is #preshape. Fixing the link in proofing.md, adding a description to shaping.md, and removing the About link from the layout. Then rebuilding and checking again.',
     },
     {
       kind: 'command',
-      command: 'contentbit validate content/blog/proofing.md',
+      command: 'npm run build && npm run content:check',
       exitCode: 0,
-      output: 'Validation\n  Files     1\n  Errors    0\n  Warnings  0',
-    },
-    {
-      kind: 'command',
-      command: 'pnpm run build && contentbit check',
-      exitCode: 0,
-      output: 'warning CB_PAGE_DESCRIPTION_MISSING  1 finding on 1 page\n   /blog/  The page has no meta description.\n\nErrors    0\nWarnings  1',
+      output: 'Errors    0\nWarnings  0',
     },
     {
       kind: 'assistant',
-      text: 'Both links are fixed. One warning is left: the /blog/ listing page has no meta description.',
+      text: 'All three findings are fixed, and check exits 0.',
     },
   ]}
 />
 
-The commands print real output from a small Astro blog, shortened. The
+The commands print real output from a small static blog, shortened. The
 agent's lines are an example.
 
 ## What gets installed
@@ -71,14 +65,24 @@ agent's lines are an example.
 `contentbit agents` manages two kinds of files:
 
 - **`AGENTS.md`.** A block between `<!-- contentbit:start -->` and
-  `<!-- contentbit:end -->` markers, with the writing and audit loops. A rerun
-  refreshes only the block.
+  `<!-- contentbit:end -->` markers, with the loop below. A rerun refreshes
+  only the block.
 - **Claude Code skills.** When a `.claude/` directory exists, or when you pass
   `--claude`, two skills land in `.claude/skills/`:
-  - `contentbit-author` writes or edits a page: it reads the authoring guide
-    and the page's context, writes the Markdown, and validates it until clean.
-  - `contentbit-audit` reports on the site: it runs `check --json` and
-    `context`, ranks what it finds, and changes no file.
+  - `contentbit-author` writes, edits, or fixes a page with the same loop.
+  - `contentbit-audit` reports on the site: it runs `check` and the site
+    context, ranks the findings, and changes no file.
+
+The guidance names the commands as this project runs them. It uses the
+`content:check`, `content:context`, and `build` scripts in `package.json`,
+with the package manager that the lockfile names, such as
+`pnpm run content:check`. A project without the scripts gets the CLI through
+its package manager, such as `npx contentbit check`. Rerun `contentbit agents`
+after you add the scripts or change the package manager.
+
+When the contentbit config names a block `registry`, the guidance adds one
+line that sends the agent to `contentbit-guide.md` before it writes a block.
+Without a registry, it says nothing about blocks.
 
 On a project with no `.claude/` directory:
 
@@ -98,59 +102,64 @@ Each skill carries a version. When an installed skill differs from the one
 the CLI ships, `check` reports `CB_SKILL_DRIFT`. Run `contentbit agents` again
 to refresh it.
 
-## The writing loop
+## The loop
 
-The author skill runs the loop you would run by hand:
+The block and the author skill teach the loop you would run by hand:
 
 ```bash
-# 1. The authoring guide for this project's blocks, custom blocks included
-contentbit instructions --audience llm
+# 1. What the built pages get wrong
+pnpm run content:check
 
 # 2. The page as the build serves it, or the site for a new page
-contentbit context /blog/proofing/
-contentbit context
+pnpm run content:context /blog/proofing/
+pnpm run content:context
 
-# 3. After the edit, the blocks and the frontmatter links
-contentbit validate content/blog/proofing.md
-
-# 4. After the site's build, the built pages
-contentbit check
+# 3. Fix the source, then rebuild and check again
+pnpm run build
+pnpm run content:check
 ```
 
-[Give an agent a page's context](/docs/guides/context) says what the page and
-site contexts hold, and
-[Typed Markdown blocks](/docs/guides/typed-blocks#the-authoring-instructions)
-what the authoring guide holds. The skill treats the contract of the page's
-type as the structure brief.
+Each finding says where to fix it. A finding at a Markdown file and line is
+fixed in that file. A finding on an element across pages, such as
+`nav a on 4 pages`, comes from the layout or a shared component, so the agent
+fixes it once there. A finding on a page path alone has no Markdown file, so
+the fix goes in the template or the data that renders the page.
+
+Links are ordinary Markdown links, and the agent takes heading ids from the
+target page's context. When the page has an
+[SEO contract](/docs/guides/seo-contracts), the agent meets its acceptance
+checks. [Give an agent a page's context](/docs/guides/context) says what the
+page and site contexts hold.
 
 ## The audit loop
 
 The audit skill starts from the whole site:
 
 ```bash
-contentbit check --json
-contentbit context
+pnpm run content:check
+pnpm run content:context
 ```
 
-It then runs `contentbit context <page>` on each page it reports on, and ranks
-the findings: validation errors first, then built-page errors such as broken
-links, then unlinked pages and primary keywords that several pages declare,
-then thin and block-less documents. It changes no file, and offers the fixes
-as a follow-up for the author skill.
+It then runs `content:context <page>` on each page it reports on, and ranks
+the findings: errors first, then template findings, then warnings on titles,
+descriptions, and other head tags, then unlinked pages and primary keywords
+that several pages declare, then contract findings. It changes no file, and
+offers the fixes as a follow-up for the author skill.
 
 ## Add contentbit to your own skills
 
 You may already have skills for your content, such as a blog-post or a
 changelog skill. Add contentbit as the context source and the check with this
-instruction:
+instruction, using your package manager:
 
 ```markdown
-Before you edit a page, run `contentbit context <page>` and keep its declared
-keyword, its links, and the contract of its type. For a new page, run
-`contentbit context` and pick link targets from its pages. Run
-`contentbit instructions --audience llm` and follow it; never guess block
-syntax. After you write, run `contentbit validate <file>` and fix every
-diagnostic until it exits 0. Then build the site and run `contentbit check`.
+Before you edit a page, run `pnpm run content:context <page>` and keep its
+declared keyword, its links, and the contract of its type. For a new page, run
+`pnpm run content:context` and pick link targets from its pages. After you
+write, rebuild the site with `pnpm run build` and run
+`pnpm run content:check`. Fix each error and warning at its source: the
+Markdown line it names, or the layout for a finding on many pages. Repeat
+until none is left.
 ```
 
 The skills, the `AGENTS.md` block, and this instruction all run the CLI, so

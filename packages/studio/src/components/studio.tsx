@@ -101,7 +101,15 @@ export function severityTone(severity: string): string {
       : 'text-blue-700'
 }
 
-export function SiteFindingItem({ finding, root }: { finding: SiteFinding; root: string }) {
+export function SiteFindingItem({
+  finding,
+  root,
+  showPage = false,
+}: {
+  finding: SiteFinding
+  root: string
+  showPage?: boolean
+}) {
   const { origin } = finding
   return (
     <li className="border bg-muted/30 p-3 text-sm">
@@ -115,6 +123,8 @@ export function SiteFindingItem({ finding, root }: { finding: SiteFinding; root:
           <span className="break-all font-mono text-xs text-muted-foreground">
             {relativeTo(root, origin.file)}:{origin.line}
           </span>
+        ) : showPage ? (
+          <span className="break-all font-mono text-xs text-muted-foreground">{origin.page}</span>
         ) : null}
       </div>
       <p className="mt-1 break-words">{finding.message}</p>

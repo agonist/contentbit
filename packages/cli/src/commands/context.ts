@@ -5,6 +5,7 @@ import {
   findContextPage,
   pageContext,
   plannedPageContext,
+  seoConfigFindings,
   siteContext,
   type ContextInput,
   type ContextTarget,
@@ -14,10 +15,10 @@ import {
   type SiteContext,
   type SiteFinding,
 } from '@contentbit/built-site'
-import type { SeoBrief } from '@contentbit/core'
+import type { SeoBrief, SeoFinding } from '@contentbit/core'
 import { buildCommand } from '@contentbit/project'
 
-import { displayPath } from '../cli-format.js'
+import { displayPath, reportJson } from '../cli-format.js'
 import { loadSite, ORIGIN_SOURCES } from '../load-site.js'
 import { CliError, type Io } from '../run.js'
 
@@ -25,6 +26,8 @@ export interface ContextCommandInput {
   target?: string
   build?: string
   origin?: string
+  seoConfig?: string
+  noSeo?: boolean
   json?: boolean
 }
 
@@ -37,6 +40,8 @@ export async function contextCommand(input: ContextCommandInput, io: Io): Promis
     {
       build: input.build === undefined ? undefined : resolve(input.build),
       origin: input.origin,
+      seoConfig: input.seoConfig,
+      noSeo: input.noSeo,
     },
     startDir,
   )
@@ -59,7 +64,7 @@ export async function contextCommand(input: ContextCommandInput, io: Io): Promis
     const result = siteContext(context)
     io.stdout(
       input.json
-        ? JSON.stringify(result, null, 2)
+        ? reportJson(result, loaded.root, site.root)
         : formatSiteContext(result, markdown?.files.length ?? 0),
     )
     return 0
@@ -67,11 +72,13 @@ export async function contextCommand(input: ContextCommandInput, io: Io): Promis
   const found = targetPage(context, input.target, startDir)
   if (found.kind === 'planned') {
     const result = plannedPageContext(found.seo, found.page)
-    io.stdout(input.json ? JSON.stringify(result, null, 2) : formatPlannedPageContext(result))
+    io.stdout(
+      input.json ? reportJson(result, loaded.root, site.root) : formatPlannedPageContext(result),
+    )
     return 0
   }
   const result = pageContext(context, found.page)
-  io.stdout(input.json ? JSON.stringify(result, null, 2) : formatPageContext(result))
+  io.stdout(input.json ? reportJson(result, loaded.root, site.root) : formatPageContext(result))
   return 0
 }
 
@@ -99,19 +106,29 @@ function targetPage(
           : `links.routes gives it the route ${route}, which the build does not have. Build the site, or fix links.routes if the site serves the file at another URL.`
       throw new CliError(2, `context: ${displayPath(file)} has no built page. ${reason}`)
     }
-    case 'missing':
+    case 'missing': {
+      const invalid = seoConfigFindings(context).seoConfigFindings
       throw new CliError(
         2,
         `context: no built page, Markdown file, key or slug matches ${target}.${
           found.suggestion === undefined ? '' : ` Did you mean "${found.suggestion}"?`
+        }${
+          invalid
+            ? ` The SEO config is invalid, so context cannot see the pages it plans. ${invalid.map(seoConfigProblem).join('; ')}.`
+            : ''
         }`,
       )
+    }
   }
 }
 
 function formatPageContext(context: PageContext): string {
   const { served, declared, source } = context
-  const lines = [`# Page context: ${context.page}`, '']
+  const lines = [
+    `# Page context: ${context.page}`,
+    '',
+    ...seoConfigNotice(context.seoConfigFindings),
+  ]
   if (context.url) lines.push(`- URL: ${context.url}`)
   lines.push(
     `- Source: ${source ? `${displayPath(source.file)}, route ${source.route}` : 'none'}`,
@@ -253,6 +270,7 @@ function formatSiteContext(context: SiteContext, markdownFiles: number): string 
   const lines = [
     '# Site context',
     '',
+    ...seoConfigNotice(context.seoConfigFindings),
     `- Build: ${displayPath(context.build)}, ${plural(pages.length, 'page')}`,
     `- Origin: ${origin ? `${origin.url} (${ORIGIN_SOURCES[origin.source]})` : 'unknown'}`,
     `- Markdown: ${markdownFiles === 0 ? 'none' : `${plural(markdownFiles, 'file')}, ${attached} with a built page`}`,
@@ -304,6 +322,20 @@ function formatSiteContext(context: SiteContext, markdownFiles: number): string 
 
   lines.push('', '## Template findings', '', ...formatSiteFindings(context.templateFindings))
   return lines.join('\n')
+}
+
+function seoConfigNotice(findings: SeoFinding[] | undefined): string[] {
+  if (!findings) return []
+  return [
+    'The SEO config is invalid, so this context leaves out its page types, planned pages and contracts. Fix it, then run context again:',
+    '',
+    ...findings.map((finding) => `- ${seoConfigProblem(finding)}`),
+    '',
+  ]
+}
+
+function seoConfigProblem({ file, message }: SeoFinding): string {
+  return `${displayPath(file)}: ${message}`
 }
 
 function formatSiteFindings(findings: SiteFinding[]): string[] {

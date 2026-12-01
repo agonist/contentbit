@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
 
 import { run } from '../run.js'
@@ -80,7 +80,7 @@ test('with no target, context prints the site: its pages, competing keywords and
   )
 })
 
-test('--json prints the versioned site context and nothing else', async () => {
+test('--json prints the versioned site context and nothing else, with paths relative to the project', async () => {
   const root = await project(bakery)
 
   const { code, out, err } = await context(root, ['--json'])
@@ -89,7 +89,7 @@ test('--json prints the versioned site context and nothing else', async () => {
   const result = JSON.parse(out)
   expect(result).toMatchObject({
     schemaVersion: 'contentbit.site-context.v1',
-    build: join(root, 'dist'),
+    build: 'dist',
     origin: { url: 'https://bakery.example', source: 'canonicals' },
     keywords: [{ keyword: 'sourdough BREAD', pages: ['/blog/rye/', '/blog/sourdough/'] }],
     unlinked: ['/about/'],
@@ -155,6 +155,53 @@ test('a page context says what the page serves, declares and says, and how it li
   expect(home).toContain(
     'From the layout:\n- "Home" on 3 pages: /about/, /blog/rye/, /blog/sourdough/',
   )
+})
+
+test('a page context reports what check reports: its links come from the built pages only', async () => {
+  const root = await project({
+    ...bakery,
+    'contentbit.seo.config.ts': `export default {
+      pageTypes: { recipe: { minIncomingLinks: 1 } },
+      pageDefaults: [{ pathPrefix: 'content/blog/', type: 'recipe' }],
+    }`,
+  })
+
+  const result = JSON.parse((await context(root, ['/blog/sourdough/', '--json'])).out)
+  expect(
+    result.linksIn.filter(({ placement }: { placement: string }) => placement === 'content'),
+  ).toHaveLength(2)
+  expect(result.findings).toEqual([])
+  expect(result.contentFindings).toEqual([])
+  expect(result.contract.acceptanceChecks).toEqual(['At least 1 other page links to the document.'])
+  expect(result.contract).not.toHaveProperty('findings')
+  expect(result.contract.target).not.toHaveProperty('linkedFrom')
+})
+
+test('a page context in JSON gives paths relative to the project, and a template finding as this page has it', async () => {
+  const built = (path: string, title: string) =>
+    `<title>${title}</title><meta name="description" content="${title}."><link rel="canonical" href="https://bakery.example${path}"><header><nav><a class="menu" href="/gone${path}">Old</a></nav></header><main><h1>${title}</h1></main>`
+  const root = await project({
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { routes: { 'content/blog': '/blog/{slug}/' } } }`,
+    'content/blog/sourdough.md': '---\nslug: sourdough\ntitle: Sourdough\n---\n\n# Sourdough\n',
+    'dist/index.html': built('/', 'Bakery'),
+    'dist/blog/sourdough/index.html': built('/blog/sourdough/', 'Sourdough'),
+    'dist/blog/rye/index.html': built('/blog/rye/', 'Rye'),
+  })
+
+  const result = JSON.parse((await context(root, ['/blog/sourdough/', '--json'])).out)
+  expect(result.source).toEqual({ file: 'content/blog/sourdough.md', route: '/blog/sourdough/' })
+  expect(result.findings).toMatchObject([
+    {
+      code: 'CB_LINK_PAGE_MISSING',
+      origin: { kind: 'template', pages: ['/', '/blog/rye/', '/blog/sourdough/'] },
+      message:
+        'nav a.menu gives this finding on 3 pages, so the layout or a shared component renders it. On this page: /gone/blog/sourdough/.',
+    },
+  ])
+
+  const { out } = await context(root, ['/blog/sourdough/'])
+  expect(out).toContain('On this page: /gone/blog/sourdough/.')
+  expect(out).not.toContain('On /:')
 })
 
 test('a page context in JSON carries the links in with their placement', async () => {
@@ -255,7 +302,7 @@ test('without a build folder, context exits 2 and says how to build', async () =
   expect(code).toBe(2)
   expect(out).toBe('')
   expect(err).toBe(
-    'context: no build folder in dist/client, dist, out, build or public. Build the site first with astro build, or pass its folder: contentbit context --build <folder>',
+    'context: no build folder in dist, dist/client, out, build, _site or public. Build the site first with astro build, or pass its folder: contentbit context --build <folder>',
   )
 })
 
@@ -270,7 +317,7 @@ test('--build names the build folder, and site.build gives it otherwise', async 
   expect((await context(root, ['--build', 'other', '/'])).out).toContain('- Title: Flag')
   expect(await context(root, ['--build', 'gone'])).toMatchObject({
     code: 2,
-    err: 'context: build folder not found: gone',
+    err: "context: the build folder gone does not exist. Build the site with your site's build command first, or set site.build in contentbit.config.ts to the folder its build writes.",
   })
 })
 
@@ -323,6 +370,55 @@ test('a key that only the SEO config plans gives the contract of the page before
   expect(written.page).toBe('/blog/sourdough/')
 })
 
+test('an invalid SEO config heads the page and site contexts, and names itself when a key matches nothing', async () => {
+  const root = await project({
+    ...bakery,
+    'contentbit.seo.config.ts': `export default {
+      pageTypes: { recipe: { requiredFrontmatter: ['title'] } },
+      pageDefaults: { 'content/blog/': { type: 'recipe' } },
+      pages: { 'bread/focaccia': { type: 'recipe', slug: 'focaccia', title: 'Focaccia' } },
+    }`,
+    'valid.seo.mjs': `export default {
+      pageTypes: { recipe: { requiredFrontmatter: ['title'] } },
+      pageDefaults: [{ pathPrefix: 'content/blog/', type: 'recipe' }],
+    }`,
+  })
+  const notice = [
+    'The SEO config is invalid, so this context leaves out its page types, planned pages and contracts. Fix it, then run context again:',
+    '',
+    '- contentbit.seo.config.ts: pageDefaults: Invalid input: expected array, received object',
+  ].join('\n')
+
+  const page = await context(root, ['/blog/sourdough/'])
+  expect(page.code).toBe(0)
+  expect(page.out.startsWith(`# Page context: /blog/sourdough/\n\n${notice}\n`)).toBe(true)
+  const site = await context(root)
+  expect(site.out.startsWith(`# Site context\n\n${notice}\n`)).toBe(true)
+
+  const invalid = {
+    code: 'CB_SEO_CONFIG_INVALID',
+    file: 'contentbit.seo.config.ts',
+    message: 'pageDefaults: Invalid input: expected array, received object',
+  }
+  for (const args of [['/blog/sourdough/'], []]) {
+    const json = JSON.parse((await context(root, ['--json', ...args])).out)
+    expect(Object.keys(json).slice(0, 2)).toEqual(['schemaVersion', 'seoConfigFindings'])
+    expect(json.seoConfigFindings).toEqual([expect.objectContaining(invalid)])
+  }
+
+  const planned = await context(root, ['focaccia'])
+  expect(planned.code).toBe(2)
+  expect(planned.err).toContain(
+    'context: no built page, Markdown file, key or slug matches focaccia. The SEO config is invalid, so context cannot see the pages it plans. contentbit.seo.config.ts: pageDefaults: Invalid input: expected array, received object.',
+  )
+
+  const ignored = await context(root, ['--no-seo', '/blog/sourdough/'])
+  expect(ignored.out).not.toContain('The SEO config is invalid')
+  const valid = await context(root, ['--seo-config', 'valid.seo.mjs', '/blog/sourdough/'])
+  expect(valid.out).not.toContain('The SEO config is invalid')
+  expect(valid.out).toContain('Page type: recipe. Acceptance checks:')
+})
+
 test('with prefixDefaultLocale false, the default locale attaches without a locale prefix', async () => {
   const root = await project({
     'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { defaultLocale: 'en', prefixDefaultLocale: false, routes: { 'content/blog': '/{locale}/blog/{slug}/' } } }`,
@@ -335,10 +431,7 @@ test('with prefixDefaultLocale false, the default locale attaches without a loca
 
   const { pages } = JSON.parse((await context(root, ['--json'])).out)
   expect(
-    pages.map(({ path, source }: { path: string; source?: string }) => [
-      path,
-      source && relative(root, source),
-    ]),
+    pages.map(({ path, source }: { path: string; source?: string }) => [path, source]),
   ).toEqual([
     ['/', undefined],
     ['/blog/salt/', 'content/blog/salt/en.md'],
