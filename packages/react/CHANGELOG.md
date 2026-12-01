@@ -1,5 +1,16 @@
 # @contentbit/react
 
+## 2.0.0-next.0
+
+### Major Changes
+
+- e94065e: This package has no changes of its own. Contentbit packages share one version, so move it to 2.0 with the other Contentbit packages.
+
+### Patch Changes
+
+- Updated dependencies [e94065e]
+  - @contentbit/core@2.0.0-next.0
+
 ## 1.0.0
 
 ### Major Changes
