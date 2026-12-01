@@ -73,8 +73,9 @@ It writes `contentbit.config.ts` with what `check` needs:
   `src/`, and a file at the root is named on its own. A site with no Markdown
   gets no `content`, and `check` reads its built pages alone.
 - `site.build`: the folder the framework builds to, whether the build exists
-  yet or not. Astro writes `dist`, a Next.js static export `out`, TanStack
-  Start `dist/client`, and Eleventy `_site`. Otherwise `init` takes the folder
+  yet or not. Astro writes `dist`, or `dist/client` with the Node or
+  Cloudflare adapter, a Next.js static export `out`, TanStack Start
+  `dist/client`, and Eleventy `_site`. Otherwise `init` takes the folder
   that `check` detects. `check` fails while that folder is missing, so a CI
   job fails on a site that writes no static HTML. On an Astro app with
   `output: 'server'` and no prerendered page, a Next.js app without

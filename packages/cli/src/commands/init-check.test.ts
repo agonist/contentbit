@@ -253,6 +253,51 @@ test('on an Astro server app that prerenders a page, init says nothing about ser
   expect(out).not.toContain('renders this site on a server')
 })
 
+test.each([
+  ['no adapter', '', 'dist'],
+  [
+    'the Node adapter',
+    "import node from '@astrojs/node'\nexport default { adapter: node() }",
+    'dist/client',
+  ],
+  [
+    'the Cloudflare adapter',
+    "import cloudflare from '@astrojs/cloudflare'\nexport default { adapter: cloudflare() }",
+    'dist/client',
+  ],
+  [
+    'the Netlify adapter',
+    "import netlify from '@astrojs/netlify'\nexport default { output: 'server', adapter: netlify() }",
+    'dist',
+  ],
+  [
+    'the Vercel adapter',
+    "import vercel from '@astrojs/vercel'\nexport default { adapter: vercel() }",
+    'dist',
+  ],
+  [
+    'the Vercel adapter and server output',
+    "import vercel from '@astrojs/vercel'\nexport default { output: 'server', adapter: vercel() }",
+    'dist/client',
+  ],
+])(
+  'before the first build, init sets site.build to where Astro with %s writes the pages',
+  async (_, config, build) => {
+    const dir = await project(
+      { dependencies: { astro: '^7.0.0' } },
+      {
+        'astro.config.mjs': config,
+        'src/pages/index.astro': '---\nexport const prerender = true\n---\n<h1>Home</h1>',
+      },
+    )
+
+    const result = await init(dir)
+
+    expect(result.out).toContain(`no build yet in ${build}, the folder Astro builds to`)
+    expect(result.config).toContain(`  site: {\n    build: '${build}',\n  },`)
+  },
+)
+
 test('init finds the Markdown wherever it lives, outside node_modules, the build and repository files', async () => {
   const dir = await project(
     { dependencies: { astro: '^6.0.0' }, scripts: { build: 'astro build' } },
