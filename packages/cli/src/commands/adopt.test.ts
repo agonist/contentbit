@@ -216,6 +216,28 @@ test('adopt lists the Markdown findings it counts', async () => {
   expect(out.match(/^\s+\d+\. /gm)).toHaveLength(count)
 })
 
+test('adopt lists the Markdown findings check reports, with their paths relative to the project', async () => {
+  const dir = await fixture({
+    'contentbit.config.mjs': "export default { content: 'content/*.md' }",
+    'content/aside.md':
+      '---\nslug: aside\ntitle: Aside\nlinksTo: [orphan]\n---\n\n# Aside\n\n:::note\nA Starlight aside.\n:::\n',
+    'content/orphan.md': '---\nslug: orphan\ntitle: Orphan\n---\n\n# Orphan\n\n#### Deep\n',
+    'content/draft.md':
+      '---\nslug: draft\ntitle: Draft\ndraft: true\n---\n\n# Draft\n\n#### Deep\n',
+  })
+  const findings = async (command: string) => {
+    const io = fakeIo()
+    await withCwd(dir, () => run([command, '--json'], io))
+    const report = JSON.parse(io.out.join('\n'))
+    return (report.content?.findings ?? report.findings).map(
+      ({ file, code }: { file: string; code: string }) => [file, code],
+    )
+  }
+
+  expect(await findings('adopt')).toEqual([['content/orphan.md', 'CB_HEADING_LEVEL_SKIPPED']])
+  expect(await findings('check')).toEqual(await findings('adopt'))
+})
+
 test('adopt proposes a {slug} route under a prefix, and the build folder it was given', async () => {
   const dir = await fixture({
     'content/posts/2024-01-salt.md': post({ slug: 'salt', title: 'Salt' }),

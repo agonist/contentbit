@@ -10,12 +10,25 @@ import {
   type DiscoveredContentPageFacts,
   type LinkResolveMode,
 } from '@contentbit/core'
-import type { BuiltSite } from '@contentbit/built-site'
-import { buildCommand, buildFolders, findBuildFolder, readBuild } from '@contentbit/project'
+import { isUnpublished, type BuiltSite } from '@contentbit/built-site'
+import {
+  buildCommand,
+  buildFolders,
+  findBuildFolder,
+  readBuild,
+  reportedFindings,
+} from '@contentbit/project'
 
 import { CliError, type Io } from '../run.js'
 
-import { color, displayPath, formatFinding, formatRows, section } from '../cli-format.js'
+import {
+  color,
+  displayPath,
+  formatFinding,
+  formatRows,
+  reportJson,
+  section,
+} from '../cli-format.js'
 import { resolveContentCommandConfig } from '../command-config.js'
 import { loadContentProject, withCliErrors } from '../content-project.js'
 import {
@@ -118,8 +131,14 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
   const linkResolve = inferLinkResolution(frontmatters)
   // Re-run the shared scan with the strategy we just inferred. This avoids
   // treating legitimate localized slugs as duplicates in the adoption report.
+  const publishing = {
+    draftField: config.site?.draftField,
+    dateField: config.site?.dateField,
+    now: new Date(),
+  }
   const scan = scanContentProject(project.sources, project.registry, {
     linkOptions: { resolve: linkResolve },
+    isUnpublished: ({ frontmatter }) => isUnpublished(frontmatter, publishing),
   })
   const linkOptions = config.resolveLinkOptions()
   const pageRoutes = await pageRoutesReport(
@@ -134,14 +153,14 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
   const report = createAdoptionReport(
     globs,
     project.files.length,
-    scan.findings,
+    reportedFindings(scan.findings, config, site !== undefined),
     scan.files,
     root,
     pageRoutes,
     site && fromRoot(root, site.root),
   )
 
-  if (input.json) io.stdout(JSON.stringify(report, null, 2))
+  if (input.json) io.stdout(reportJson(report, root, site?.root))
   else io.stdout(formatAdoptionReport(report))
   return 0
 }

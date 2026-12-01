@@ -219,11 +219,11 @@ export function relativeInside(folder: string, file: string): string | undefined
   return outside ? undefined : path
 }
 
-/** The Markdown findings that check, context and Studio report. The built pages are the one
- * source of truth for links, so the frontmatter link graph reports nothing here. */
-function reportedFindings(
+/** The Markdown findings that check, context, Studio and adopt report. The built pages are the
+ * one source of truth for links, so the frontmatter link graph reports nothing here. */
+export function reportedFindings(
   findings: ContentProjectFinding[],
-  { blocks }: LoadSiteInput,
+  { blocks }: Pick<LoadSiteInput, 'blocks'>,
   built: boolean,
 ): ContentProjectFinding[] {
   return findings.filter(
