@@ -2,15 +2,15 @@ import { Grid } from '@/components/og/grid'
 import { ImageResponse } from 'next/og'
 
 export const dynamic = 'force-static'
-export const alt = 'contentbit: programmatic SEO content infrastructure'
+export const alt = 'contentbit: catch SEO mistakes before you deploy'
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
 export default function Image() {
   return new ImageResponse(
     <Grid
-      title="Build programmatic SEO pages that stay consistent."
-      description="Page contracts. Agent briefs. Content and link checks before publishing."
+      title="Catch SEO mistakes before you deploy."
+      description="Checks for your built pages. Page context for your agents."
       brand="contentbit"
       accent="#10b981"
     />,

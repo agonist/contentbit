@@ -411,6 +411,9 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0
     devDependencies:
+      '@contentbit/built-site':
+        specifier: workspace:*
+        version: link:../packages/built-site
       '@contentbit/studio':
         specifier: workspace:*
         version: link:../packages/studio

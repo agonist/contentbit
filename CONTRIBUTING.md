@@ -61,3 +61,6 @@ push to main, the release workflow keeps a "Version Packages" PR up to date
 with the pending changesets. Merging that PR bumps versions, updates
 changelogs, publishes to npm, and creates GitHub releases. Nothing publishes
 until that PR is merged.
+
+Run the gates in [the release checklist](docs/release-checklist.md) before you
+merge it.

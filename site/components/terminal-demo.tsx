@@ -80,7 +80,7 @@ export function TerminalDemo({ title = '~', lines, speed = 25, replayable }: Ter
   function renderLine(line: TerminalLine, visibleText: string, cursor: boolean, key: number) {
     const type = lineType(line)
     return (
-      <div key={key} className={LINE_CLASS[type]}>
+      <div key={key} className={`${LINE_CLASS[type]} whitespace-pre-wrap`}>
         {type === 'command' && <span className="text-muted-foreground">$ </span>}
         {visibleText === '' && type !== 'command' ? ' ' : visibleText}
         {cursor && <span className="caret" />}

@@ -1,42 +1,83 @@
 ---
-title: Adopt an existing content library
-description: Inspect an existing Markdown library, find integrity issues, and generate reviewable Contentbit setup proposals without modifying files.
+title: Adopt an existing site
+description: Propose page routes from a site's build and review the health of its Markdown, without changing a file.
 ---
 
-Use `contentbit adopt` before adding Contentbit to an established project. It
-scans Markdown, reports the current health findings, infers a link-resolution
-strategy, shows locale coverage for stable page keys, and prints setup files to
-review. It never writes source files or configuration.
+Use `contentbit adopt` on a site that already has Markdown and a build. It
+matches the Markdown files to the built pages and proposes the page routes
+that connect them, so `check` can point a finding at the Markdown line that
+causes it. It also reports the health of the Markdown and prints a
+`contentbit.config.ts` to review. It never writes source files or
+configuration.
+
+`contentbit init` runs the same route proposal when it finds a build. Run
+`adopt` when `init` ran before the first build, or after the site's URLs
+change.
+
+Build the site, then run:
 
 ```bash
-contentbit adopt "content/**/*.{md,mdx}" --dry-run
+contentbit adopt
 ```
 
-With no glob, adoption reads `content` from your `contentbit.config.ts`, or
-looks for `content/**/*.{md,mdx}` from the current directory. Pass explicit
-globs when content lives elsewhere:
+On a small Astro blog with three posts in `content/blog/`, the report starts
+with the inventory and the routes:
+
+```text
+contentbit adopt
+
+Read-only adoption report — no files were changed.
+
+Inventory
+  Files     3
+  Slugs     0
+  Keys      0
+  Locales   0
+  Links     0
+  Findings  0
+
+Inferred Link Strategy
+  global-slug
+
+Page Routes
+  Build     dist, 5 pages
+  Attached  3 of 3 Markdown files
+  content/blog  /blog/{path}  3 of 3 files
+```
+
+It ends with the config to copy:
+
+````text
+Suggested contentbit.config.ts
+```ts
+import { defineContentConfig } from '@contentbit/core'
+
+export default defineContentConfig({
+  content: 'content/**/*.{md,mdx}',
+  links: {
+    resolve: 'global-slug',
+    routes: {
+      'content/blog': '/blog/{path}',
+    },
+  },
+})
+```
+
+Copy, adapt, and review these proposals before creating files.
+````
+
+The report also suggests frontmatter repairs, such as a `slug` for each file
+that has none, and a baseline SEO contract when the files declare a page
+`type`. Pass globs when the Markdown is not in your config's `content`:
 
 ```bash
 contentbit adopt "docs/**/*.md" "blog/**/*.mdx" --json
 ```
 
-## What adoption infers
-
-- frontmatter coverage for `slug`, `key`, `locale`, titles, descriptions, and
-  declared `linksTo` relationships
-- a link strategy: global slugs, same-locale slugs, or locale-aware stable keys
-- locale coverage for every key that has localized pages
-- observed `type` values, common sections, and consistently present frontmatter
-  as baseline SEO contract proposals
-- page routes from the build folder, one URL pattern for each content directory
-
 ## Propose page routes from the build
 
-`check` points the findings of a built page at the Markdown lines that wrote
-it when [page routes](/docs/reference/configuration#page-routes) give each file
-its URL. Build the site, then run adoption. It reads the same build folder as
-`check`: `site.build`, or the first of `dist/client`, `dist`, `out`, `build`,
-and `public` that has an `index.html`. Pass another folder with `--build`:
+Adoption reads the same build folder as `check`. Pass another folder with
+`--build`:
 
 ```bash
 contentbit adopt --build _site
@@ -59,16 +100,8 @@ not find the build folder.
 
 ## Review the integrity report
 
-Adoption uses the same scan as `check` and Studio. Before accepting the config
-proposal, review duplicate titles and descriptions, multiple H1s, heading-level
-jumps, relative Markdown links that do not resolve, and locale and key
-coverage findings.
-
-After you create and adapt the proposed config, run the normal daily loop:
-
-```bash
-contentbit check --watch
-```
-
-The watch session reruns `check` after a change in a scanned content folder or
-in the build folder. In CI, run `contentbit check --strict` after the build.
+Before you accept the config, review duplicate titles and descriptions,
+multiple H1s, heading-level jumps, relative Markdown links that do not
+resolve, and locale and key coverage. Then run `contentbit check --watch` while
+you fix them, and run `check` after the build in
+[CI](/docs/guides/ci).

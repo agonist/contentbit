@@ -3,8 +3,13 @@ title: Render documents
 description: Render a validated contentbit document in React, Astro, or plain Markdown.
 ---
 
-Renderers consume a validated document. Parse and validate first, then hand the
-result to the target that matches your app:
+Contentbit turns Markdown with blocks into a validated document tree, and a
+renderer turns the tree into output. The registry does not import React,
+Astro, or your styles. Your app owns the prose renderer, the block components,
+routing, and page chrome, and the same document renders in any target.
+
+Parse and validate first, then hand the result to the target that matches your
+app:
 
 ```ts
 import { genericBlocks } from '@contentbit/blocks'
@@ -14,7 +19,9 @@ const registry = createBlockRegistry().use(genericBlocks())
 const document = assertValidDocument(compileDocument(markdown, registry), 'article.md')
 ```
 
-For the design behind this split, see [Rendering model](/docs/concepts/rendering-model).
+Validate in CI as well, before the site builds. A preview or a dev server
+still meets broken work in progress, so each renderer has a policy for an
+invalid block: `fallback` in React, and `onInvalid` in Astro.
 
 ## React
 

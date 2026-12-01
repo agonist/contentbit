@@ -1,189 +1,158 @@
 ---
-title: LLM-agent integration
-description: Give Codex, Claude Code, Cursor, Copilot, and other LLM agents a fast validated writing loop.
+title: Agent skills
+description: Install the AGENTS.md block and the Claude Code skills that make a coding agent read a page's context before it edits, and check the site after.
 ---
 
-Use this guide to install or refresh the agent files that make contentbit part
-of your normal LLM writing loop. After setup, the agent reads live block
-instructions from the CLI, writes Markdown, validates the result, and fixes
-diagnostics until the document is clean.
+`contentbit agents` installs the guidance that puts contentbit in a coding
+agent's loop: read the page's context before the edit, validate the Markdown
+after it, and run `check` once the site is rebuilt. It works in any agent that
+reads `AGENTS.md` and runs shell commands, such as Codex, Cursor, Copilot, or
+Claude Code.
 
-If you already ran `contentbit init`, try this now:
-
-> write a blog post about our new dark mode
-
-> audit my content
-
-For an existing project, install or refresh the integration first:
+`contentbit init` installs it, unless you pass `--no-agents`. In an existing
+project, or after you upgrade the CLI, run:
 
 ```bash
 contentbit agents
 ```
 
-The failed validation in the middle of this session is expected. It is the
-feedback loop doing its job.
+A session with the guidance installed looks like this:
 
 <AgentSession
+  title="agent · bakery"
   steps={[
-    { kind: 'user', text: 'write a blog post about our new dark mode' },
-    { kind: 'skill', name: 'contentbit-author' },
+    { kind: 'user', text: 'fix the broken links on the blog' },
     {
       kind: 'command',
-      command: 'contentbit instructions --audience llm',
-      exitCode: 0,
-    },
-    { kind: 'assistant', text: 'The guide lists 9 blocks, including the custom quote block. Drafting content/dark-mode.md with a callout, a comparison, and a closing quote.' },
-    {
-      kind: 'command',
-      command: 'contentbit validate content/dark-mode.md',
+      command: 'contentbit check',
       exitCode: 1,
-      output: 'content/dark-mode.md:18:1 error CB_ROW_COLUMNS\n:::comparison rows require 3 columns (label | left | right). Found 2.\nhint: Format: - label | left | right',
+      output:
+        'error CB_LINK_PAGE_MISSING  nav a on 5 pages: / (/about/), /blog/ (/about/), /blog/baking/ (/about/) and 2 more\nerror CB_LINK_ANCHOR_MISSING  1 finding on 1 page\n   content/blog/proofing.md:15:44  The link /blog/shaping/#pre-shape points to an id that /blog/shaping/ does not have.',
     },
-    { kind: 'assistant', text: 'Line 18 is missing the second column value. Fixing the row and revalidating.' },
+    {
+      kind: 'assistant',
+      text: 'The nav links to a missing /about/ page on every page, so the fix goes in the layout. The proofing post links to an id that the shaping page does not have. Reading the shaping page to find its ids.',
+    },
     {
       kind: 'command',
-      command: 'contentbit validate content/dark-mode.md',
+      command: 'contentbit context /blog/shaping/',
       exitCode: 0,
-      output: '1 file(s): 0 errors, 0 warnings',
+      output:
+        '## Outline, 99 words\n\n- h1 Shaping a loaf, 30 words\n  - h2 Preshape #preshape, 31 words\n  - h2 Final shape #final-shape, 38 words',
     },
-    { kind: 'assistant', text: 'Done. content/dark-mode.md validates clean.' },
+    {
+      kind: 'assistant',
+      text: 'The heading id is #preshape. Fixing the link in proofing.md, removing the About link from the layout, then building and checking again.',
+    },
+    {
+      kind: 'command',
+      command: 'contentbit validate content/blog/proofing.md',
+      exitCode: 0,
+      output: 'Validation\n  Files     1\n  Errors    0\n  Warnings  0',
+    },
+    {
+      kind: 'command',
+      command: 'pnpm run build && contentbit check',
+      exitCode: 0,
+      output: 'warning CB_PAGE_DESCRIPTION_MISSING  1 finding on 1 page\n   /blog/  The page has no meta description.\n\nErrors    0\nWarnings  1',
+    },
+    {
+      kind: 'assistant',
+      text: 'Both links are fixed. One warning is left: the /blog/ listing page has no meta description.',
+    },
   ]}
 />
 
+The commands print real output from a small Astro blog, shortened. The
+agent's lines are an example.
+
 ## What gets installed
 
-`contentbit init` installs the integration automatically (skip with
-`--no-agents`). In an existing project, or after upgrading the CLI:
+`contentbit agents` manages two kinds of files:
+
+- **`AGENTS.md`.** A block between `<!-- contentbit:start -->` and
+  `<!-- contentbit:end -->` markers, with the writing and audit loops. A rerun
+  refreshes only the block.
+- **Claude Code skills.** When a `.claude/` directory exists, or when you pass
+  `--claude`, two skills land in `.claude/skills/`:
+  - `contentbit-author` writes or edits a page: it reads the authoring guide
+    and the page's context, writes the Markdown, and validates it until clean.
+  - `contentbit-audit` reports on the site: it runs `check --json` and
+    `context`, ranks what it finds, and changes no file.
+
+On a project with no `.claude/` directory:
 
 ```bash
-contentbit agents
+contentbit agents --claude
 ```
 
-This manages:
+```text
+updated: AGENTS.md (contentbit block)
+installed: .claude/skills/contentbit-author/SKILL.md
+installed: .claude/skills/contentbit-audit/SKILL.md
+restart your Claude Code session so skills are picked up.
+Guide: https://contentbit.dev/docs/guides/agents
+```
 
-- **`AGENTS.md`**: a fenced block between `<!-- contentbit:start -->` and
-  `<!-- contentbit:end -->` markers with compact instructions any LLM agent reads
-  (Cursor, Codex, Copilot, ...). Your content outside the markers is never
-  touched; re-running refreshes only the block.
-- **Claude Code skills**: when a `.claude/` directory exists (or forced with
-  `--claude` when it doesn't), two skills land in `.claude/skills/`:
-  - `contentbit-author`: the writing loop: fetch the authoring guide, write,
-    validate, fix diagnostics until exit 0.
-  - `contentbit-audit`: the health check: run `check` across the site, flag
-    validation issues, built-page and internal-link problems, thin sections,
-    block-less long documents, and missing image alt text, in that order.
+Each skill carries a version. When an installed skill differs from the one
+the CLI ships, `check` reports `CB_SKILL_DRIFT`. Run `contentbit agents` again
+to refresh it.
 
-Pass `--no-agents-md` to manage only the skills.
-Run `contentbit agents --check` to see what would be created, refreshed, or
-skipped before writing files.
+## The writing loop
 
-Project configuration matters too. Generated instructions tell the LLM agent
-to use the nearest `contentbit.config.ts`, which holds the canonical content
-glob, registry, link fields, and SEO config.
-
-## Use the writing loop
-
-The author skill follows the same loop you would run by hand:
+The author skill runs the loop you would run by hand:
 
 ```bash
-# 1. the live guide, including your custom blocks
+# 1. The authoring guide for this project's blocks, custom blocks included
 contentbit instructions --audience llm
 
-# 2. if the project uses link frontmatter, load the current graph
-contentbit links
+# 2. The page as the build serves it, or the site for a new page
+contentbit context /blog/proofing/
+contentbit context
 
-# 3. write the document, then validate until clean
-contentbit validate content/new-post.md
-```
+# 3. After the edit, the blocks and the frontmatter links
+contentbit validate content/blog/proofing.md
 
-Both skills use `contentbit.config.ts`, so they adapt to your layout without
-copying project arguments into every command.
-
-If the project has `contentbit.seo.config.ts` and the task is a search-targeted
-page, give the agent the page brief before it writes:
-
-```bash
-contentbit brief <key-or-slug> --json
-```
-
-The brief is the structure contract: target facts, intent, keywords, required
-sections, required blocks, required links, related pages, and acceptance checks.
-After the edit, run `check --strict-seo`.
-
-Generated instructions document every block prop, enum value, default, and
-description. That is why the agent can follow a "never guess props" rule. For
-the model behind this, see [LLM authoring](/docs/concepts/llm-authoring).
-
-## Use the audit loop
-
-The audit skill starts with `check`, which prints the built-page and Markdown
-findings and can also emit JSON:
-
-```bash
+# 4. After the site's build, the built pages
 contentbit check
+```
+
+[Give an agent a page's context](/docs/guides/context) says what the page and
+site contexts hold, and
+[Typed Markdown blocks](/docs/guides/typed-blocks#the-authoring-instructions)
+what the authoring guide holds. The skill treats the contract of the page's
+type as the structure brief.
+
+## The audit loop
+
+The audit skill starts from the whole site:
+
+```bash
 contentbit check --json
+contentbit context
 ```
 
-Use `stats` when you need raw per-document metrics:
-
-```bash
-contentbit stats
-```
-
-Each stats entry carries a heading outline with per-section word counts, block
-usage by name, link domains, and a validation summary. Full field reference and
-recipes: [Document stats & auditing](/docs/guides/stats). Check behavior:
-[Check a site](/docs/guides/check).
-
-For a human review pass over the same content set, open the read-only Studio:
-
-```bash
-pnpm studio
-```
-
-Studio is for browsing previews, links, backlinks, keywords, and findings.
-Agents should keep using `check --json` and `stats` when they need stable data.
-
-For internal-link health, use the graph command next to stats:
-
-```bash
-contentbit links
-contentbit links --fix
-```
-
-The first command writes `.contentbit/link-index.json` with resolved `linksTo`
-and derived `linkedFrom`. The second safely rewrites `linksTo` values that still
-point at known aliases after a slug rename. The author skill uses that index as
-context when sibling documents declare `slug`, `linksTo`, `aliases`, or
-`keywords`, and asks new linked pages to include `keywords.primary` and
-`keywords.secondary` search-intent phrases for future link selection. Full
-workflow:
-[Internal linking](/docs/guides/internal-linking).
+It then runs `contentbit context <page>` on each page it reports on, and ranks
+the findings: validation errors first, then built-page errors such as broken
+links, then unlinked pages and primary keywords that several pages declare,
+then thin and block-less documents. It changes no file, and offers the fixes
+as a follow-up for the author skill.
 
 ## Add contentbit to your own skills
 
-You may already have skills for your content workflows, such as a blog-post or
-changelog skill. Add contentbit as a context source and a quality gate with
-this instruction:
+You may already have skills for your content, such as a blog-post or a
+changelog skill. Add contentbit as the context source and the check with this
+instruction:
 
 ```markdown
-Before writing, run `contentbit instructions --audience llm`
-and follow it exactly. Never guess block syntax. If sibling documents use
-internal-link frontmatter, run `contentbit links` and choose
-`linksTo` values from the generated index. After writing, run
-`contentbit validate` and fix every diagnostic
-(`file:line:col severity CODE message`, with `hint:` lines) until it exits 0.
+Before you edit a page, run `contentbit context <page>` and keep its declared
+keyword, its links, and the contract of its type. For a new page, run
+`contentbit context` and pick link targets from its pages. Run
+`contentbit instructions --audience llm` and follow it; never guess block
+syntax. After you write, run `contentbit validate <file>` and fix every
+diagnostic until it exits 0. Then build the site and run `contentbit check`.
 ```
 
-For data-informed writing, feed `contentbit check --json` or `contentbit stats`
-output in as well — for example, have the skill check sibling documents'
-outlines and block usage so new content matches the structure of what already
-works.
-
-For the full SEO agent loop, see
-[Programmatic SEO workflows](/docs/guides/programmatic-seo).
-
-This works in any LLM agent that can run shell commands. The CLI is the interface;
-skills, rules files, and prompts are thin adapters over it.
-
-For flags and command syntax, see the [CLI reference](/docs/reference/cli).
+The skills, the `AGENTS.md` block, and this instruction all run the CLI, so
+they stay current when it changes. The [CLI reference](/docs/reference/cli#agents)
+lists the options of `contentbit agents`.

@@ -156,6 +156,28 @@ test('createSeoBrief works for planned pages', () => {
   expect(brief.acceptanceChecks).toContain('Create the Markdown source file for this planned page.')
 })
 
+test('acceptance checks count one linked page in the singular', () => {
+  const linkChecks = (minLinks: number) => {
+    const evaluation = evaluateSeoProject({
+      config: defineSeoConfig({
+        pageTypes: { guide: { minOutgoingLinks: minLinks, minIncomingLinks: minLinks } },
+        pages: { planned: { type: 'guide' } },
+      }),
+      files: [],
+    })
+    return createSeoBrief(evaluation, 'planned').acceptanceChecks.slice(0, 2)
+  }
+
+  expect(linkChecks(1)).toEqual([
+    'Document links to at least 1 other page.',
+    'At least 1 other page links to the document.',
+  ])
+  expect(linkChecks(2)).toEqual([
+    'Document links to at least 2 other pages.',
+    'At least 2 other pages link to the document.',
+  ])
+})
+
 test('createSeoBrief resolves keys before slugs across the whole inventory', () => {
   const evaluation = evaluateSeoProject({
     config: defineSeoConfig({

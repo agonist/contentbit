@@ -1,9 +1,9 @@
 'use client'
 
 import { CopyButton } from '@/components/copy-button'
+import { useSharedChoice } from '@/lib/use-shared-choice'
 import { cn } from '@/lib/utils'
 import posthog from 'posthog-js'
-import { useEffect, useState } from 'react'
 
 /*
  * Package-manager switcher for install commands. The choice persists across
@@ -22,26 +22,13 @@ function runner(pm: Pm, rest: string): string {
   return `npx ${rest}`
 }
 
-const STORAGE_KEY = 'contentbit-pm'
-
 /** `command` is the dlx-style remainder, e.g. "contentbit@latest init". */
 export function InstallTabs({ command }: { command: string }) {
-  const [pm, setPm] = useState<Pm>('pnpm')
-
-  useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY) as Pm | null
-    if (saved && MANAGERS.includes(saved)) setPm(saved)
-    // Every switcher on the page follows the same selection.
-    const onSync = (e: Event) => setPm((e as CustomEvent<Pm>).detail)
-    window.addEventListener(STORAGE_KEY, onSync)
-    return () => window.removeEventListener(STORAGE_KEY, onSync)
-  }, [])
+  const [pm, setPm] = useSharedChoice<Pm>('contentbit-pm', MANAGERS, 'pnpm')
 
   function select(next: Pm) {
     if (next === pm) return
     setPm(next)
-    localStorage.setItem(STORAGE_KEY, next)
-    window.dispatchEvent(new CustomEvent(STORAGE_KEY, { detail: next }))
     posthog.capture('package_manager_selected', { package_manager: next, command })
   }
 

@@ -16,11 +16,11 @@ export function LandingFooter() {
           .
         </p>
         <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-          <Link href="/programmatic-seo" className="hover:text-foreground transition-colors">
-            Programmatic SEO
-          </Link>
           <Link href="/docs" className="hover:text-foreground transition-colors">
             Docs
+          </Link>
+          <Link href="/programmatic-seo" className="hover:text-foreground transition-colors">
+            Programmatic SEO
           </Link>
           <Link href="/blocks" className="hover:text-foreground transition-colors">
             Blocks

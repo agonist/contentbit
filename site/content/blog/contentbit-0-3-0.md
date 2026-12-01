@@ -183,10 +183,9 @@ Parse the frontmatter and invert `linksTo` yourself — the starters ship a
 like agents and pipelines.
 :::
 
-The terse version of all this lives in the [changelog](/docs/changelog). The
-full reference, with every diagnostic code, every resolver mode, and the exact
-`--fix` rules, is in the [internal linking
-guide](/docs/guides/internal-linking).
+The terse version of all this lives in the [changelog](/docs/changelog).
+Contentbit 2.0 removed the `links` command, and the
+[upgrade notes](/docs/guides/upgrade) say what replaces it.
 
 :::callout{type="note" title="Written under its own rules"}
 This post is a contentbit document, and its frontmatter links to the 0.2.0

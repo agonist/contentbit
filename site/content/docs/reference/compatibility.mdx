@@ -1,11 +1,11 @@
 ---
 title: Compatibility and stability
-description: The v1 compatibility promise for packages, configuration, diagnostics, and machine-readable output.
+description: The compatibility promise for packages, configuration, diagnostics, and machine-readable output.
 ---
 
-This policy takes effect with Contentbit **1.0.0**. The current 0.x releases are
-pre-v1; a `schemaVersion` ending in `.v1` identifies a data format, not the
-package's release version.
+This policy took effect with Contentbit 1.0.0, and 2.0 is a major release
+under it. A `schemaVersion` ending in `.v1` identifies a data format, not the
+package's release version, so the 2.0 outputs carry `.v1` identifiers.
 
 ## Public interfaces
 
@@ -21,10 +21,11 @@ The following are the supported package entry points:
 | Local Studio | `@contentbit/studio` |
 
 Exported functions and types, documented Markdown directive syntax, built-in
-block schemas, and documented command options are covered by the v1 promise.
+block schemas, and documented command options are covered by this promise.
 Import through these entry points. Files under `dist/` or `src/` are
 implementation details, even when included in a package. `@contentbit/project`
-is internal and is not a published dependency for consumers.
+and `@contentbit/built-site` are internal and are not published dependencies
+for consumers.
 
 Studio's local HTTP routes support its own dashboard. They are not a stable
 integration interface; use `contentbit context --json` for portable site data.
@@ -53,31 +54,17 @@ same release version.
 
 ## Changes in 2.0
 
-2.0 is a major release under this policy:
-
-- `contentbit check` replaces `contentbit doctor`, which now exits 2 and names
-  `check`. `doctor --strict-warnings` becomes `check --strict`, and
-  `check --json` prints a `contentbit.site-check.v1` report.
-- `@contentbit/core` no longer reports the Markdown diagnostics
-  `CB_H1_MISSING`, `CB_INTERNAL_URL_UNRESOLVED`, and
-  `CB_MARKDOWN_ANCHOR_UNRESOLVED`. `check` reports these problems from the
-  built pages as `CB_PAGE_H1_MISSING`, `CB_LINK_PAGE_MISSING`, and
-  `CB_LINK_ANCHOR_MISSING`.
-- `contentbit context` replaces `contentbit links`, `stats`, `snapshot`, and
-  `brief`, which now exit 2 and name it. `@contentbit/core` no longer exports
-  `buildLinkIndex`, `validateLinks`, `serializeLinkIndex`,
-  `aliasReplacementsForPage`, or `linkGraphSummary`.
-- For a Markdown file with a built page, the SEO config's link minimums count
-  content links on the built pages and report `CB_PAGE_LINK_REQUIRED`,
-  `CB_PAGE_OUTGOING_LINKS_MIN`, and `CB_PAGE_INCOMING_LINKS_MIN` in place of the
-  `CB_SEO_` codes.
-- `content` is optional in the Contentbit config, which gains a `site` section.
-
-The [v2 upgrade notes](/docs/maintainers/v2-upgrade) explain the migration.
+In 2.0, `contentbit check` replaces `doctor`, and `contentbit context` replaces
+`links`, `stats`, `snapshot`, and `brief`. `@contentbit/core` no longer reports
+three Markdown diagnostics that `check` now reports from the built pages, and no
+longer exports the link index functions. For a Markdown file with a built page,
+the SEO link minimums report `CB_PAGE_` codes in place of the `CB_SEO_` codes.
+`content` is optional in the Contentbit config, which gains a `site` section.
+[Upgrade from 1.x](/docs/guides/upgrade) lists each change and its migration.
 
 ## Configuration
 
-[Contentbit config](/docs/guides/project-config) is the shared source for content
+[Contentbit config](/docs/reference/configuration) is the shared source for content
 globs, registry location, generic-block policy, link resolution, SEO settings,
 and the site's build folder and origin. Explicit command flags override the
 corresponding project defaults. Package scripts supply compatibility defaults
@@ -105,7 +92,8 @@ files report empty matches as an input error.
 Use diagnostic `code`, `severity`, source location, and structured fields for
 automation. Existing codes retain their documented meaning within a major
 version; new codes may be added. Human-readable messages, hints, terminal
-colors, whitespace, and formatted Markdown briefs are not parsing contracts.
+colors, whitespace, and the Markdown that `contentbit context` prints are not
+parsing contracts.
 
 These outputs carry an explicit format identifier:
 
@@ -144,6 +132,7 @@ root that contains them.
 | Astro | Peer range `^5.0.0 \|\| ^6.0.0 \|\| ^7.0.0`; the standalone release fixture currently exercises Astro 7. |
 | Next.js | React integration; the packed-package gate builds a fresh Next 16 project using `src/app`. |
 | TanStack | React integration; the standalone fixture's locked versions are exercised by release gates. |
+| Sites | `check` and `context` read a static build folder of HTML pages. They do not read a running server. |
 | Operating systems | Automated release gates run on Linux. macOS is used for local verification; Windows is not yet covered by an end-to-end release gate. |
 
 Peer ranges describe accepted dependency versions; they do not mean every
@@ -160,5 +149,5 @@ validation, `check` on the starters' builds, rendering, Next initialization,
 and installed Studio dashboard and preview responses. It uses tarballs for direct and transitive Contentbit
 dependencies, so a workspace link cannot hide a missing published file.
 
-See the [release checklist](/docs/maintainers/release-checklist) for commands and
+See the [release checklist](https://github.com/agonist/contentbit/blob/main/docs/release-checklist.md) for commands and
 post-publication starter updates.
