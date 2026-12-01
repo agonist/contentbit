@@ -5,6 +5,8 @@ name: Release
 on:
   push:
     branches: [main, v2]
+  # For a push whose run never started. The guard in `pnpm release` still decides what publishes.
+  workflow_dispatch:
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
