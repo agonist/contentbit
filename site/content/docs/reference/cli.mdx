@@ -9,6 +9,30 @@ The docs run the `contentbit` binary directly. If your shell does not find
 local package binaries, prefix the commands with `pnpm exec`, `npx`, `bunx`, or
 `yarn exec`.
 
+## Commands
+
+```text
+contentbit <command> [options]
+```
+
+| Command | Purpose |
+| --- | --- |
+| `init` | Set a project up for `check`, `context`, agents and CI. |
+| `adopt` | Inspect an existing Markdown library and propose read-only setup. |
+| `check` | Check the built pages and the Markdown content of a site. |
+| `context` | Print what a built page or the site serves, says, and links. |
+| `validate` | Check block syntax, block schemas, and frontmatter links. |
+| `studio` | Open the local read-only dashboard of the built pages and the Markdown. |
+| `render` | Render one file to plain Markdown. |
+| `instructions` | Print generated LLM or human authoring instructions. |
+| `docs` | Print generated human block docs. |
+| `agents` | Install or refresh coding-agent guidance. |
+
+When the reader of its output stops early, as in `contentbit init | head -4`,
+a command stops too. It prints nothing more and exits 141, as a Unix tool does.
+
+## Config and globs
+
 Put shared project settings in `contentbit.config.ts`:
 
 ```ts
@@ -34,28 +58,6 @@ contentbit validate "content/**/*.md" --registry ./blocks/registry.ts
 Without a config, `validate` and `studio` retain backward compatibility by
 reading the matching script in the nearest `package.json`.
 `check` reads Markdown only from the config's `content`.
-
-## Commands
-
-```text
-contentbit <command> [options]
-```
-
-| Command | Purpose |
-| --- | --- |
-| `init` | Set a project up for `check`, `context`, agents and CI. |
-| `adopt` | Inspect an existing Markdown library and propose read-only setup. |
-| `check` | Check the built pages and the Markdown content of a site. |
-| `context` | Print what a built page or the site serves, says, and links. |
-| `validate` | Check block syntax, block schemas, and frontmatter links. |
-| `studio` | Open the local read-only dashboard of the built pages and the Markdown. |
-| `render` | Render one file to plain Markdown. |
-| `instructions` | Print generated LLM or human authoring instructions. |
-| `docs` | Print generated human block docs. |
-| `agents` | Install or refresh coding-agent guidance. |
-
-When the reader of its output stops early, as in `contentbit init | head -4`,
-a command stops too. It prints nothing more and exits 141, as a Unix tool does.
 
 ## init
 
