@@ -1,20 +1,22 @@
+import type * as ChildProcess from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type * as Core from '@contentbit/core'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { initCommand } from './init'
 
 vi.mock('@contentbit/core', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@contentbit/core')>()),
+  ...(await importOriginal<typeof Core>()),
   VERSION: '1.0.0-rc.0',
 }))
 
 vi.mock('node:child_process', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('node:child_process')>()),
+  ...(await importOriginal<typeof ChildProcess>()),
   spawn: vi.fn(() => {
     const child = new EventEmitter()
     queueMicrotask(() => child.emit('close', 0))

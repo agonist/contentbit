@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { afterEach, assert, expect, test, vi } from 'vitest'
 
+import type * as Studio from '@contentbit/studio'
 import type { StudioServer } from '@contentbit/studio'
 
 import { run } from '../run'
@@ -12,7 +13,7 @@ const servers = vi.hoisted((): StudioServer[] => [])
 
 // The real Studio, except that `closed` settles at once, so `run` returns while it serves.
 vi.mock('@contentbit/studio', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@contentbit/studio')>()
+  const actual = await importOriginal<typeof Studio>()
   return {
     ...actual,
     startStudio: async (options: Parameters<typeof actual.startStudio>[0]) => {
