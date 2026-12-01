@@ -9,13 +9,9 @@ import type { Io } from '../run.js'
 import { loadRegistry, resolveContentFiles } from '../content-project.js'
 import { linksConfig, siteBuildConfig } from './adopt-routes.js'
 import { installAgentIntegration } from './agents.js'
-import {
-  writeGithubWorkflow,
-  WORKFLOW_PATH,
-  type PackageJson,
-  type PackageManager,
-} from './init-ci.js'
+import { writeGithubWorkflow, WORKFLOW_PATH, type PackageJson } from './init-ci.js'
 import { setUpSite, type SiteSetup } from './init-site.js'
+import { detectPackageManager } from './package-manager.js'
 import { detectTarget, TARGET_ADAPTERS, TARGETS, type Md, type Target } from './init-targets.js'
 
 const REGISTRY_TEMPLATE = `// Custom block definitions for this project. The CLI and your app share
@@ -181,25 +177,6 @@ export default defineSeoConfig({
   pages: {},
 })
 `
-
-function detectPackageManager(cwd: string): PackageManager {
-  // The project's lockfile outranks however the CLI itself was launched.
-  const locks: Array<[string, PackageManager]> = [
-    ['pnpm-lock.yaml', 'pnpm'],
-    ['yarn.lock', 'yarn'],
-    ['bun.lock', 'bun'],
-    ['bun.lockb', 'bun'],
-    ['package-lock.json', 'npm'],
-  ]
-  for (const [file, pm] of locks) {
-    if (existsSync(join(cwd, file))) return pm
-  }
-  const agent = process.env.npm_config_user_agent ?? ''
-  for (const pm of ['pnpm', 'yarn', 'bun'] as const) {
-    if (agent.startsWith(pm)) return pm
-  }
-  return 'npm'
-}
 
 function installArgs(pm: string, dev: boolean, pkgs: string[]): string[] {
   const add = pm === 'npm' ? 'install' : 'add'
