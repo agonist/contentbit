@@ -1,5 +1,0 @@
----
-'contentbit': minor
----
-
-`contentbit adopt` proposes `links.routes` from the site's build folder, so the first `check` and `context` point at Markdown lines without hand-written routes. It reads the folder `check` would, or `--build <folder>`, and for each content directory keeps the URL pattern under which the most files get the URL of a built page, such as `/blog/{slug}` or `/docs/{path}`. It proposes `defaultLocale` and `prefixDefaultLocale: false` when the build serves one locale without a prefix, and never counts a file as attached to a page in another language. The report gives each route with the files it attaches and a few it does not, names the directories no built page matches, and `--json` carries them as `pageRoutes`. The suggested config gains the routes, and `site.build` when detection would not find the folder. Adoption now reads `content`, `registry` and the link fields from an existing contentbit config, and a build with no Markdown gets a report instead of an error.
