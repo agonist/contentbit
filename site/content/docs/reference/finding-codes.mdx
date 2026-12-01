@@ -6,8 +6,8 @@ description: Every code that contentbit check, validate, and Studio report, with
 {/* GENERATED FILE — do not edit. Run scripts/gen-finding-codes.mjs */}
 
 Every finding has a stable code. `check --json` and `validate` print it, and
-an agent or a CI script can match on it. The site build generates this page
-from the codes in contentbit's source.
+an agent or a CI script can match on it. For the same list in plain words,
+read [What check looks for](/docs/guides/checks).
 
 ## Severities
 
@@ -17,25 +17,13 @@ from the codes in contentbit's source.
 | `warning` | `check --strict` and `validate --strict-warnings` exit 1. |
 | `info` | None. `check` prints it and leaves it out of the counts. |
 
-`check --strict-seo` also exits 1 on the warnings of an SEO page type:
-`CB_PAGE_LINK_REQUIRED`, `CB_PAGE_OUTGOING_LINKS_MIN`, `CB_PAGE_INCOMING_LINKS_MIN`, and the `CB_SEO_` warnings.
-
-The severities below are the defaults. `check.severity` in `contentbit.config.ts`
-gives a code another one, and `check.ignore` ignores its findings on some pages
-or files. See [Ignore a finding](/docs/guides/check#ignore-a-finding-or-change-its-severity).
-
-When a Markdown document changed after the build, every built-page error at
-that document or on its page is a warning, since a rebuild may clear it.
+These are the defaults. [Ignore a finding](/docs/guides/ignore) shows how to
+change one in the config.
 
 ## Built-page findings
 
 `check` and Studio read these from the build folder, and
-`contentbit context <page>` lists the ones of its page. A page finding that
-the same layout element gives on two or more pages is reported once, as a
-template finding, with every page it affects. A finding with no element, such
-as a sitemap finding, is reported on each page. When the layout renders one
-title or description in place of each document's own, the mismatch is one
-template finding, and those pages report no duplicate of it.
+`contentbit context <page>` lists the ones of its page.
 
 ### Page findings
 
@@ -86,10 +74,78 @@ What several pages must agree on: hreflang alternates, the sitemap, and the Mark
 | `CB_SITE_SITEMAP_NOINDEX` | warning | The sitemap lists a page marked `noindex`. |
 | `CB_SITE_SOURCE_NOT_BUILT` | error | `links.routes` gives a published Markdown document a route, and the build has no page, redirect, or host route at that route. |
 
+### How built-page findings are counted
+
+- **Template findings.** A page finding that the same layout element gives on
+  two or more pages is reported once, with every page it affects. A finding
+  with no element, such as a sitemap finding, is reported on each page.
+- **Layout titles.** When the layout renders one title or description in place
+  of each document's own, the mismatch is one template finding, and those pages
+  report no duplicate of it.
+- **Stale builds.** When a Markdown document changed after the build, every
+  built-page error at that document or on its page is a warning, since a
+  rebuild may clear it.
+- **`--strict-seo`.** `check --strict-seo` also exits 1 on the warnings of an
+  SEO page type: `CB_PAGE_LINK_REQUIRED`, `CB_PAGE_OUTGOING_LINKS_MIN`, `CB_PAGE_INCOMING_LINKS_MIN`, and the `CB_SEO_` warnings.
+
 ## Markdown findings
 
 These come from the Markdown files that `content` in `contentbit.config.ts`
-lists. `check` prints them after the built-page findings.
+lists. `check` prints them after the built-page findings. The last two
+groups concern only projects that use typed blocks or `validate`.
+
+### Content integrity
+
+`check` and Studio report these across the Markdown files. With a build, `check` reports four of them from the built pages instead, with the code the table names.
+
+| Code | Severity | Reported when |
+| --- | --- | --- |
+| `CB_TITLE_DUPLICATE` | warning | Two files have the same frontmatter title. With a build: `CB_PAGE_TITLE_DUPLICATE`. |
+| `CB_DESCRIPTION_DUPLICATE` | warning | Two files have the same frontmatter description. With a build: `CB_PAGE_DESCRIPTION_DUPLICATE`. |
+| `CB_H1_MULTIPLE` | warning | A file has more than one `#` heading. With a build: `CB_PAGE_H1_MULTIPLE`. |
+| `CB_HEADING_LEVEL_SKIPPED` | warning | A heading is more than one level deeper than the heading before it. |
+| `CB_LOCALE_KEY_MISSING` | warning | In a project with two or more locales, a localized page with a slug has no key. |
+| `CB_LOCALE_KEY_INCOMPLETE` | warning | A key that localized pages share has no page in one or more of the locales. |
+| `CB_MARKDOWN_LINK_UNRESOLVED` | warning | A relative link to a `.md` or `.mdx` file matches no scanned file. With a build: `CB_LINK_FILE_MISSING`. |
+
+### Content suggestions
+
+`check` and Studio report these as suggestions. They never change the exit code.
+
+| Code | Severity | Reported when |
+| --- | --- | --- |
+| `CB_IMAGE_ALT_MISSING` | info | A Markdown image has no alt text. With a build: `CB_PAGE_IMAGE_ALT_MISSING`. |
+
+### SEO contract findings
+
+`check` and Studio report these when the project has an SEO config. The links that a page type asks for are counted on the built pages, and reported with the `CB_PAGE_` codes.
+
+| Code | Severity | Reported when |
+| --- | --- | --- |
+| `CB_SEO_CONFIG_INVALID` | error | The SEO config does not match its schema. No other SEO finding is reported. |
+| `CB_SEO_PAGE_ID_DUPLICATE` | warning | Two pages, written or planned, have the same SEO page id: the key, or the slug when there is no key. |
+| `CB_SEO_TYPE_MISSING` | warning | A page gets no SEO page type from its frontmatter, a `pages` entry, or `pageDefaults`. |
+| `CB_SEO_TYPE_UNKNOWN` | warning | A page's type is not in `pageTypes`. |
+| `CB_SEO_FRONTMATTER_MISSING` | warning | A field that `requiredFrontmatter` names is missing or empty. |
+| `CB_SEO_SECTION_MISSING` | warning | The outline has none of the headings of a `requiredSections` entry. |
+| `CB_SEO_BLOCK_REQUIRED` | warning | The page does not use a block that `requiredBlocks` names. |
+| `CB_SEO_BLOCK_RECOMMENDED` | info | The page does not use a block that `recommendedBlocks` names. |
+
+### Check settings
+
+`check` and Studio report this for the `check` field of `contentbit.config.ts`. Only `check.severity` can turn it off.
+
+| Code | Severity | Reported when |
+| --- | --- | --- |
+| `CB_CONFIG_IGNORE_UNUSED` | warning | An entry of `check.ignore` matches no finding. An entry for built-page codes only is not judged without a build, and an entry for other codes only, without Markdown. |
+
+### Agent guidance
+
+`check` and Studio report this for the Claude Code skills that `contentbit agents` installs.
+
+| Code | Severity | Reported when |
+| --- | --- | --- |
+| `CB_SKILL_DRIFT` | warning | An installed `contentbit-author` or `contentbit-audit` skill has another version than the one the CLI ships. Run `contentbit agents` to refresh it. |
 
 ### Block validation
 
@@ -136,56 +192,3 @@ lists. `check` prints them after the built-page findings.
 | `CB_LINK_LOCALE_MISSING` | error | A `linksTo` target exists in another locale, and not in the page's own locale. |
 | `CB_LINK_UNRESOLVED` | error | A `linksTo` target matches no page's slug, key, or alias. |
 | `CB_LINK_ORPHAN` | warning | No other page names this page in its `linksTo`. |
-
-### Content integrity
-
-`check` and Studio report these across the Markdown files. With a build, `check` reports four of them from the built pages instead, with the code the table names.
-
-| Code | Severity | Reported when |
-| --- | --- | --- |
-| `CB_TITLE_DUPLICATE` | warning | Two files have the same frontmatter title. With a build: `CB_PAGE_TITLE_DUPLICATE`. |
-| `CB_DESCRIPTION_DUPLICATE` | warning | Two files have the same frontmatter description. With a build: `CB_PAGE_DESCRIPTION_DUPLICATE`. |
-| `CB_H1_MULTIPLE` | warning | A file has more than one `#` heading. With a build: `CB_PAGE_H1_MULTIPLE`. |
-| `CB_HEADING_LEVEL_SKIPPED` | warning | A heading is more than one level deeper than the heading before it. |
-| `CB_LOCALE_KEY_MISSING` | warning | In a project with two or more locales, a localized page with a slug has no key. |
-| `CB_LOCALE_KEY_INCOMPLETE` | warning | A key that localized pages share has no page in one or more of the locales. |
-| `CB_MARKDOWN_LINK_UNRESOLVED` | warning | A relative link to a `.md` or `.mdx` file matches no scanned file. With a build: `CB_LINK_FILE_MISSING`. |
-
-### Content suggestions
-
-`check` and Studio report these as suggestions. They never change the exit code.
-
-| Code | Severity | Reported when |
-| --- | --- | --- |
-| `CB_IMAGE_ALT_MISSING` | info | A Markdown image has no alt text. With a build: `CB_PAGE_IMAGE_ALT_MISSING`. |
-
-### SEO contract findings
-
-`check` and Studio report these when the project has an SEO config. The links that a page type asks for are counted on the built pages, and reported with the `CB_PAGE_` codes.
-
-| Code | Severity | Reported when |
-| --- | --- | --- |
-| `CB_SEO_CONFIG_INVALID` | error | The SEO config does not match its schema. No other SEO finding is reported. |
-| `CB_SEO_PAGE_ID_DUPLICATE` | warning | Two pages, written or planned, have the same SEO page id: the key, or the slug when there is no key. |
-| `CB_SEO_TYPE_MISSING` | warning | A page gets no SEO page type from its frontmatter, a `pages` entry, or `pageDefaults`. |
-| `CB_SEO_TYPE_UNKNOWN` | warning | A page's type is not in `pageTypes`. |
-| `CB_SEO_FRONTMATTER_MISSING` | warning | A field that `requiredFrontmatter` names is missing or empty. |
-| `CB_SEO_SECTION_MISSING` | warning | The outline has none of the headings of a `requiredSections` entry. |
-| `CB_SEO_BLOCK_REQUIRED` | warning | The page does not use a block that `requiredBlocks` names. |
-| `CB_SEO_BLOCK_RECOMMENDED` | info | The page does not use a block that `recommendedBlocks` names. |
-
-### Agent guidance
-
-`check` and Studio report this for the Claude Code skills that `contentbit agents` installs.
-
-| Code | Severity | Reported when |
-| --- | --- | --- |
-| `CB_SKILL_DRIFT` | warning | An installed `contentbit-author` or `contentbit-audit` skill has another version than the one the CLI ships. Run `contentbit agents` to refresh it. |
-
-### Check settings
-
-`check` and Studio report this for the `check` field of `contentbit.config.ts`. Only `check.severity` can turn it off.
-
-| Code | Severity | Reported when |
-| --- | --- | --- |
-| `CB_CONFIG_IGNORE_UNUSED` | warning | An entry of `check.ignore` matches no finding. An entry for built-page codes only is not judged without a build, and an entry for other codes only, without Markdown. |
