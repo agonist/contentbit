@@ -179,6 +179,11 @@ function isLayoutElement(element: FindingElement): boolean {
   return !parts || LAYOUT_LANDMARKS.has(parts.landmark) || parts.selector.includes('.')
 }
 
+/** What a template finding says of all its pages, before the example of its first page. */
+export function templateReach(element: FindingElement, pages: number): string {
+  return `${element} gives this finding on ${pages} pages, so the layout or a shared component renders it.`
+}
+
 function templateFinding(group: TemplateMember[], pages: PagePath[]): SiteFinding {
   const [first] = group
   const { code, element, message, hint } = first
@@ -186,7 +191,7 @@ function templateFinding(group: TemplateMember[], pages: PagePath[]): SiteFindin
     ...siteFinding(
       code,
       { kind: 'template', element, pages },
-      `${element} gives this finding on ${pages.length} pages, so the layout or a shared component renders it. On ${first.origin.page}: ${message}`,
+      `${templateReach(element, pages.length)} On ${first.origin.page}: ${message}`,
       hint,
       { element },
     ),

@@ -65,7 +65,6 @@ function options(cwd: string, extra: Partial<StudioOptions> = {}): StudioOptions
   return {
     globs: ['content/**/*.md'],
     cwd,
-    minSectionWords: 0,
     linkOptions: { routes: { [join(cwd, 'content/blog')]: '/blog/{path}/' } },
     loadSeo: async () => ({ config: seoConfig }),
     ...extra,

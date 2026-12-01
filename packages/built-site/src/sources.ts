@@ -29,14 +29,10 @@ export interface SiteSources {
 export function siteSources(
   site: BuiltSite,
   documents: SourceDocument[],
-  { draftField = 'draft', dateField = 'date', now }: SiteSourceOptions,
+  options: SiteSourceOptions,
 ): SiteSources {
-  const today = localDay(now)
   const unpublished = new Set(
-    documents.filter(({ facts: { frontmatter } }) => {
-      const date = dayOf(frontmatter[dateField])
-      return isTrue(frontmatter[draftField]) || (date !== undefined && date > today)
-    }),
+    documents.filter(({ facts }) => isUnpublished(facts.frontmatter, options)),
   )
   const routed = documents.filter(
     (document): document is RoutedDocument => document.route !== undefined,
@@ -70,6 +66,15 @@ export function siteSources(
       ),
     ),
   }
+}
+
+/** Whether frontmatter marks a draft, or dates its document after today. */
+export function isUnpublished(
+  frontmatter: Record<string, unknown>,
+  { draftField = 'draft', dateField = 'date', now }: SiteSourceOptions,
+): boolean {
+  const date = dayOf(frontmatter[dateField])
+  return isTrue(frontmatter[draftField]) || (date !== undefined && date > localDay(now))
 }
 
 function isTrue(value: unknown): boolean {

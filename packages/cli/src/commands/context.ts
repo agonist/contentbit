@@ -1,4 +1,4 @@
-import { resolve } from 'node:path'
+import { resolve, sep } from 'node:path'
 
 import type { ContentProjectFinding } from '@contentbit/core'
 import {
@@ -59,7 +59,7 @@ export async function contextCommand(input: ContextCommandInput, io: Io): Promis
     const result = siteContext(context)
     io.stdout(
       input.json
-        ? JSON.stringify(result, null, 2)
+        ? toJson(result, loaded.root)
         : formatSiteContext(result, markdown?.files.length ?? 0),
     )
     return 0
@@ -67,11 +67,11 @@ export async function contextCommand(input: ContextCommandInput, io: Io): Promis
   const found = targetPage(context, input.target, startDir)
   if (found.kind === 'planned') {
     const result = plannedPageContext(found.seo, found.page)
-    io.stdout(input.json ? JSON.stringify(result, null, 2) : formatPlannedPageContext(result))
+    io.stdout(input.json ? toJson(result, loaded.root) : formatPlannedPageContext(result))
     return 0
   }
   const result = pageContext(context, found.page)
-  io.stdout(input.json ? JSON.stringify(result, null, 2) : formatPageContext(result))
+  io.stdout(input.json ? toJson(result, loaded.root) : formatPageContext(result))
   return 0
 }
 
@@ -107,6 +107,21 @@ function targetPage(
         }`,
       )
   }
+}
+
+/** JSON with every path inside the project relative to its root, so it reads the same on any machine. */
+function toJson(value: unknown, root: string): string {
+  const inside = `${root}${sep}`
+  return JSON.stringify(
+    value,
+    (_key, item: unknown) => {
+      if (item === root) return '.'
+      return typeof item === 'string' && item.startsWith(inside)
+        ? item.slice(inside.length).split(sep).join('/')
+        : item
+    },
+    2,
+  )
 }
 
 function formatPageContext(context: PageContext): string {

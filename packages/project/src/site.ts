@@ -8,13 +8,13 @@ import {
   type ContentIntegrityFinding,
   type ContentProjectFinding,
   type LinkResolverOptions,
-  type SeoFindingCode,
   type SeoProjectEvaluation,
 } from '@contentbit/core'
 import {
   checkSite,
   createSiteCheck,
   inferOrigin,
+  isUnpublished,
   locateFindings,
   readBuildFolder,
   siteSources,
@@ -25,7 +25,7 @@ import {
   type SiteCheck,
   type SiteFindingCode,
   type SiteOrigin,
-  type SiteSources,
+  type SiteSourceOptions,
   type SourceDocument,
 } from '@contentbit/built-site'
 
@@ -49,8 +49,10 @@ export interface LoadSiteInput {
   globs: string[]
   registry?: string
   includeGenericBlocks?: boolean
+  /** Whether the project defines blocks. Without blocks, a `:::` directive belongs to the
+   * site's own Markdown pipeline, such as Starlight's asides, so no block finding is reported. */
+  blocks?: boolean
   linkOptions: LinkResolverOptions
-  minSectionWords?: number
   loadSeo(): Promise<{ config?: unknown; path?: string }>
   build?: string
   origin?: HttpOrigin
@@ -105,38 +107,41 @@ const BUILD_COMMANDS: Array<[dependency: string, command: string]> = [
   ['@11ty/eleventy', 'eleventy'],
 ]
 
+/** The Markdown checks that a built-page check replaces whenever there is a build. */
 const OWNED_BY_BUILT_PAGE: Partial<Record<string, SiteFindingCode>> = {
   CB_TITLE_DUPLICATE: 'CB_PAGE_TITLE_DUPLICATE',
   CB_DESCRIPTION_DUPLICATE: 'CB_PAGE_DESCRIPTION_DUPLICATE',
   CB_H1_MULTIPLE: 'CB_PAGE_H1_MULTIPLE',
   CB_MARKDOWN_LINK_UNRESOLVED: 'CB_LINK_FILE_MISSING',
-  CB_SEO_LINK_REQUIRED: 'CB_PAGE_LINK_REQUIRED',
-  CB_SEO_OUTGOING_LINKS_MIN: 'CB_PAGE_OUTGOING_LINKS_MIN',
-  CB_SEO_INCOMING_LINKS_MIN: 'CB_PAGE_INCOMING_LINKS_MIN',
-} satisfies Partial<Record<ContentIntegrityFinding['code'] | SeoFindingCode, SiteFindingCode>>
+  CB_IMAGE_ALT_MISSING: 'CB_PAGE_IMAGE_ALT_MISSING',
+} satisfies Partial<
+  Record<ContentIntegrityFinding['code'] | 'CB_IMAGE_ALT_MISSING', SiteFindingCode>
+>
 
 export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   const { cmd, root, linkOptions } = input
   const searched = buildFolders(root)
   const buildPath = findBuildFolder(root, input.build, input.site)
+  const publishing: SiteSourceOptions = {
+    draftField: input.site?.draftField,
+    dateField: input.site?.dateField,
+    now: new Date(),
+  }
 
   const [site, markdown] = await Promise.all([
     buildPath === undefined ? undefined : readBuild(cmd, buildPath),
-    loadMarkdown(input),
+    loadMarkdown(input, publishing),
   ])
   const seo = markdown?.scan.seo
   const origin = resolveOrigin(input.origin, input.site?.origin, site)
   if (!site) {
-    return { root, searched, markdown, seo, origin, contentFindings: markdown?.scan.findings ?? [] }
+    const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input, false)
+    return { root, searched, markdown, seo, origin, contentFindings }
   }
 
   const documents = markdown ? await sourceDocuments(markdown) : []
-  const sources = siteSources(site, documents, {
-    draftField: input.site?.draftField,
-    dateField: input.site?.dateField,
-    now: new Date(),
-  })
-  const contentFindings = markdown ? notOwnedByBuiltPages(markdown.scan.findings, sources) : []
+  const sources = siteSources(site, documents, publishing)
+  const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input, true)
   const { hostRoutes } = linkOptions
   const findings = locateFindings(
     checkSite(site, { origin: origin?.url, hostRoutes, sources, seo }),
@@ -171,6 +176,7 @@ export async function siteCheck(
     findings: findings ?? [],
     content: markdown && {
       files: markdown.files.length,
+      attached: new Set(sources?.pages.values()).size,
       findings: [...contentFindings, ...agentFindings],
     },
   })
@@ -215,24 +221,25 @@ export function relativeInside(folder: string, file: string): string | undefined
   return outside ? undefined : path
 }
 
-function notOwnedByBuiltPages(
+/** The Markdown findings that check, context and Studio report. The built pages are the one
+ * source of truth for links, so the frontmatter link graph reports nothing here. */
+function reportedFindings(
   findings: ContentProjectFinding[],
-  sources: SiteSources,
+  { blocks }: LoadSiteInput,
+  built: boolean,
 ): ContentProjectFinding[] {
-  const built = new Set([...sources.pages.values()].map(({ file }) => file))
-  return findings.filter(({ code, file }) => !(OWNED_BY_BUILT_PAGE[code] && built.has(file)))
+  return findings.filter(
+    ({ source, code }) =>
+      source !== 'links' &&
+      (blocks || source !== 'validation') &&
+      !(built && OWNED_BY_BUILT_PAGE[code]),
+  )
 }
 
-async function loadMarkdown({
-  cmd,
-  root,
-  globs,
-  registry,
-  includeGenericBlocks,
-  linkOptions,
-  minSectionWords,
-  loadSeo,
-}: LoadSiteInput): Promise<LoadedContentProject | undefined> {
+async function loadMarkdown(
+  { cmd, root, globs, registry, includeGenericBlocks, linkOptions, loadSeo }: LoadSiteInput,
+  publishing: SiteSourceOptions,
+): Promise<LoadedContentProject | undefined> {
   const files = await resolveContentFiles(globs, cmd, { cwd: root, allowEmpty: true })
   if (files.length === 0) return undefined
   const seoConfig = await loadSeo()
@@ -241,7 +248,11 @@ async function loadMarkdown({
     registry,
     includeGenericBlocks,
     linkOptions,
-    scan: { minSectionWords, seoConfig: seoConfig.config, seoConfigPath: seoConfig.path },
+    scan: {
+      seoConfig: seoConfig.config,
+      seoConfigPath: seoConfig.path,
+      isUnpublished: ({ frontmatter }) => isUnpublished(frontmatter, publishing),
+    },
   })
 }
 

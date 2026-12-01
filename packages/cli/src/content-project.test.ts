@@ -68,8 +68,7 @@ test('loadContentProject honors includeGenericBlocks: false', async () => {
 })
 
 test('loadContentProject passes scan options through (includeStatsFindings)', async () => {
-  // a heading with very few words yields a CB_THIN_SECTION stats finding when enabled
-  const dir = await fixture({ 'thin.md': '# Intro\n\ntiny.\n' })
+  const dir = await fixture({ 'image.md': '# Intro\n\n![](/hero.png)\n' })
   const withStats = await loadContentProject({
     cmd: 'check',
     positionals: [join(dir, '*.md')],

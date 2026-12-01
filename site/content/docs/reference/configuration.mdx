@@ -49,7 +49,10 @@ configuration file, not the shell's current directory.
 | `site` | `ContentbitSiteConfig` | None | The build folder and public origin that `contentbit check` reads. See [Site fields](#site-fields). |
 
 `validate` needs `content` or explicit globs. `check` and `context` read
-Markdown only from `content`, and read the built pages without it.
+Markdown only from `content`, and read the built pages without it. They check
+blocks only when the config names a `registry` or sets `genericBlocks: true`.
+Otherwise a `:::` directive belongs to the site's own Markdown pipeline, such
+as Starlight's asides.
 
 ## Site fields
 
@@ -60,14 +63,15 @@ Markdown only from `content`, and read the built pages without it.
 | `draftField` | `string` | `draft` | Frontmatter field that marks a document as a draft when it is `true`. |
 | `dateField` | `string` | `date` | Frontmatter field with a document's publication date. |
 
-`check` neither expects a built page for a draft or a document dated after
-today, nor compares one with its source document.
+`check` leaves out a draft and a document dated after today: it expects no
+built page for it, reports no finding on it, and the checks across files do
+not see it.
 
 ## Link resolver fields
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `resolve` | `global-slug \| same-locale-slug \| same-locale-key \| prefer-same-locale-key-fallback-slug` | `global-slug` | How a `linksTo` target identifies a page. |
+| `resolve` | `global-slug \| same-locale-slug \| same-locale-key \| prefer-same-locale-key-fallback-slug` | `global-slug` | How `validate` resolves a `linksTo` target to a page. |
 | `localeField` | `string` | `locale` | Frontmatter field containing the page locale. |
 | `slugField` | `string` | `slug` | Frontmatter field containing the public slug. |
 | `keyField` | `string` | `key` | Frontmatter field containing stable translation identity. |
