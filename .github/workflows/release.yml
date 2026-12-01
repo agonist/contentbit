@@ -1,8 +1,10 @@
 name: Release
 
+# main publishes to latest. v2 publishes 2.0 prereleases to next only, and
+# `pnpm release` refuses anything else there (scripts/require-release-tag.mjs).
 on:
   push:
-    branches: [main]
+    branches: [main, v2]
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 

@@ -14,17 +14,15 @@
     "version:packages": "changeset version && pnpm version:sync",
     "version:check": "node scripts/check-versions.mjs && node scripts/check-starter-versions.mjs",
     "starter:sync": "node scripts/sync-starter-version.mjs",
-    "test:versioning": "node --test scripts/starter-version-state.test.mjs",
+    "test:versioning": "node --test scripts/starter-version-state.test.mjs scripts/require-release-tag.test.mjs",
     "pack:check": "node scripts/check-packed-manifests.mjs",
     "changeset": "changeset",
-    "release": "pnpm check && changeset publish",
+    "release": "node scripts/require-release-tag.mjs && pnpm check && changeset publish",
     "test:packed": "node scripts/packed-smoke.mjs",
     "check:packed": "pnpm --filter contentbit... --filter @contentbit/studio... --filter @contentbit/astro... build && pnpm test:packed"
   },
   "devDependencies": {
     "@changesets/cli": "^2.31.0",
-    "@contentbit/built-site": "workspace:*",
-    "@contentbit/project": "workspace:*",
     "oxfmt": "^0.54.0",
     "oxlint": "^1.69.0"
   },

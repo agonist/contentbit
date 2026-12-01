@@ -8,6 +8,10 @@ Contentbit 2.0 checks the pages your build wrote. `contentbit check` replaces
 `brief`. Each removed command exits 2 and names its replacement. Both
 commands read a build folder. Checking a running server comes later.
 
+Move every contentbit package to 2.0 at once. `@contentbit/react`,
+`@contentbit/astro` and `@contentbit/blocks` have no changes of their own, but
+the packages share one version and must match.
+
 ## Replace doctor with check
 
 Change each script and CI step:

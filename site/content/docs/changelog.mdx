@@ -24,9 +24,24 @@ Terse by design - each release links its announcement post when there is one.
   [Run check in CI](/docs/guides/ci).
 - **Link contracts on the built pages.** The SEO config's link minimums count
   content links between built pages. See [SEO contracts](/docs/guides/seo-contracts).
-- **First-run proof.** Standalone Astro and TanStack starters track the current
-  contentbit package version and exercise validate, build, and smoke gates.
-  Their first-run docs also include Studio as the human inspection step.
+
+## 1.0.0
+
+- **A compatibility promise.** The public interfaces of 1.x are documented and
+  kept stable within the major version. Upgrade all contentbit packages
+  together.
+- **Page routes.** `links.routes` maps each content directory to the URL
+  pattern a site serves it at, and `links.hostRoutes` lists the pages the host
+  app serves outside content, so internal URLs are checked against real routes.
+- **Matching installs.** `contentbit init` installs the packages that match the
+  running CLI, `@contentbit/core` uses the project's zod, and Studio pins its
+  TanStack dependencies to the tested versions.
+- **Adoption without a config.** `contentbit adopt` discovers page facts with
+  their provenance, and groups families and locales conservatively.
+- **Fewer false findings.** Windows line endings, byte order marks, code
+  fences, heading anchors, links to the site root, and YAML frontmatter edge
+  cases are read the way editors and renderers read them.
+- **Safer Studio.** Studio serves only its own files, not the project's.
 
 ## 0.7.0
 

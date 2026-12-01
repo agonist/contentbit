@@ -1,13 +1,13 @@
 {
   "name": "@contentbit/core",
   "version": "1.0.0",
-  "description": "Parser, validator, and registry for Content Blocks: structured Markdown components for LLM-written content.",
+  "description": "Config, SEO contracts and typed Markdown blocks for contentbit, the SEO content check for agents.",
   "keywords": [
-    "ast",
-    "content",
+    "contentbit",
     "directives",
     "llm",
     "markdown",
+    "seo",
     "validation"
   ],
   "homepage": "https://contentbit.dev",
