@@ -5,7 +5,7 @@
     "buildCommand": "pnpm install --frozen-lockfile && pnpm --filter \"@contentbit/*\" --filter \"!@contentbit/site\" build && pnpm --filter \"@contentbit/site\" build"
   },
   "deploy": {
-    "startCommand": "pnpm --filter @contentbit/site exec serve out -l tcp://0.0.0.0:${PORT}",
+    "startCommand": "pnpm --filter @contentbit/site exec serve out --config ../serve.json -l tcp://0.0.0.0:${PORT}",
     "healthcheckPath": "/",
     "restartPolicyType": "ON_FAILURE"
   }
