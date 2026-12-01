@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, assert, expect, test } from 'vitest'
 
 import { startStudio, type StudioServer } from './index'
 import { scanDocument, scanProject } from './scan'
@@ -136,9 +136,10 @@ test('scanPage gives a page context: served facts, outline, links with placement
   const dir = await fixture(bakery)
 
   const found = await scanPage(options(dir), '/blog/sourdough/')
-  const context = found!.context
+  assert(found)
+  const { context } = found
 
-  expect(found?.root).toBe(dir)
+  expect(found.root).toBe(dir)
   expect(context.url).toBe('https://bakery.example/blog/sourdough/')
   expect(context.source).toEqual({
     file: join(dir, 'content/blog/sourdough.md'),

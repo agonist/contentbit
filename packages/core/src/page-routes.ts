@@ -2,6 +2,7 @@ import type { LinkResolverOptions } from './links.js'
 import type { ContentPageFacts } from './page-facts.js'
 
 type RouteFacts = Pick<ContentPageFacts, 'slug' | 'key' | 'locale'>
+type ContentPageUrlResolver = (path: string, facts: RouteFacts) => string | undefined
 
 const PLACEHOLDER_RE = /\{([^{}]*)\}/g
 const PLACEHOLDERS = ['path', 'slug', 'key', 'locale']
@@ -12,8 +13,14 @@ const LOCALE_SEGMENT_RE = /\/\{locale\}(?=\/|$)/g
  * page outside every route directory, or one that lacks a fact its pattern
  * needs. */
 export function contentPageUrlResolver(
+  options: LinkResolverOptions & Required<Pick<LinkResolverOptions, 'routes'>>,
+): ContentPageUrlResolver
+export function contentPageUrlResolver(
   options: LinkResolverOptions,
-): ((path: string, facts: RouteFacts) => string | undefined) | undefined {
+): ContentPageUrlResolver | undefined
+export function contentPageUrlResolver(
+  options: LinkResolverOptions,
+): ContentPageUrlResolver | undefined {
   if (!options.routes) return undefined
   const routes = Object.entries(options.routes)
     .map(([dir, url]) => {

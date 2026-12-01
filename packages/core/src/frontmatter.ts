@@ -193,7 +193,7 @@ function parseDashItem(lines: string[]): unknown {
 }
 
 function dedent(lines: string[]): string[] {
-  const indent = Math.min(...lines.map((l) => l.match(/^[ \t]*/)![0].length))
+  const indent = Math.min(...lines.map((l) => l.length - l.replace(/^[ \t]+/, '').length))
   return lines.map((l) => l.slice(indent))
 }
 

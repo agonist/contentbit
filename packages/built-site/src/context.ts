@@ -273,11 +273,16 @@ export function plannedPageContext(seo: SeoProjectEvaluation, page: SeoPage): Pl
 
 export function siteContext(input: ContextInput): SiteContext {
   const index = siteIndex(input)
-  const linksIn = new Map<BuiltPage, SiteContextPage['linksIn']>(
-    input.site.pages.map((page) => [page, { content: 0, layout: 0 }]),
-  )
+  const linksIn = new Map<BuiltPage, SiteContextPage['linksIn']>()
+  const linksInto = (page: BuiltPage): SiteContextPage['linksIn'] => {
+    const counted = linksIn.get(page)
+    if (counted) return counted
+    const counts = { content: 0, layout: 0 }
+    linksIn.set(page, counts)
+    return counts
+  }
   forEachLinkBetweenPages(index, (_from, link, to) => {
-    linksIn.get(to)![linkPlacement(link)]++
+    linksInto(to)[linkPlacement(link)]++
   })
 
   const pages = input.site.pages.map((page): SiteContextPage => {
@@ -290,7 +295,7 @@ export function siteContext(input: ContextInput): SiteContext {
       type: declared?.type,
       primaryKeyword: declared?.keywords?.primary,
       words: page.facts.words,
-      linksIn: linksIn.get(page)!,
+      linksIn: linksInto(page),
     }
   })
   return {
@@ -301,7 +306,7 @@ export function siteContext(input: ContextInput): SiteContext {
     pages,
     keywords: declaredKeywords(input),
     unlinked: input.site.pages
-      .filter((page) => page.path !== '/' && isIndexable(page) && !linksIn.get(page)!.content)
+      .filter((page) => page.path !== '/' && isIndexable(page) && !linksInto(page).content)
       .map(({ path }) => path),
     templateFindings: input.findings.filter(({ origin }) => origin.kind === 'template'),
   }

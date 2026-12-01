@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, assert, expect, test, vi } from 'vitest'
 
 import type { StudioServer } from '@contentbit/studio'
 
@@ -109,7 +109,9 @@ const counts = (findings: Finding[]) => {
 async function studio(root: string) {
   const started = await inProject(root, ['studio', '--no-open', '--port', '0'])
   expect(started).toMatchObject({ code: 0, err: '' })
-  const { url } = servers.at(-1)!
+  const server = servers.at(-1)
+  assert(server, 'contentbit studio started no server')
+  const { url } = server
   const get = async (path: string) => (await fetch(new URL(path, url))).json()
   return {
     get,

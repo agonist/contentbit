@@ -81,17 +81,18 @@ export function proposePageRoutes(
 
   // On a tie, fewer routes: one route under {locale} reads better than a route per locale.
   const size = (plan: Plan) => Object.keys(plan.routes).length
-  let best: { inference: Inference; plan: Plan } | undefined
-  for (const options of localeOptions(files, routes, defaultLocale)) {
-    const inference = { site, options, routesByLastSegment, lang, now }
-    const plan = planRoutes(tree, inference)
-    const better =
-      !best ||
-      plan.attached > best.plan.attached ||
-      (plan.attached === best.plan.attached && size(plan) < size(best.plan))
-    if (better) best = { inference, plan }
-  }
-  return coverage(tree, best!, root)
+  const best = localeOptions(files, routes, defaultLocale)
+    .map((options) => {
+      const inference = { site, options, routesByLastSegment, lang, now }
+      return { inference, plan: planRoutes(tree, inference) }
+    })
+    .reduce((leader, candidate) =>
+      candidate.plan.attached > leader.plan.attached ||
+      (candidate.plan.attached === leader.plan.attached && size(candidate.plan) < size(leader.plan))
+        ? candidate
+        : leader,
+    )
+  return coverage(tree, best, root)
 }
 
 /** The configured default locale with its prefix, then each file locale that could be the default
@@ -201,7 +202,7 @@ function candidatePatterns(dir: string, files: RouteFile[], inference: Inference
   const { options, routesByLastSegment } = inference
   const patterns = new Set<string>()
   for (const placeholder of PLACEHOLDERS) {
-    const valueOf = contentPageUrlResolver({ ...options, routes: { [dir]: placeholder } })!
+    const valueOf = contentPageUrlResolver({ ...options, routes: { [dir]: placeholder } })
     for (const { file, facts } of files) {
       const raw = valueOf(file, facts)
       const value = raw === undefined ? '' : normalizeRoute(raw)
@@ -238,7 +239,7 @@ function ownLanguageAttached(
   files: RouteFile[],
   { site, options, lang, now }: Inference,
 ): Set<string> {
-  const pageUrl = contentPageUrlResolver({ ...options, routes })!
+  const pageUrl = contentPageUrlResolver({ ...options, routes })
   const documents = files.map(({ file, facts }) => {
     const route = pageUrl(file, facts)
     return {

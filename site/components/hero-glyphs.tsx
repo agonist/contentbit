@@ -186,8 +186,8 @@ export function HeroGlyphs() {
       raf = requestAnimationFrame(loop)
     }
 
-    function onPointerMove(e: PointerEvent) {
-      const rect = canvas!.getBoundingClientRect()
+    const onPointerMove = (e: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect()
       pointer.x = e.clientX - rect.left
       pointer.y = e.clientY - rect.top
       pointer.lastMove = performance.now()

@@ -263,7 +263,10 @@ test.each(['global-slug', 'same-locale-slug', 'same-locale-key'] as const)(
     const hints = unresolved.map((r) => r.diagnostic.hint)
 
     expect(hints).toEqual(
-      unresolved.map((r) => expectedHint(r.target!, pages[Number.parseInt(r.file)].locale)),
+      unresolved.map(({ target, file }) => {
+        assert(target !== undefined)
+        return expectedHint(target, pages[Number.parseInt(file)].locale)
+      }),
     )
     expect(hints.filter(Boolean).length).toBeGreaterThan(100)
     expect(hints.filter((hint) => !hint).length).toBeGreaterThan(50)
