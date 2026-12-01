@@ -137,7 +137,7 @@ function checkSettings(value: unknown, path: string): CheckSettings {
     }
     const unknown = fields && Object.keys(item).find((key) => !fields.includes(key))
     if (unknown) {
-      const suggestion = closest(unknown, fields!)
+      const suggestion = closest(unknown, fields)
       fail(field, `has no field "${unknown}"`, suggestion && `"${suggestion}"`)
     }
     return item as Record<string, unknown>

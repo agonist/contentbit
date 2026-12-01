@@ -43,9 +43,9 @@ export interface BlockDefinition<
 }
 
 export type BlockData<TDefinition extends BlockDefinition> =
-  TDefinition extends BlockDefinition<infer TData, BlockProps, string> ? TData : never
+  TDefinition extends BlockDefinition<infer TData, BlockProps> ? TData : never
 export type BlockPropsOf<TDefinition extends BlockDefinition> =
-  TDefinition extends BlockDefinition<unknown, infer TProps, string> ? TProps : never
+  TDefinition extends BlockDefinition<unknown, infer TProps> ? TProps : never
 export type BlockName<TDefinition extends BlockDefinition> = TDefinition['name']
 
 type PropsFromSchema<TSchema extends ZodType | undefined> =
@@ -78,15 +78,15 @@ export function defineBlock<
 }
 
 export class BlockRegistry {
-  private defs = new Map<string, BlockDefinition<unknown>>()
+  private defs = new Map<string, BlockDefinition>()
 
-  use(pack: ReadonlyArray<BlockDefinition<never>> | ReadonlyArray<BlockDefinition<unknown>>): this {
-    for (const def of pack) this.add(def as BlockDefinition<unknown>)
+  use(pack: ReadonlyArray<BlockDefinition<never>> | ReadonlyArray<BlockDefinition>): this {
+    for (const def of pack) this.add(def)
     return this
   }
 
-  add(def: BlockDefinition<never> | BlockDefinition<unknown>): this {
-    const d = def as BlockDefinition<unknown>
+  add(def: BlockDefinition<never> | BlockDefinition): this {
+    const d = def as BlockDefinition
     if (this.defs.has(d.name)) {
       throw new Error(
         `Duplicate block "${d.name}". Namespace it (e.g. "acme-${d.name}") or remove the duplicate.`,
@@ -96,11 +96,11 @@ export class BlockRegistry {
     return this
   }
 
-  get(name: string): BlockDefinition<unknown> | undefined {
+  get(name: string): BlockDefinition | undefined {
     return this.defs.get(name)
   }
 
-  all(): BlockDefinition<unknown>[] {
+  all(): BlockDefinition[] {
     return [...this.defs.values()]
   }
 

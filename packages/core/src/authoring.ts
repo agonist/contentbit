@@ -82,7 +82,7 @@ const LLM_PREAMBLE = `# Content block authoring rules
 `
 
 export function generateAuthoringGuide(
-  defs: BlockDefinition<unknown>[],
+  defs: BlockDefinition[],
   opts: AuthoringGuideOptions = {},
 ): string {
   const includeExamples = opts.includeExamples ?? true

@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 
-import type { ContentProjectFinding } from '@contentbit/core'
+import type { ContentProjectFinding, SeoBrief, SeoFinding } from '@contentbit/core'
 import {
   findContextPage,
   pageContext,
@@ -15,7 +15,6 @@ import {
   type SiteContext,
   type SiteFinding,
 } from '@contentbit/built-site'
-import type { SeoBrief, SeoFinding } from '@contentbit/core'
 import { buildCommand } from '@contentbit/project'
 
 import { displayPath, reportJson } from '../cli-format.js'

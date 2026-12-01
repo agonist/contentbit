@@ -457,9 +457,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
 }
 
 function optionsFrom(raw: Command | OptionValues): OptionValues {
-  return typeof (raw as Command).opts === 'function'
-    ? (raw as Command).opts()
-    : (raw as OptionValues)
+  return typeof (raw as Command).opts === 'function' ? (raw as Command).opts() : raw
 }
 
 function addLinkOptions(command: Command): void {

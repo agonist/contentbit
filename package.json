@@ -3,11 +3,11 @@
   "private": true,
   "scripts": {
     "check": "pnpm check:packages && pnpm check:starters && pnpm test:packed",
-    "check:packages": "pnpm version:check && pnpm lint && pnpm fmt:check && pnpm build && pnpm test && pnpm test:versioning && pnpm pack:check",
+    "check:packages": "pnpm version:check && pnpm fmt:check && pnpm build && pnpm lint && pnpm test && pnpm test:versioning && pnpm pack:check",
     "check:starters": "pnpm --dir starter/astro install --frozen-lockfile && pnpm --dir starter/astro check && pnpm --dir starter/tanstack install --frozen-lockfile && pnpm --dir starter/tanstack check",
     "test": "pnpm -r test",
     "build": "pnpm -r build",
-    "lint": "oxlint",
+    "lint": "oxlint --type-aware",
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
     "version:sync": "node scripts/sync-version.mjs",
@@ -24,7 +24,8 @@
   "devDependencies": {
     "@changesets/cli": "^2.31.1",
     "oxfmt": "^0.81.0",
-    "oxlint": "^1.96.0"
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "^7.0.2009"
   },
   "packageManager": "pnpm@11.5.0"
 }

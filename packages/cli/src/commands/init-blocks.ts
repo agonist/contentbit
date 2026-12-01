@@ -146,7 +146,7 @@ export async function prepareBlocks(
       ],
     })
     if (isCancel(answer)) return 1
-    target = answer as Target
+    target = answer
   } else {
     target = detectTarget(deps)
   }
@@ -171,7 +171,7 @@ export async function prepareBlocks(
       })),
     })
     if (isCancel(answer)) return 1
-    md = answer as Md
+    md = answer
   } else {
     md = choices[0]
   }
