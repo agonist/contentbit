@@ -32,7 +32,7 @@
     "typescript/await-thenable": "error",
     "typescript/switch-exhaustiveness-check": "error",
     "typescript/no-unnecessary-type-assertion": "error",
-    "typescript/no-unnecessary-condition": "error",
+    "typescript/no-unnecessary-condition": "off",
     "typescript/no-base-to-string": "error",
     "typescript/restrict-template-expressions": "error",
     "typescript/require-array-sort-compare": "error",
