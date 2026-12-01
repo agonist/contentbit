@@ -64,13 +64,16 @@ concept earns a name, add it here.
   `draft`) and `site.dateField` (default `date`). The site does not publish it
   yet, so `check` neither expects its built page nor checks it, and the checks
   across documents leave it out.
-- **Stale build** — a build folder older than some of its source documents:
-  their files changed after its root `index.html`, or its newest page without
-  one. `check` says how many and to rebuild, and reports the source findings
-  of those documents as warnings, since a rebuild may clear them.
+- **Stale build** — a build folder older than some of its published source
+  documents: their files changed after its root `index.html`, or its newest
+  page without one. `check` says how many and to rebuild, and reports every
+  built-page finding at those documents or on their pages as a warning, since a
+  rebuild may clear it.
 - **Template finding** — a finding caused by what a site's layout or shared
   components render rather than by a source document, reported once with every
-  built page it affects. _Avoid:_ layout error, global finding.
+  built page it affects. It always names the element; a finding with no
+  element, such as a sitemap finding, is never one. _Avoid:_ layout error,
+  global finding.
 - **Link placement** — where a link on a built page sits: `layout` inside the
   header, nav, aside or footer landmarks, an article's own header included,
   `content` anywhere else. An

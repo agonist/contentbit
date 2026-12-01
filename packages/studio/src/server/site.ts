@@ -9,6 +9,7 @@ import {
   type PagePath,
   type SiteCheck,
   type SiteContext,
+  type SiteFinding,
   type SiteSources,
 } from '@contentbit/built-site'
 import { buildCommand, loadSite, siteCheck, type LoadedSite } from '@contentbit/project'
@@ -36,7 +37,10 @@ export type StudioSite =
       context: SiteContext
       summary: SiteCheck['summary']
       agentGuidanceFindings: ContentFinding[]
+      /** The errors and warnings on each built page, template findings included. */
       findingCountsByPage: Record<string, FindingCounts>
+      /** The findings on no built page, such as a sitemap URL or a source document never built. */
+      unbuiltFindings: SiteFinding[]
       staleSources: string[]
     }
   | {
@@ -111,6 +115,9 @@ export async function scanSite(options: StudioOptions): Promise<StudioSite> {
     agentGuidanceFindings:
       check.content?.findings.filter(({ source }) => source === 'agents') ?? [],
     findingCountsByPage: findingCountsByPage(loaded),
+    unbuiltFindings: (loaded.findings ?? []).filter((finding) =>
+      findingPages(finding).every((page) => !builtPaths(loaded).has(page)),
+    ),
     staleSources: check.staleSources ?? [],
   }
 }
@@ -130,10 +137,15 @@ export function pagesByFile(sources: SiteSources | undefined): Map<string, PageP
   return pages
 }
 
+function builtPaths({ site }: LoadedSite): Set<string> {
+  return new Set(site?.pages.map(({ path }) => path))
+}
+
 function findingCountsByPage(loaded: LoadedSite): Record<string, FindingCounts> {
   const counts: Record<string, FindingCounts> = {}
+  const built = builtPaths(loaded)
   const add = (page: string, severity: string) => {
-    if (severity !== 'error' && severity !== 'warning') return
+    if (!built.has(page) || (severity !== 'error' && severity !== 'warning')) return
     counts[page] ??= { errors: 0, warnings: 0 }
     counts[page][severity === 'error' ? 'errors' : 'warnings']++
   }

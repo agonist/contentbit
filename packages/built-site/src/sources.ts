@@ -59,7 +59,10 @@ export function siteSources(
     unpublished,
     stale: new Set(
       documents.filter(
-        ({ modifiedMs }) => site.builtAtMs !== undefined && modifiedMs > site.builtAtMs,
+        (document) =>
+          site.builtAtMs !== undefined &&
+          document.modifiedMs > site.builtAtMs &&
+          !unpublished.has(document),
       ),
     ),
   }

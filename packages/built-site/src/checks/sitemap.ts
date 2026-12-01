@@ -1,6 +1,6 @@
 import { siteFinding, type SiteFinding } from '../findings.js'
 import { pagePath, type BuiltPage } from '../model.js'
-import { isIndexable, isOwnCanonical, type SiteIndex } from './site-index.js'
+import { isIndexable, isNotBuilt, isOwnCanonical, type SiteIndex } from './site-index.js'
 
 export function checkSitemap(index: SiteIndex): SiteFinding[] {
   const { origin, sitemap } = index
@@ -38,7 +38,7 @@ export function checkSitemap(index: SiteIndex): SiteFinding[] {
           'List each page at its URL on the site origin. If the site origin is wrong, set site.origin or pass --origin.',
         ),
       )
-    } else if (target.kind === 'missing' || (target.kind === 'file' && !target.exists)) {
+    } else if (isNotBuilt(target)) {
       findings.push(
         siteFinding(
           'CB_SITE_SITEMAP_URL_NOT_BUILT',

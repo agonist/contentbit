@@ -42,6 +42,8 @@ export interface SiteIndex {
 }
 
 const UNKNOWN_ORIGIN = 'https://site.invalid'
+/** The _redirects statuses that serve a page or send the reader to one. A 404 or 410 rule serves an error page. */
+const RESOLVING_STATUSES: ReadonlySet<number> = new Set([200, 301, 302, 303, 307, 308])
 const BROWSER_RENDERED_TEXT = 50
 
 /** A meta refresh page is a redirect, not browser-rendered. */
@@ -58,11 +60,17 @@ export function isIndexable(page: BuiltPage): boolean {
   return !facts.robots.noindex && facts.redirect === undefined && !isBrowserRendered(page)
 }
 
+/** A canonical URL that the site does not serve, which search engines ignore, leaves the page its own canonical. */
 export function isOwnCanonical(index: SiteIndex, page: BuiltPage): boolean {
   const { canonical } = page.facts
   if (!canonical) return true
   const target = index.resolveLink(canonical, page)
-  return target.kind === 'page' && target.page === page
+  return target.kind === 'page' ? target.page === page : isNotBuilt(target)
+}
+
+/** A path with no built page, redirect or host route, or a file missing from the build. */
+export function isNotBuilt(target: LinkTarget): boolean {
+  return target.kind === 'missing' || (target.kind === 'file' && !target.exists)
 }
 
 export function forEachLinkBetweenPages(
@@ -112,7 +120,7 @@ export function createSiteIndex(site: BuiltSite, options: SiteIndexOptions = {})
   return {
     pages: site.pages,
     ...(origin && { origin }),
-    ...(site.sitemap && { sitemap: site.sitemap.urls }),
+    ...(site.sitemap && { sitemap: site.sitemap }),
     ...(options.sources && { sources: options.sources }),
     ...(options.seo && { seo: options.seo }),
     hasId: (page, id) => ids.get(page)?.has(id) ?? false,
@@ -161,8 +169,8 @@ function anchorOf(hash: string): string | undefined {
 function redirectMatcher(redirects: Redirect[]): (path: PagePath) => boolean {
   const exact = new Set<string>()
   const patterns: RegExp[] = []
-  for (const { from } of redirects) {
-    if (!from.startsWith('/')) continue
+  for (const { from, status } of redirects) {
+    if (!from.startsWith('/') || !RESOLVING_STATUSES.has(status)) continue
     const route = routeKey(pagePath(from))
     if (route.includes('*') || route.includes('/:')) patterns.push(redirectPattern(route))
     else exact.add(route)

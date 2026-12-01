@@ -21,6 +21,7 @@ import {
   displayPath,
   formatFinding,
   formatRows,
+  reportJson,
   section,
   severityLabel,
 } from '../cli-format.js'
@@ -93,7 +94,7 @@ async function checkOnce(
   }
 
   const check = await siteCheck(loaded, skillDriftFindings)
-  io.stdout(input.json ? JSON.stringify(check, null, 2) : formatCheck(check))
+  io.stdout(input.json ? reportJson(check, root, site?.root) : formatCheck(check))
   if (!site) {
     io.stderr(
       `check: no build folder was found, so only the Markdown checks ran. Build the site first with ${await buildCommand(root)}, or pass its folder: contentbit check <folder>`,
@@ -314,8 +315,7 @@ function formatTemplate(
     examples.length < 2
       ? examples.join('')
       : `${examples.slice(0, -1).join(', ')} and ${examples.at(-1)}`
-  const subject = element === undefined ? '' : `${shortElement(element)} `
-  return `${subject}on ${plural(pages.length, 'page')}: ${list}`
+  return `${shortElement(element)} on ${plural(pages.length, 'page')}: ${list}`
 }
 
 function shortElement(element: FindingElement): string {

@@ -5,7 +5,7 @@ import {
   type SiteFindingSubject,
 } from '../findings.js'
 import { httpOrigin } from '../origin.js'
-import { isIndexable, type SiteIndex } from './site-index.js'
+import { isIndexable, isNotBuilt, type SiteIndex } from './site-index.js'
 
 const canonicalSubject: SiteFindingSubject = { element: 'link[rel=canonical]' }
 
@@ -77,6 +77,17 @@ export function checkMetadata(index: SiteIndex): SiteFinding[] {
       )
     }
     const target = index.resolveLink(canonical, page)
+    if (isNotBuilt(target)) {
+      findings.push(
+        siteFinding(
+          'CB_PAGE_CANONICAL_NOT_BUILT',
+          origin,
+          `The canonical URL ${canonical} points to no built page, redirect or host route.`,
+          'Point the canonical URL at the page itself, or at the built page this one copies.',
+          { ...canonicalSubject, target: canonical },
+        ),
+      )
+    }
     if (target.kind === 'page' && target.page !== page) {
       findings.push(
         siteFinding(

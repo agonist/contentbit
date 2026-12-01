@@ -37,6 +37,8 @@ const BUILT_PAGE = {
   CB_PAGE_CANONICAL_ELSEWHERE: "An indexable page's canonical URL points to another built page.",
   CB_PAGE_CANONICAL_ORIGIN:
     "An indexable page's canonical URL is on another origin than the site origin.",
+  CB_PAGE_CANONICAL_NOT_BUILT:
+    "An indexable page's canonical URL points to no built page, redirect, or host route.",
   CB_PAGE_H1_MISSING: 'An indexable page has no h1 heading.',
   CB_PAGE_H1_MULTIPLE: 'An indexable page has more than one h1 heading.',
   CB_PAGE_IMAGE_ALT_MISSING: 'An `<img>` has no `alt` attribute.',
@@ -367,16 +369,18 @@ from the codes in contentbit's source.
 \`check --strict-seo\` also exits 1 on the warnings of an SEO page type:
 ${strictSeoCodes.join(', ')}, and the \`CB_SEO_\` warnings.
 
-When a Markdown document changed after the build, \`check\` reports
-\`CB_SITE_SOURCE_NOT_BUILT\` for that document as a warning, since a rebuild
-may clear it.
+When a Markdown document changed after the build, every built-page finding at
+that document or on its page is a warning, since a rebuild may clear it.
 
 ## Built-page findings
 
 \`check\` and Studio read these from the build folder, and
 \`contentbit context <page>\` lists the ones of its page. A page finding that
 the same layout element gives on two or more pages is reported once, as a
-template finding, with every page it affects.
+template finding, with every page it affects. A finding with no element, such
+as a sitemap finding, is reported on each page. When the layout renders one
+title or description in place of each document's own, the mismatch is one
+template finding, and those pages report no duplicate of it.
 
 ${builtPageSections.join('\n\n')}
 
