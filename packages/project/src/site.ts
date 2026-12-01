@@ -126,11 +126,7 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   const { cmd, root, linkOptions } = input
   const searched = buildFolders(root)
   const buildPath = findBuildFolder(root, input.build, input.site)
-  const publishing: SiteSourceOptions = {
-    draftField: input.site?.draftField,
-    dateField: input.site?.dateField,
-    now: new Date(),
-  }
+  const publishing = publishingOptions(input.site)
 
   const [site, markdown] = await Promise.all([
     buildPath === undefined ? undefined : readBuild(cmd, buildPath, root),
@@ -248,6 +244,28 @@ export function relativeInside(folder: string, file: string): string | undefined
   const path = relative(folder, file)
   const outside = path === '' || path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path)
   return outside ? undefined : path
+}
+
+/**
+ * The Markdown findings that check reports for a scanned project: those reportedFindings keeps,
+ * with the check settings applied. A finding is at its file and at the built pages that the
+ * project's page routes attach that file to.
+ */
+export async function checkedMarkdownFindings(
+  markdown: LoadedContentProject,
+  site: BuiltSite | undefined,
+  input: Pick<LoadSiteInput, 'root' | 'blocks' | 'check' | 'site'>,
+): Promise<ContentProjectFinding[]> {
+  const sources =
+    site && siteSources(site, await sourceDocuments(markdown), publishingOptions(input.site))
+  return matchCheckSettings(input.check).apply(
+    reportedFindings(markdown.scan.findings, input, site !== undefined),
+    filePlace(input.root, sources),
+  ).reported
+}
+
+function publishingOptions(site: SiteSettings | undefined): SiteSourceOptions {
+  return { draftField: site?.draftField, dateField: site?.dateField, now: new Date() }
 }
 
 /** The Markdown findings that check, context, Studio and adopt report. The built pages are the

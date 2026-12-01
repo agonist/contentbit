@@ -13,10 +13,10 @@ import {
 import { isUnpublished, type BuiltSite } from '@contentbit/built-site'
 import {
   buildCommand,
+  checkedMarkdownFindings,
   buildFolders,
   findBuildFolder,
   readBuild,
-  reportedFindings,
 } from '@contentbit/project'
 
 import { CliError, type Io } from '../run.js'
@@ -153,7 +153,12 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
   const report = createAdoptionReport(
     globs,
     project.files.length,
-    reportedFindings(scan.findings, config, site !== undefined),
+    await checkedMarkdownFindings({ ...project, scan, linkOptions }, site, {
+      root,
+      blocks: config.blocks,
+      check: config.check,
+      site: config.site,
+    }),
     scan.files,
     root,
     pageRoutes,
