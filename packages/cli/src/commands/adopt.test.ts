@@ -55,13 +55,13 @@ type: guide
 
   expect(report).toMatchObject({
     schemaVersion: 'contentbit.adoption.v2',
-    dryRun: true,
     files: 2,
     inferred: {
       content: ['content/**/*.md'],
       links: { resolve: 'prefer-same-locale-key-fallback-slug' },
     },
   })
+  expect(report).not.toHaveProperty('dryRun')
   expect(report.localeCoverage).toEqual([{ key: 'guides/getting-started', locales: ['en', 'fr'] }])
   expect(
     report.findings.some((finding: { code: string }) => finding.code === 'CB_SLUG_DUPLICATE'),

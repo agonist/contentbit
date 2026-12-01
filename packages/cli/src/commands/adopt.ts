@@ -68,7 +68,6 @@ interface PageRoutesReport extends PageRouteProposal {
 
 interface AdoptionReport {
   schemaVersion: typeof ADOPTION_SCHEMA_VERSION
-  dryRun: true
   files: number
   frontmatter: Record<'slug' | 'key' | 'locale' | 'title' | 'description' | 'linksTo', number>
   inferred: {
@@ -228,7 +227,6 @@ function createAdoptionReport(
   const seoConfig = contracts.length > 0 ? seoConfigProposal(contracts) : undefined
   return {
     schemaVersion: ADOPTION_SCHEMA_VERSION,
-    dryRun: true,
     files,
     frontmatter,
     inferred: {
