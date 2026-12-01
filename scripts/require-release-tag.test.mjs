@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { releaseTagProblems } from './require-release-tag.mjs'
+import { latestTag, releaseTagProblems } from './require-release-tag.mjs'
 
 const next = { mode: 'pre', tag: 'next' }
 const packages = [
@@ -49,4 +49,10 @@ test('main publishes whatever Changesets versioned', () => {
     releaseTagProblems({ branch: 'main', preState: undefined, packages: stable, latest: {} }),
     [],
   )
+})
+
+test('the latest tag is read from what npm 11 and npm 12 print', () => {
+  assert.equal(latestTag('{"latest":"1.0.0","rc":"1.0.0-rc.2"}'), '1.0.0')
+  assert.equal(latestTag('[{"latest":"1.0.0","rc":"1.0.0-rc.2"}]'), '1.0.0')
+  assert.equal(latestTag('{}'), undefined)
 })
