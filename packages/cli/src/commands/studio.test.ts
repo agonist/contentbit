@@ -169,7 +169,7 @@ test('studio forwards page field and generic block flags, and has no --link-reso
   const unknown = fakeIo()
   expect(
     await run(['studio', join(dir, '*.md'), '--link-resolve', 'same-locale-key'], unknown),
-  ).toBe(1)
+  ).toBe(2)
   expect(unknown.err.join('\n')).toContain("Unknown option '--link-resolve'")
 })
 

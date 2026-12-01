@@ -64,7 +64,8 @@ export interface LoadSiteInput {
   origin?: HttpOrigin
   site?: SiteSettings
   check?: CheckSettings
-  /** Findings about the coding-agent guidance installed next to the Markdown files. */
+  /** Findings about the coding-agent guidance installed next to these files: the Markdown files,
+   * or a file at the project root when there are none. */
   agentGuidanceFindings?: (files: string[]) => Promise<AgentGuidanceFinding[]>
 }
 
@@ -157,7 +158,7 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
     fileFindingPlace,
   )
   const agents = settings.apply(
-    markdown ? ((await input.agentGuidanceFindings?.(markdown.files)) ?? []) : [],
+    (await input.agentGuidanceFindings?.(markdown?.files ?? [join(root, 'package.json')])) ?? [],
     fileFindingPlace,
   )
   const config = settings.apply(
@@ -193,7 +194,7 @@ export function siteCheck(loaded: LoadedSite): SiteCheck {
       attached: new Set(sources?.pages.values()).size,
       findings: [...contentFindings, ...agentFindings],
     },
-    configFindings: loaded.configFindings,
+    configFindings: markdown ? loaded.configFindings : [...loaded.configFindings, ...agentFindings],
     ignored: loaded.ignored,
   })
 }

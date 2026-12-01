@@ -132,7 +132,7 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
     ].filter((flag) => typeof flag === 'string')
     if (flags.length > 0) {
       io.stderr(
-        `init: ${flags.join(' and ')} set up typed blocks, so ${flags.length === 1 ? 'it needs' : 'they need'} --blocks.`,
+        `init: ${flags.join(' and ')} ${flags.length === 1 ? 'sets up typed blocks, so it needs' : 'set up typed blocks, so they need'} --blocks.`,
       )
       return 2
     }

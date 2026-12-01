@@ -114,9 +114,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
           `  ${color('error', 'error')} ${stripCommanderError(err.message)}`,
         ].join('\n'),
       )
-      return err.code === 'commander.unknownCommand' || err.code === 'commander.invalidArgument'
-        ? 2
-        : 1
+      return 2
     }
     io.stderr(
       [
@@ -324,7 +322,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     .option('--build <folder>', 'Build folder; defaults to site.build or a detected build folder')
     .option('--origin <url>', "Site origin; defaults to site.origin or the pages' canonicals")
     .option('--registry <module>', 'Load custom block definitions from this module')
-    .option('--port <n>', 'First local port to try; defaults to 4377')
+    .option('--port <n>', 'Local port; defaults to 4377')
     .option('--host <host>', 'Host interface to bind; defaults to 127.0.0.1')
     .option('--no-open', 'Do not open Studio in the default browser')
     .option('--no-generic-blocks', 'Do not include generic blocks or previews')

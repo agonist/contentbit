@@ -82,7 +82,7 @@ on `/blog/`:
 | `summary` | The counts of pages, errors, warnings, and ignored findings. |
 | `findings` | The built-page findings. |
 | `content` | The Markdown that was read: `files`, `attached` (the files with a built page), and `findings`. Absent when no Markdown was read. |
-| `configFindings` | The findings about the `check` settings. Absent when there are none. |
+| `configFindings` | The findings about the `check` settings, and about the installed agent skills on a site without Markdown. Absent when there are none. |
 | `pages` | Every built page with its `path`, its `file` in the build, and its `source` document when routes give it one. Empty without a build. |
 | `staleSources` | The Markdown files that changed after the build. |
 

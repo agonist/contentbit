@@ -840,7 +840,7 @@ test("block findings come only from a project that defines blocks, so another to
   const root = await project({ 'dist/index.html': page('https://example.com/') })
   for (const flag of ['--registry', '--no-generic-blocks']) {
     const { code, err } = await check(root, [flag, ...(flag === '--registry' ? ['x.mjs'] : [])])
-    expect(code).toBe(1)
+    expect(code).toBe(2)
     expect(err).toContain(`Unknown option '${flag}'`)
   }
 })
@@ -923,7 +923,7 @@ test('frontmatter links give no finding: translations share a key, and linksTo n
   expect(JSON.parse(out)).toMatchObject({ findings: [], content: { files: 2, findings: [] } })
 
   const flag = await check(root, ['--link-resolve', 'same-locale-key'])
-  expect(flag.code).toBe(1)
+  expect(flag.code).toBe(2)
   expect(flag.err).toContain("Unknown option '--link-resolve'")
 })
 
@@ -953,7 +953,7 @@ test('check never nags about blocks: a long document without one and a short sec
   expect(JSON.parse(out).content.findings).toEqual([])
 
   const flag = await check(root, ['--min-section-words', '3'])
-  expect(flag.code).toBe(1)
+  expect(flag.code).toBe(2)
   expect(flag.err).toContain("Unknown option '--min-section-words'")
 })
 
@@ -971,6 +971,30 @@ test('a Claude Code skill older than the one the CLI ships is a warning', async 
   expect(out).toContain('contentbit-author skill is stale')
   expect(out).toContain('Re-run contentbit agents')
   expect((await check(root, ['--strict'])).code).toBe(1)
+})
+
+test('a stale Claude Code skill is a warning on a site without Markdown too', async () => {
+  const root = await project({
+    'package.json': '{"name":"site"}\n',
+    'dist/index.html': page('https://example.com/'),
+    '.claude/skills/contentbit-author/SKILL.md': '---\nname: contentbit-author\nversion: 1\n---\n',
+  })
+
+  const { out } = await check(root)
+  expect(out).toContain('CB_SKILL_DRIFT')
+})
+
+test('--seo-config resolves against the shell folder when check is given a build folder of another project', async () => {
+  const root = await project({
+    'app/package.json': '{"name":"app"}\n',
+    'app/contentbit.config.mjs': `export default { content: 'content/*.md' }`,
+    'app/content/a.md': '---\ntitle: A\n---\n\n# A\n',
+    'app/dist/index.html': page('https://example.com/'),
+    'app/seo.mjs': `export default { pageTypes: { guide: {} } }`,
+  })
+
+  const { err } = await check(root, ['app/dist', '--seo-config', 'app/seo.mjs'])
+  expect(err).not.toContain('Cannot find module')
 })
 
 const withCheckSettings = (settings: string, content = "'content/*.md'") =>

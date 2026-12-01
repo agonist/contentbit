@@ -457,7 +457,10 @@ function formatPageRoutes(report: PageRoutesReport): string[] {
   const lines = [section('Page Routes')]
   const rows = []
   if (report.build) {
-    rows.push({ label: 'Build', value: `${report.build.path}, ${report.build.pages} pages` })
+    rows.push({
+      label: 'Build',
+      value: `${report.build.path}, ${report.build.pages} ${report.build.pages === 1 ? 'page' : 'pages'}`,
+    })
   }
   if (report.prefixDefaultLocale === false) {
     rows.push({ label: 'Locales', value: `${report.defaultLocale} without a prefix` })
