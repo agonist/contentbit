@@ -1,13 +1,18 @@
 {
   "name": "contentbit",
   "version": "1.0.0",
-  "description": "CLI for Content Blocks: validate, render, and generate LLM authoring instructions from your registry.",
+  "description": "An SEO content check for agents: report SEO and link problems on a site's built pages and Markdown before deploy, and give agents each page's context.",
   "keywords": [
+    "agents",
+    "broken-links",
     "cli",
-    "content-blocks",
+    "internal-links",
     "llm",
     "markdown",
-    "validation"
+    "seo",
+    "seo-audit",
+    "static-site",
+    "technical-seo"
   ],
   "homepage": "https://contentbit.dev",
   "bugs": "https://github.com/agonist/contentbit/issues",

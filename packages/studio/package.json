@@ -1,7 +1,16 @@
 {
   "name": "@contentbit/studio",
   "version": "1.0.0",
-  "description": "Local read-only content studio for contentbit projects.",
+  "description": "Local read-only dashboard for contentbit: a site's built pages, page context, template findings, and Markdown.",
+  "keywords": [
+    "contentbit",
+    "dashboard",
+    "markdown",
+    "seo",
+    "static-site"
+  ],
+  "homepage": "https://contentbit.dev",
+  "bugs": "https://github.com/agonist/contentbit/issues",
   "license": "MIT",
   "repository": {
     "type": "git",
