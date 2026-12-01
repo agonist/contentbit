@@ -79,11 +79,17 @@ export function proposePageRoutes(
   const tree = contentDir(commonDir(files), files)
   const now = new Date()
 
+  // On a tie, fewer routes: one route under {locale} reads better than a route per locale.
+  const size = (plan: Plan) => Object.keys(plan.routes).length
   let best: { inference: Inference; plan: Plan } | undefined
   for (const options of localeOptions(files, routes, defaultLocale)) {
     const inference = { site, options, routesByLastSegment, lang, now }
     const plan = planRoutes(tree, inference)
-    if (!best || plan.attached > best.plan.attached) best = { inference, plan }
+    const better =
+      !best ||
+      plan.attached > best.plan.attached ||
+      (plan.attached === best.plan.attached && size(plan) < size(best.plan))
+    if (better) best = { inference, plan }
   }
   return coverage(tree, best!, root)
 }

@@ -50,9 +50,7 @@ type: guide
   })
   const io = fakeIo()
 
-  expect(
-    await withCwd(dir, () => run(['adopt', 'content/**/*.md', '--dry-run', '--json'], io)),
-  ).toBe(0)
+  expect(await withCwd(dir, () => run(['adopt', 'content/**/*.md', '--json'], io))).toBe(0)
   const report = JSON.parse(io.out.join('\n'))
 
   expect(report).toMatchObject({
@@ -93,7 +91,7 @@ test('adopt text output makes the no-write boundary explicit', async () => {
   expect(out).toContain('Suggested contentbit.config.ts')
 })
 
-test('adopt proposes missing frontmatter without rewriting the source file', async () => {
+test('adopt proposes a missing title, never a slug, without rewriting the source file', async () => {
   const source = '# Hello from an existing library\n'
   const dir = await fixture({ 'content/hello-world.md': source })
   const io = fakeIo()
@@ -102,10 +100,7 @@ test('adopt proposes missing frontmatter without rewriting the source file', asy
   const report = JSON.parse(io.out.join('\n'))
 
   expect(report.proposals.frontmatter).toEqual([
-    {
-      path: expect.stringMatching(/content\/hello-world\.md$/),
-      add: { slug: 'hello-world', title: 'Hello from an existing library' },
-    },
+    { path: 'content/hello-world.md', add: { title: 'Hello from an existing library' } },
   ])
   expect(report.pages).toEqual([
     {
@@ -165,10 +160,60 @@ test('adopt proposes a {path} route for a docs site', async () => {
     files: 3,
     attached: 3,
   })
-  expect(report.proposals.contentbitConfig).toContain(`    routes: {
+  expect(report.proposals.contentbitConfig)
+    .toBe(`import type { ContentbitConfigInput } from 'contentbit'
+
+export default {
+  content: 'content/**/*.{md,mdx}',
+  links: {
+    resolve: 'global-slug',
+    routes: {
       'content/docs': '/docs/{path}',
-    },`)
-  expect(report.proposals.contentbitConfig).not.toContain('site:')
+    },
+  },
+  site: {
+    build: 'dist',
+  },
+} satisfies ContentbitConfigInput
+`)
+})
+
+test('adopt finds the Markdown wherever it lives, never in node_modules or the build', async () => {
+  const dir = await fixture({
+    'package.json': JSON.stringify({ devDependencies: { '@11ty/eleventy': '^3.0.0' } }),
+    'README.md': '# The repository\n',
+    'index.md': post({ title: 'Home' }),
+    'posts/hello.md': post({ title: 'Hello' }),
+    'node_modules/some-package/README.md': '# Some package\n',
+    '_site/index.html': page('Home'),
+    '_site/posts/hello/index.html': page('Hello'),
+    '_site/notes.md': '# Copied\n',
+  })
+
+  const report = await adoptJson(dir)
+
+  expect(report.inferred.content).toEqual(['posts/**/*.{md,mdx}', 'index.md'])
+  expect(report.pageRoutes).toMatchObject({
+    build: { path: '_site', pages: 2 },
+    routes: [{ dir: '.', pattern: '/{path}', attached: 2, unattached: 0 }],
+    files: 2,
+    attached: 2,
+  })
+})
+
+test('adopt lists the Markdown findings it counts', async () => {
+  const dir = await fixture({
+    'content/a.md': post({ title: 'Same' }),
+    'content/b.md': post({ title: 'Same' }),
+  })
+  const io = fakeIo()
+
+  expect(await withCwd(dir, () => run(['adopt'], io))).toBe(0)
+  const out = io.out.join('\n')
+  const count = Number(/Findings\s+(\d+)/.exec(out)?.[1])
+  expect(count).toBeGreaterThan(0)
+  expect(out).toContain('Markdown Findings')
+  expect(out.match(/^\s+\d+\. /gm)).toHaveLength(count)
 })
 
 test('adopt proposes a {slug} route under a prefix, and the build folder it was given', async () => {
@@ -293,7 +338,27 @@ test('adopt reads a build with no Markdown and says there is nothing to attach',
     unmatched: [],
     files: 0,
     attached: 0,
-    reason: 'No Markdown files to attach to the built pages.',
+    reason:
+      'No Markdown files to attach to the built pages. Pass globs when the Markdown is outside the project or in a build folder: contentbit adopt "docs/**/*.md"',
+  })
+})
+
+test('adopt proposes one route under {locale} over a route per locale that attaches as many files', async () => {
+  const dir = await fixture({
+    'content/blog/en/hello.md': post({ locale: 'en', slug: 'hello', title: 'Hello' }),
+    'content/blog/fr/bonjour.md': post({ locale: 'fr', slug: 'bonjour', title: 'Bonjour' }),
+    'dist/index.html': page('Home'),
+    'dist/blog/hello/index.html': page('Hello'),
+    'dist/fr/blog/bonjour/index.html': page('Bonjour', 'fr'),
+  })
+
+  const report = await adoptJson(dir)
+
+  expect(report.pageRoutes).toMatchObject({
+    defaultLocale: 'en',
+    prefixDefaultLocale: false,
+    routes: [{ dir: 'content/blog', pattern: '/{locale}/blog/{slug}', attached: 2 }],
+    attached: 2,
   })
 })
 

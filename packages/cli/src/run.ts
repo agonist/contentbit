@@ -45,7 +45,7 @@ Commands:
 
 Setup:
   init [-y] [--ci github] [--seo] [--claude] [--no-install] [--no-agents] [--blocks [-t react|markdown|astro] [--md ...] [--no-page] [--no-styled]]
-  adopt [globs...] [--build <folder>] [--dry-run] [--registry <module.ts>] [--no-generic-blocks] [--json]
+  adopt [globs...] [--build <folder>] [--registry <module.ts>] [--no-generic-blocks] [--json]
   agents [--claude] [--check|--dry-run] [--no-agents-md]
 
 Common:
@@ -206,7 +206,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     .option('--build <folder>', 'Build folder; defaults to site.build or a detected build folder')
     .option('--registry <module>', 'Load custom block definitions from this module')
     .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
-    .option('--dry-run', 'Explicitly confirm the read-only adoption report')
     .option('--json', 'Print stable machine-readable JSON')
     .action(async (globs: string[], rawOptions: Command | OptionValues) => {
       const options = optionsFrom(rawOptions)
@@ -218,7 +217,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
             build: options.build,
             registry: options.registry,
             noGenericBlocks: options.genericBlocks === false,
-            dryRun: Boolean(options.dryRun),
             json: Boolean(options.json),
           },
           io,
