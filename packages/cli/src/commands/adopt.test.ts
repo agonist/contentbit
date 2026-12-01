@@ -175,22 +175,22 @@ test('adopt proposes a {slug} route under a prefix, and the build folder it was 
   const dir = await fixture({
     'content/posts/2024-01-salt.md': post({ slug: 'salt', title: 'Salt' }),
     'content/posts/2024-02-pepper.md': post({ slug: 'pepper', title: 'Pepper' }),
-    '_site/index.html': page('Journal'),
-    '_site/journal/salt/index.html': page('Salt'),
-    '_site/journal/pepper/index.html': page('Pepper'),
+    'www/index.html': page('Journal'),
+    'www/journal/salt/index.html': page('Salt'),
+    'www/journal/pepper/index.html': page('Pepper'),
   })
 
-  const report = await adoptJson(dir, ['--build', '_site'])
+  const report = await adoptJson(dir, ['--build', 'www'])
 
   expect(report.pageRoutes.routes).toEqual([
     { dir: 'content/posts', pattern: '/journal/{slug}', attached: 2, unattached: 0, examples: [] },
   ])
   expect(report.proposals.contentbitConfig).toContain(`  site: {
-    build: '_site',
+    build: 'www',
   },`)
 
   const io = fakeIo()
-  expect(await withCwd(dir, () => run(['adopt', '--build', '_site'], io))).toBe(0)
+  expect(await withCwd(dir, () => run(['adopt', '--build', 'www'], io))).toBe(0)
   const out = io.out.join('\n')
   expect(out).toContain('Page Routes')
   expect(out).toContain('content/posts  /journal/{slug}  2 of 2 files')
@@ -274,7 +274,9 @@ test('adopt proposes no routes for a library with no build, and says why', async
     unmatched: [],
     files: 1,
     attached: 0,
-    reason: expect.stringContaining('No build folder in dist/client, dist, out, build or public'),
+    reason: expect.stringContaining(
+      'No build folder in dist/client, dist, out, build, _site or public',
+    ),
   })
   expect(report.proposals.contentbitConfig).not.toContain('routes')
 })

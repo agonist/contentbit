@@ -112,7 +112,9 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
     throw new CliError(2, `adopt: no files matched ${globs.join(' ')}`)
   }
   const site =
-    buildPath === undefined ? undefined : await withCliErrors(() => readBuild('adopt', buildPath))
+    buildPath === undefined
+      ? undefined
+      : await withCliErrors(() => readBuild('adopt', buildPath, root))
   const frontmatters = project.scan.files.map((file) => file.frontmatter)
   const linkResolve = inferLinkResolution(frontmatters)
   // Re-run the shared scan with the strategy we just inferred. This avoids

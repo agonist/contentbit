@@ -325,18 +325,6 @@ export const TARGET_ADAPTERS: Record<Target, InitTargetAdapter> = {
   },
 }
 
-/** Each framework's default static output folder. Next writes `out` only with `output: 'export'`. */
-const FRAMEWORK_BUILDS: Array<[dependency: string, folder: string]> = [
-  ['astro', 'dist'],
-  ['next', 'out'],
-  ['@tanstack/react-start', 'dist/client'],
-  ['@11ty/eleventy', '_site'],
-]
-
-export function frameworkBuildFolder(deps: Record<string, string>): string | undefined {
-  return FRAMEWORK_BUILDS.find(([dependency]) => dependency in deps)?.[1]
-}
-
 export function detectTarget(deps: Record<string, string>): Target {
   const hasReact = Boolean(deps.react)
   const hasAstro = Boolean(deps.astro)

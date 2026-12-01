@@ -75,14 +75,12 @@ test.each<FrameworkCase>([
     framework: 'Eleventy before its first build',
     deps: { '@11ty/eleventy': '^3.0.0' },
     files: {},
-    siteBuild: '_site',
   },
   {
     framework: 'Eleventy',
     deps: { '@11ty/eleventy': '^3.0.0' },
     files: { '_site/index.html': page('Home') },
     build: '_site',
-    siteBuild: '_site',
   },
   {
     framework: 'Astro with a build folder of its own name',

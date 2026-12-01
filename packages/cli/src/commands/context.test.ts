@@ -255,7 +255,7 @@ test('without a build folder, context exits 2 and says how to build', async () =
   expect(code).toBe(2)
   expect(out).toBe('')
   expect(err).toBe(
-    'context: no build folder in dist/client, dist, out, build or public. Build the site first with astro build, or pass its folder: contentbit context --build <folder>',
+    'context: no build folder in dist, dist/client, out, build, _site or public. Build the site first with astro build, or pass its folder: contentbit context --build <folder>',
   )
 })
 
@@ -270,7 +270,7 @@ test('--build names the build folder, and site.build gives it otherwise', async 
   expect((await context(root, ['--build', 'other', '/'])).out).toContain('- Title: Flag')
   expect(await context(root, ['--build', 'gone'])).toMatchObject({
     code: 2,
-    err: 'context: build folder not found: gone',
+    err: "context: the build folder gone does not exist. Build the site with your site's build command first, or set site.build in contentbit.config.ts to the folder its build writes.",
   })
 })
 

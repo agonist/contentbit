@@ -3,11 +3,15 @@ import { readFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 
 import { extractFrontmatter, readContentPageFacts } from '@contentbit/core'
-import { detectBuildFolder, detectionWouldFind, readBuild } from '@contentbit/project'
+import {
+  detectBuildFolder,
+  detectFramework,
+  detectionWouldFind,
+  readBuild,
+} from '@contentbit/project'
 
 import { withCliErrors } from '../content-project.js'
 import { proposePageRoutes, type PageRouteProposal, type RouteFile } from './adopt-routes.js'
-import { frameworkBuildFolder } from './init-targets.js'
 
 export interface SiteSetup {
   siteBuild?: string
@@ -15,17 +19,13 @@ export interface SiteSetup {
   proposal?: PageRouteProposal
 }
 
-export async function setUpSite(
-  root: string,
-  deps: Record<string, string>,
-  markdown: string[],
-): Promise<SiteSetup> {
-  const folder = buildFolder(root, deps)
+export async function setUpSite(root: string, markdown: string[]): Promise<SiteSetup> {
+  const folder = buildFolder(root)
   if (folder === undefined) return {}
   const siteBuild = detectionWouldFind(root, folder) ? undefined : fromRoot(root, folder)
   if (!isBuilt(folder)) return { siteBuild }
 
-  const site = await withCliErrors(() => readBuild('init', folder))
+  const site = await withCliErrors(() => readBuild('init', folder, root))
   const files = await routeFiles(markdown)
   return {
     siteBuild,
@@ -34,13 +34,9 @@ export async function setUpSite(
   }
 }
 
-function buildFolder(root: string, deps: Record<string, string>): string | undefined {
-  const framework = frameworkBuildFolder(deps)
-  const expected = framework === undefined ? undefined : join(root, framework)
-  if (expected !== undefined && isBuilt(expected)) return expected
-  const detected = detectBuildFolder(root)
-  if (detected !== undefined) return detected
-  return expected
+function buildFolder(root: string): string | undefined {
+  const framework = detectFramework(root)
+  return detectBuildFolder(root) ?? (framework && join(root, framework.build))
 }
 
 function isBuilt(folder: string): boolean {

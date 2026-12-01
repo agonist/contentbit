@@ -193,7 +193,9 @@ test('scanSite without a build says where it looked and how to build', async () 
     kind: 'unbuilt',
     root: dir,
     markdownFiles: 3,
-    searched: ['dist/client', 'dist', 'out', 'build', 'public'].map((folder) => join(dir, folder)),
+    searched: ['dist', 'dist/client', 'out', 'build', '_site', 'public'].map((folder) =>
+      join(dir, folder),
+    ),
     buildCommand: 'astro build',
   })
 })

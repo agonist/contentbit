@@ -380,7 +380,7 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
   })
 
   const newConfig = !existsSync(join(cwd, 'contentbit.config.ts'))
-  const site = newConfig ? await setUpSite(cwd, deps, existing) : {}
+  const site = newConfig ? await setUpSite(cwd, existing) : {}
   for (const line of siteSummary(site)) io.stdout(line)
 
   // Scaffold project files; never overwrite.
