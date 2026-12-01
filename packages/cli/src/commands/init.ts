@@ -321,7 +321,7 @@ function siteSummary(
     const { path, pages } = foundBuild
     lines.push(`found build: ${path}, ${pages} ${pages === 1 ? 'page' : 'pages'}`)
   } else if (siteBuild && framework) {
-    lines.push(`no build yet in ${siteBuild}, where ${framework.command} writes it`)
+    lines.push(`no build yet in ${siteBuild}, the folder ${framework.name} builds to`)
   }
   if (serverRendered) lines.push(serverRendered)
   if (markdown) {

@@ -195,7 +195,9 @@ test.each<FrameworkCase>([
     if (folder) expect(config).toContain(`  site: {\n    build: '${folder}',\n  },`)
     else expect(config).not.toContain('site:')
     if (siteBuild) {
-      expect(out).toContain(`no build yet in ${siteBuild}, where`)
+      expect(out).toMatch(
+        new RegExp(`no build yet in ${siteBuild}, the folder (Astro|Eleventy) builds to`),
+      )
       expect(out).toContain(
         `     check reads the built pages from ${siteBuild}, and fails until the build writes them.`,
       )
