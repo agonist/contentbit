@@ -3,8 +3,9 @@ title: Typed Markdown blocks
 description: Why contentbit adds typed blocks to Markdown instead of MDX, and how one registry validates them and writes the instructions an agent follows.
 ---
 
-Contentbit keeps prose in Markdown and adds typed directive blocks for the
-structure that prose does not carry, such as a comparison, steps, or a FAQ:
+Contentbit keeps prose in Markdown and adds typed
+[directive blocks](/docs/reference/syntax) for the structure that prose does
+not carry, such as a comparison, steps, or a FAQ:
 
 ```md
 :::comparison{left="Source-only check" right="contentbit check"}
@@ -14,9 +15,9 @@ structure that prose does not carry, such as a comparison, steps, or a FAQ:
 ```
 
 One registry defines each block. The same definition validates the block,
-renders it through React, Astro, or plain Markdown, and generates the
-authoring instructions that an agent reads, so the instructions cannot drift
-from the schemas.
+renders it through [React, Astro, or plain Markdown](/docs/guides/renderers),
+and generates the authoring instructions that an agent reads, so the
+instructions cannot drift from the schemas.
 
 ## Why not MDX
 
@@ -38,7 +39,8 @@ a renderer, it still makes sense as Markdown.
 ## The authoring instructions
 
 `contentbit instructions --audience llm` prints the authoring guide for the
-project's blocks, custom blocks included. It starts with rules for the agent:
+project's blocks, [custom blocks](/docs/guides/custom-blocks) included. It
+starts with rules for the agent:
 
 ```md
 # Content block authoring rules
