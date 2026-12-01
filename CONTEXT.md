@@ -62,7 +62,8 @@ concept earns a name, add it here.
 - **Unpublished document** — a source document that is a draft or is dated
   after today, read from the frontmatter fields `site.draftField` (default
   `draft`) and `site.dateField` (default `date`). The site does not publish it
-  yet, so `check` neither expects its built page nor compares it with one.
+  yet, so `check` neither expects its built page nor checks it, and the checks
+  across documents leave it out.
 - **Stale build** — a build folder older than some of its source documents:
   their files changed after its root `index.html`, or its newest page without
   one. `check` says how many and to rebuild, and reports the source findings

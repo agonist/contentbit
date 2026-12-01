@@ -65,6 +65,9 @@ export interface ScanContentProjectOptions {
   includeIntegrityFindings?: boolean
   seoConfig?: unknown
   seoConfigPath?: string
+  /** Unpublished documents, such as drafts, are read for their facts and outline and never
+   * checked: they get no finding, and the checks across documents leave them out. */
+  isUnpublished?: (file: { path: string; frontmatter: Record<string, unknown> }) => boolean
 }
 
 export function scanContentProject(
@@ -77,10 +80,13 @@ export function scanContentProject(
   const scannedFiles: ContentProjectFileScan[] = []
   const findings: ContentProjectFinding[] = []
   const linkInputs: LinkInput[] = []
+  const unpublished = new Set<string>()
 
   for (const file of files) {
     const frontmatter = extractFrontmatter(file.source)?.data ?? {}
     linkInputs.push({ path: file.path, data: frontmatter })
+    const checked = !options.isUnpublished?.({ path: file.path, frontmatter })
+    if (!checked) unpublished.add(file.path)
 
     const validation = compileDocument(file.source, registry)
     const fileFindings = validation.diagnostics.map((diagnostic) =>
@@ -92,16 +98,17 @@ export function scanContentProject(
       fileFindings.push(...statsFindings(file.path, stats))
     }
 
-    findings.push(...fileFindings)
+    if (checked) findings.push(...fileFindings)
     scannedFiles.push({
       path: file.path,
       source: file.source,
       frontmatter,
       stats,
       validation,
-      findings: fileFindings,
+      findings: checked ? fileFindings : [],
     })
   }
+  const published = scannedFiles.filter(({ path }) => !unpublished.has(path))
 
   const scannedByPath = new Map(scannedFiles.map((file) => [file.path, file]))
   let linkIndex: LinkIndex | undefined
@@ -112,6 +119,7 @@ export function scanContentProject(
     linkIndex = links.index
     linkDiagnostics = links.diagnostics
     for (const { file, diagnostic } of linkDiagnostics) {
+      if (unpublished.has(file)) continue
       const finding = findingFromDiagnostic('links', file, diagnostic)
       findings.push(finding)
       const scanned = scannedByPath.get(file)
@@ -121,7 +129,7 @@ export function scanContentProject(
   }
 
   if (includeIntegrityFindings) {
-    for (const integrity of scanContentIntegrity(scannedFiles, options.linkOptions)) {
+    for (const integrity of scanContentIntegrity(published, options.linkOptions)) {
       const finding: ContentProjectFinding = { source: 'integrity', ...integrity }
       findings.push(finding)
       const scanned = scannedByPath.get(finding.file)
@@ -133,7 +141,7 @@ export function scanContentProject(
     ? evaluateSeoProject({
         config: options.seoConfig,
         configPath: options.seoConfigPath,
-        files: scannedFiles.map((file) => ({
+        files: published.map((file) => ({
           path: file.path,
           frontmatter: file.frontmatter,
           stats: file.stats,

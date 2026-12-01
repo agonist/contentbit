@@ -226,3 +226,30 @@ test('integrity leaves h1s, internal URLs and anchors to the built pages', () =>
 
   expect(scan.findings.filter((finding) => finding.source === 'integrity')).toEqual([])
 })
+
+test('an unpublished document is read but never checked, and the checks across documents leave it out', () => {
+  const scan = scanContentProject(
+    [
+      {
+        path: 'en/salt.md',
+        source: '---\nslug: salt\nkey: salt\nlocale: en\ntitle: Salt\n---\n\n# Salt\n',
+      },
+      {
+        path: 'fr/sel.md',
+        source: '---\nslug: sel\nkey: salt\nlocale: fr\ntitle: Sel\n---\n\n# Sel\n',
+      },
+      {
+        path: 'de/salz.md',
+        source:
+          '---\nslug: salz\nkey: rye\nlocale: de\ntitle: Salt\ndraft: true\n---\n\n# Salz\n\n#### Skipped\n\n![](/rye.png)\n',
+      },
+    ],
+    registry(),
+    { isUnpublished: ({ frontmatter }) => frontmatter.draft === true },
+  )
+
+  expect(scan.findings.filter(({ file }) => file === 'de/salz.md')).toEqual([])
+  expect(scan.files[2].findings).toEqual([])
+  expect(scan.files[2].stats.outline.map(({ text }) => text)).toEqual(['Salz', 'Skipped'])
+  expect(scan.findings.filter(({ source }) => source !== 'links')).toEqual([])
+})

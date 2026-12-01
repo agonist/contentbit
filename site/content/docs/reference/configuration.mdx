@@ -63,8 +63,9 @@ as Starlight's asides.
 | `draftField` | `string` | `draft` | Frontmatter field that marks a document as a draft when it is `true`. |
 | `dateField` | `string` | `date` | Frontmatter field with a document's publication date. |
 
-`check` neither expects a built page for a draft or a document dated after
-today, nor compares one with its source document.
+`check` leaves out a draft and a document dated after today: it expects no
+built page for it, reports no finding on it, and the checks across files do
+not see it.
 
 ## Link resolver fields
 

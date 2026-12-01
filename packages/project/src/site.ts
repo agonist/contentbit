@@ -16,6 +16,7 @@ import {
   createSiteCheck,
   groupTemplateFindings,
   inferOrigin,
+  isUnpublished,
   readBuildFolder,
   siteSources,
   type BuiltSite,
@@ -25,6 +26,7 @@ import {
   type SiteCheck,
   type SiteFindingCode,
   type SiteOrigin,
+  type SiteSourceOptions,
   type SourceDocument,
 } from '@contentbit/built-site'
 
@@ -121,10 +123,15 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   const { cmd, root, linkOptions } = input
   const searched = buildFolders(root)
   const buildPath = findBuildFolder(root, input.build, input.site)
+  const publishing: SiteSourceOptions = {
+    draftField: input.site?.draftField,
+    dateField: input.site?.dateField,
+    now: new Date(),
+  }
 
   const [site, markdown] = await Promise.all([
     buildPath === undefined ? undefined : readBuild(cmd, buildPath),
-    loadMarkdown(input),
+    loadMarkdown(input, publishing),
   ])
   const seo = markdown?.scan.seo
   const origin = resolveOrigin(input.origin, input.site?.origin, site)
@@ -134,11 +141,7 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   }
 
   const documents = markdown ? await sourceDocuments(markdown) : []
-  const sources = siteSources(site, documents, {
-    draftField: input.site?.draftField,
-    dateField: input.site?.dateField,
-    now: new Date(),
-  })
+  const sources = siteSources(site, documents, publishing)
   const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input, true)
   const { hostRoutes } = linkOptions
   const findings = attributeToSources(
@@ -233,15 +236,10 @@ function reportedFindings(
   )
 }
 
-async function loadMarkdown({
-  cmd,
-  root,
-  globs,
-  registry,
-  includeGenericBlocks,
-  linkOptions,
-  loadSeo,
-}: LoadSiteInput): Promise<LoadedContentProject | undefined> {
+async function loadMarkdown(
+  { cmd, root, globs, registry, includeGenericBlocks, linkOptions, loadSeo }: LoadSiteInput,
+  publishing: SiteSourceOptions,
+): Promise<LoadedContentProject | undefined> {
   const files = await resolveContentFiles(globs, cmd, { cwd: root, allowEmpty: true })
   if (files.length === 0) return undefined
   const seoConfig = await loadSeo()
@@ -250,7 +248,11 @@ async function loadMarkdown({
     registry,
     includeGenericBlocks,
     linkOptions,
-    scan: { seoConfig: seoConfig.config, seoConfigPath: seoConfig.path },
+    scan: {
+      seoConfig: seoConfig.config,
+      seoConfigPath: seoConfig.path,
+      isUnpublished: ({ frontmatter }) => isUnpublished(frontmatter, publishing),
+    },
   })
 }
 

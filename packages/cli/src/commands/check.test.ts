@@ -298,6 +298,32 @@ test('with links.routes, check compares each source document with its built page
   expect(report).toContain('     content/blog/post.md:3:8  The page\'s title "Bread basics')
 })
 
+test('drafts and documents dated after today get no finding, and the checks across files leave them out', async () => {
+  const doc = (locale: string, slug: string, key: string, extra: string, body: string) =>
+    `---\nslug: ${slug}\nkey: ${key}\nlocale: ${locale}\ntitle: ${slug}\n${extra}---\n\n# ${slug}\n\n${body}\n`
+  const files = {
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md', seo: './seo.mjs', site: { dateField: 'publishedOn' } }`,
+    'seo.mjs': `export default { pageTypes: { post: { requiredSections: ['Summary'] } }, pageDefaults: [{ pathPrefix: 'content/', type: 'post' }] }`,
+    'content/en/salt.md': doc('en', 'salt', 'salt', '', '## Summary\n\nFine salt.'),
+    'content/fr/sel.md': doc('fr', 'sel', 'salt', '', '## Summary\n\nSel fin.'),
+    'content/de/roggen.md': doc('de', 'roggen', 'rye', 'draft: true\n', '#### Skipped'),
+    'content/en/pepper.md': doc(
+      'en',
+      'pepper',
+      'pepper',
+      'publishedOn: 2999-01-01\n',
+      '#### Skipped',
+    ),
+  }
+  const findings = async (root: string) =>
+    JSON.parse((await check(root, ['--json'])).out).content.findings
+
+  expect(await findings(await project(files))).toEqual([])
+  expect(
+    await findings(await project({ ...files, 'dist/index.html': page('https://example.com/') })),
+  ).toEqual([])
+})
+
 test('a Markdown file newer than the build gives a notice, and its source findings become warnings', async () => {
   const root = await project(routedBlog)
   const age = (seconds: number, ...files: string[]) =>
