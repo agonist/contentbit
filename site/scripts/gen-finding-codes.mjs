@@ -37,6 +37,8 @@ const BUILT_PAGE = {
   CB_PAGE_CANONICAL_ELSEWHERE: "An indexable page's canonical URL points to another built page.",
   CB_PAGE_CANONICAL_ORIGIN:
     "An indexable page's canonical URL is on another origin than the site origin.",
+  CB_PAGE_CANONICAL_NOT_BUILT:
+    "An indexable page's canonical URL points to no built page, redirect, or host route.",
   CB_PAGE_H1_MISSING: 'An indexable page has no h1 heading.',
   CB_PAGE_H1_MULTIPLE: 'An indexable page has more than one h1 heading.',
   CB_PAGE_IMAGE_ALT_MISSING: 'An `<img>` has no `alt` attribute.',

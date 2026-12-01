@@ -44,6 +44,7 @@ What one built page serves: its title, description, canonical URL, headings, ima
 | `CB_PAGE_CANONICAL_MISSING` | warning | An indexable page has no `<link rel="canonical">`. |
 | `CB_PAGE_CANONICAL_ELSEWHERE` | warning | An indexable page's canonical URL points to another built page. |
 | `CB_PAGE_CANONICAL_ORIGIN` | warning | An indexable page's canonical URL is on another origin than the site origin. |
+| `CB_PAGE_CANONICAL_NOT_BUILT` | error | An indexable page's canonical URL points to no built page, redirect, or host route. |
 | `CB_PAGE_H1_MISSING` | warning | An indexable page has no h1 heading. |
 | `CB_PAGE_H1_MULTIPLE` | warning | An indexable page has more than one h1 heading. |
 | `CB_PAGE_IMAGE_ALT_MISSING` | warning | An `<img>` has no `alt` attribute. |

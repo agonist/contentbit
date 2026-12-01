@@ -60,11 +60,17 @@ export function isIndexable(page: BuiltPage): boolean {
   return !facts.robots.noindex && facts.redirect === undefined && !isBrowserRendered(page)
 }
 
+/** A canonical URL that the site does not serve, which search engines ignore, leaves the page its own canonical. */
 export function isOwnCanonical(index: SiteIndex, page: BuiltPage): boolean {
   const { canonical } = page.facts
   if (!canonical) return true
   const target = index.resolveLink(canonical, page)
-  return target.kind === 'page' && target.page === page
+  return target.kind === 'page' ? target.page === page : isNotBuilt(target)
+}
+
+/** A path with no built page, redirect or host route, or a file missing from the build. */
+export function isNotBuilt(target: LinkTarget): boolean {
+  return target.kind === 'missing' || (target.kind === 'file' && !target.exists)
 }
 
 export function forEachLinkBetweenPages(
