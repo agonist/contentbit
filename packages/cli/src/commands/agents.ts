@@ -113,7 +113,9 @@ function withAgentsImport(existing: string): string {
   return `${existing.replace(/\n*$/, '\n\n')}@AGENTS.md\n`
 }
 
-const CLAUDE_MD = 'CLAUDE.md (@AGENTS.md import)'
+function claudeMdLabel(cwd: string, dir: string): string {
+  return `${displayRelative(cwd, join(dir, 'CLAUDE.md'))} (@AGENTS.md import)`
+}
 
 function rootPointerBlock(packagePath: string): string {
   return [
@@ -164,10 +166,7 @@ function displayRelative(from: string, to: string): string {
   return rel.split(sep).join('/')
 }
 
-async function writeRootPointerIfNeeded(cwd: string, io: Io): Promise<void> {
-  const root = findMonorepoRoot(cwd)
-  if (!root) return
-
+async function writeRootPointer(cwd: string, root: string, io: Io): Promise<void> {
   const packagePath = displayRelative(root, cwd)
   const rootAgentsPath = join(root, 'AGENTS.md')
   const existing = await readTextIfExists(rootAgentsPath)
@@ -178,13 +177,13 @@ async function writeRootPointerIfNeeded(cwd: string, io: Io): Promise<void> {
   )
 }
 
-async function importAgentsMd(cwd: string, io: Io): Promise<void> {
-  const path = join(cwd, 'CLAUDE.md')
+async function importAgentsMd(cwd: string, dir: string, io: Io): Promise<void> {
+  const path = join(dir, 'CLAUDE.md')
   const existing = await readTextIfExists(path)
   const updated = withAgentsImport(existing)
   if (updated === existing) return
   await writeFileAtomic(path, updated)
-  io.stdout(`${existing === '' ? 'created' : 'updated'}: ${CLAUDE_MD}`)
+  io.stdout(`${existing === '' ? 'created' : 'updated'}: ${claudeMdLabel(cwd, dir)}`)
 }
 
 async function checkFileStatus(
@@ -205,10 +204,7 @@ async function checkFileStatus(
   io.stdout(`stale: ${label}`)
 }
 
-async function checkRootPointerIfNeeded(cwd: string, io: Io): Promise<void> {
-  const root = findMonorepoRoot(cwd)
-  if (!root) return
-
+async function checkRootPointer(cwd: string, root: string, io: Io): Promise<void> {
   const packagePath = displayRelative(root, cwd)
   await checkFileStatus(
     join(root, 'AGENTS.md'),
@@ -234,8 +230,13 @@ async function checkAgentIntegration(cwd: string, options: AgentOptions, io: Io)
       'AGENTS.md (contentbit block)',
       io,
     )
-    await checkRootPointerIfNeeded(cwd, io)
-    if (claude) await checkFileStatus(join(cwd, 'CLAUDE.md'), withAgentsImport, CLAUDE_MD, io)
+    const root = findMonorepoRoot(cwd)
+    if (root) await checkRootPointer(cwd, root, io)
+    if (claude) {
+      for (const dir of root ? [cwd, root] : [cwd]) {
+        await checkFileStatus(join(dir, 'CLAUDE.md'), withAgentsImport, claudeMdLabel(cwd, dir), io)
+      }
+    }
   }
 
   if (claude) {
@@ -299,8 +300,9 @@ export async function installAgentIntegration(
     const created = existing === ''
     await writeFileAtomic(path, upsertBlock(existing, render(agentsMdTemplate, guidance).trimEnd()))
     io.stdout(`${created ? 'created' : 'updated'}: AGENTS.md (contentbit block)`)
-    await writeRootPointerIfNeeded(cwd, io)
-    if (claude) await importAgentsMd(cwd, io)
+    const root = findMonorepoRoot(cwd)
+    if (root) await writeRootPointer(cwd, root, io)
+    if (claude) for (const dir of root ? [cwd, root] : [cwd]) await importAgentsMd(cwd, dir, io)
   }
 
   if (claude) {

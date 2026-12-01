@@ -75,6 +75,9 @@ agent's lines are an example.
 - **`CLAUDE.md`.** Claude Code reads `CLAUDE.md`, not `AGENTS.md`, so with the
   skills comes a `CLAUDE.md` that imports `@AGENTS.md`. A `CLAUDE.md` that
   lacks the import gets it as its last line, and its text is kept.
+- **The repository root, in a monorepo.** Its `AGENTS.md` gets a block that
+  sends agents to the site's folder, and with the skills, its `CLAUDE.md`
+  gets the same import.
 
 The guidance names the commands as this project runs them. It uses the
 `content:check`, `content:context`, and `build` scripts in `package.json`,
