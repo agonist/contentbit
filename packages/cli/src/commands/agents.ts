@@ -170,11 +170,16 @@ async function writeRootPointer(cwd: string, root: string, io: Io): Promise<void
   const packagePath = displayRelative(root, cwd)
   const rootAgentsPath = join(root, 'AGENTS.md')
   const existing = await readTextIfExists(rootAgentsPath)
-  const created = existing === ''
-  await writeFileAtomic(rootAgentsPath, upsertBlock(existing, rootPointerBlock(packagePath)))
+  const updated = upsertBlock(existing, rootPointerBlock(packagePath))
+  if (updated !== existing) await writeFileAtomic(rootAgentsPath, updated)
   io.stdout(
-    `${created ? 'created' : 'updated'}: ${displayRelative(cwd, rootAgentsPath)} (contentbit root pointer)`,
+    `${writeStatus(existing, updated)}: ${displayRelative(cwd, rootAgentsPath)} (contentbit root pointer)`,
   )
+}
+
+function writeStatus(existing: string, updated: string): 'created' | 'updated' | 'unchanged' {
+  if (existing === '') return 'created'
+  return updated === existing ? 'unchanged' : 'updated'
 }
 
 async function importAgentsMd(cwd: string, dir: string, io: Io): Promise<void> {
@@ -297,9 +302,9 @@ export async function installAgentIntegration(
   if (agentsMd) {
     const path = join(cwd, 'AGENTS.md')
     const existing = await readTextIfExists(path)
-    const created = existing === ''
-    await writeFileAtomic(path, upsertBlock(existing, render(agentsMdTemplate, guidance).trimEnd()))
-    io.stdout(`${created ? 'created' : 'updated'}: AGENTS.md (contentbit block)`)
+    const updated = upsertBlock(existing, render(agentsMdTemplate, guidance).trimEnd())
+    if (updated !== existing) await writeFileAtomic(path, updated)
+    io.stdout(`${writeStatus(existing, updated)}: AGENTS.md (contentbit block)`)
     const root = findMonorepoRoot(cwd)
     if (root) await writeRootPointer(cwd, root, io)
     if (claude) for (const dir of root ? [cwd, root] : [cwd]) await importAgentsMd(cwd, dir, io)
