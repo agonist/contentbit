@@ -204,6 +204,37 @@ test('a page context in JSON gives paths relative to the project, and a template
   expect(out).not.toContain('On /:')
 })
 
+test('a page context leaves out the findings the check settings ignore, as check does', async () => {
+  const built = (path: string, title: string) =>
+    `<title>${title}</title><meta name="description" content="${title}."><link rel="canonical" href="https://bakery.example${path}"><header><nav><a class="menu" href="/gone${path}">Old</a></nav></header><main><h1>${title}</h1></main>`
+  const root = await project({
+    'contentbit.config.mjs': `export default {
+      content: 'content/**/*.md',
+      links: { routes: { 'content/blog': '/blog/{slug}/' } },
+      check: { ignore: [
+        { code: 'CB_LINK_PAGE_MISSING', pages: '/blog/rye/' },
+        { code: 'CB_HEADING_LEVEL_SKIPPED', files: 'content/blog/*.md' },
+      ] },
+    }`,
+    'content/blog/sourdough.md':
+      '---\nslug: sourdough\ntitle: Sourdough\n---\n\n# Sourdough\n\n### Starter\n\nText.\n',
+    'dist/index.html': built('/', 'Bakery'),
+    'dist/blog/sourdough/index.html': built('/blog/sourdough/', 'Sourdough'),
+    'dist/blog/rye/index.html': built('/blog/rye/', 'Rye'),
+  })
+
+  const sourdough = JSON.parse((await context(root, ['/blog/sourdough/', '--json'])).out)
+  expect(sourdough.findings).toMatchObject([
+    {
+      code: 'CB_LINK_PAGE_MISSING',
+      origin: { kind: 'template', pages: ['/', '/blog/sourdough/'] },
+    },
+  ])
+  expect(sourdough.contentFindings).toEqual([])
+  const rye = JSON.parse((await context(root, ['/blog/rye/', '--json'])).out)
+  expect(rye.findings).toEqual([])
+})
+
 test('a page context in JSON carries the links in with their placement', async () => {
   const root = await project(bakery)
 

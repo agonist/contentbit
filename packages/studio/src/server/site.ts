@@ -37,6 +37,8 @@ export type StudioSite =
       context: SiteContext
       summary: SiteCheck['summary']
       agentGuidanceFindings: ContentFinding[]
+      /** The findings about the check settings, such as an ignore entry that matches no finding. */
+      configFindings: ContentFinding[]
       /** The errors and warnings on each built page, template findings included. */
       findingCountsByPage: Record<string, FindingCounts>
       /** The findings on no built page, such as a sitemap URL or a source document never built. */
@@ -79,6 +81,7 @@ async function readSite(options: StudioOptions): Promise<LoadedSite> {
     build: options.build,
     origin: options.origin === undefined ? undefined : parseOrigin(options.origin),
     site: options.site,
+    check: options.check,
     agentGuidanceFindings: options.agentGuidanceFindings,
   })
 }
@@ -114,6 +117,7 @@ export async function scanSite(options: StudioOptions): Promise<StudioSite> {
     context: siteContext(loaded),
     summary: check.summary,
     agentGuidanceFindings: loaded.agentFindings,
+    configFindings: loaded.configFindings,
     findingCountsByPage: findingCountsByPage(loaded),
     unbuiltFindings: (loaded.findings ?? []).filter((finding) =>
       findingPages(finding).every((page) => !builtPaths(loaded).has(page)),

@@ -204,7 +204,7 @@ function contentFolders(files: string[]): string[] {
 }
 
 function formatCheck(check: SiteCheck): string {
-  const { input, origin, findings, content, summary } = check
+  const { input, origin, findings, content, configFindings, summary } = check
   const lines = [section('contentbit check'), '']
   lines.push(
     ...formatRows([
@@ -240,6 +240,10 @@ function formatCheck(check: SiteCheck): string {
     lines.push('', section('Markdown findings'))
     content.findings.forEach((finding, index) => lines.push(...formatFinding(index + 1, finding)))
   }
+  if (configFindings) {
+    lines.push('', section('Config findings'))
+    configFindings.forEach((finding, index) => lines.push(...formatFinding(index + 1, finding)))
+  }
   lines.push('')
   lines.push(
     ...formatRows([
@@ -249,6 +253,14 @@ function formatCheck(check: SiteCheck): string {
         value: summary.warnings,
         tone: summary.warnings > 0 ? 'warning' : 'success',
       },
+      ...(summary.ignored > 0
+        ? [
+            {
+              label: 'Ignored',
+              value: `${plural(summary.ignored, 'finding')}, by check.severity and check.ignore`,
+            },
+          ]
+        : []),
     ]),
   )
   return lines.join('\n')
@@ -263,7 +275,7 @@ function formatSiteFindings(findings: SiteFinding[]): string[] {
     else groups.set(key, [finding])
   }
   const codes = Object.keys(DEFAULT_SEVERITY_BY_CODE) as SiteFindingCode[]
-  const ordered = (['error', 'warning'] as const).flatMap((severity) =>
+  const ordered = (['error', 'warning', 'info'] as const).flatMap((severity) =>
     codes.map((code) => ({ severity, code })),
   )
 

@@ -15,12 +15,16 @@ from the codes in contentbit's source.
 | --- | --- |
 | `error` | `check` and `validate` exit 1. |
 | `warning` | `check --strict` and `validate --strict-warnings` exit 1. |
-| `info` | None. `check` prints it with the Markdown findings and leaves it out of the counts. |
+| `info` | None. `check` prints it and leaves it out of the counts. |
 
 `check --strict-seo` also exits 1 on the warnings of an SEO page type:
 `CB_PAGE_LINK_REQUIRED`, `CB_PAGE_OUTGOING_LINKS_MIN`, `CB_PAGE_INCOMING_LINKS_MIN`, and the `CB_SEO_` warnings.
 
-When a Markdown document changed after the build, every built-page finding at
+The severities below are the defaults. `check.severity` in `contentbit.config.ts`
+gives a code another one, and `check.ignore` ignores its findings on some pages
+or files. See [Ignore a finding](/docs/guides/check#ignore-a-finding-or-change-its-severity).
+
+When a Markdown document changed after the build, every built-page error at
 that document or on its page is a warning, since a rebuild may clear it.
 
 ## Built-page findings
@@ -177,3 +181,11 @@ lists. `check` prints them after the built-page findings.
 | Code | Severity | Reported when |
 | --- | --- | --- |
 | `CB_SKILL_DRIFT` | warning | An installed `contentbit-author` or `contentbit-audit` skill has another version than the one the CLI ships. Run `contentbit agents` to refresh it. |
+
+### Check settings
+
+`check` and Studio report this for the `check` field of `contentbit.config.ts`. Only `check.severity` can turn it off.
+
+| Code | Severity | Reported when |
+| --- | --- | --- |
+| `CB_CONFIG_IGNORE_UNUSED` | warning | An entry of `check.ignore` matches no finding. An entry for built-page codes only is not judged without a build, and an entry for other codes only, without Markdown. |

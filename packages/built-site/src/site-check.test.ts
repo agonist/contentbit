@@ -68,7 +68,7 @@ test('a site check lists the built pages without their facts and counts errors a
     schemaVersion: 'contentbit.site-check.v1',
     input: { kind: 'folder', path: '/site/dist' },
     origin: { url: 'https://example.com', source: 'canonicals' },
-    summary: { pages: 2, errors: 2, warnings: 3 },
+    summary: { pages: 2, errors: 2, warnings: 3, ignored: 0 },
     pages: [
       { path: '/', file: 'index.html' },
       { path: '/about/', file: 'about/index.html' },
@@ -86,11 +86,11 @@ test('a site check without a build has no pages and says where it looked', () =>
   })
 
   expect(check.pages).toEqual([])
-  expect(check.summary).toEqual({ pages: 0, errors: 0, warnings: 1 })
+  expect(check.summary).toEqual({ pages: 0, errors: 0, warnings: 1, ignored: 0 })
   expect(JSON.parse(JSON.stringify(check))).toEqual({
     schemaVersion: 'contentbit.site-check.v1',
     input: { kind: 'none', searched: ['/site/dist', '/site/out'] },
-    summary: { pages: 0, errors: 0, warnings: 1 },
+    summary: { pages: 0, errors: 0, warnings: 1, ignored: 0 },
     pages: [],
     findings: [],
     content: { files: 2, findings: [contentFinding('warning')] },

@@ -56,6 +56,7 @@ export function loadConfiguredSite(
       build: flags.build,
       origin: flags.origin,
       site: config.site,
+      check: config.check,
       agentGuidanceFindings: skillDriftFindings,
     }),
   )

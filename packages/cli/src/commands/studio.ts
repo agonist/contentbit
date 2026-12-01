@@ -77,6 +77,7 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
     build,
     origin,
     site: config.site,
+    check: config.check,
   }
   const server = await startStudio(studioOptions)
 

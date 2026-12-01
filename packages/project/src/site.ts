@@ -13,6 +13,7 @@ import {
 import {
   checkSite,
   createSiteCheck,
+  findingPages,
   inferOrigin,
   isUnpublished,
   locateFindings,
@@ -24,12 +25,15 @@ import {
   type ContextInput,
   type HttpOrigin,
   type SiteCheck,
+  type SiteFinding,
   type SiteFindingCode,
   type SiteOrigin,
   type SiteSourceOptions,
+  type SiteSources,
   type SourceDocument,
 } from '@contentbit/built-site'
 
+import { matchCheckSettings, type CheckSettings, type FindingPlace } from './check-settings.js'
 import {
   loadContentFiles,
   ProjectLoadError,
@@ -58,6 +62,7 @@ export interface LoadSiteInput {
   build?: string
   origin?: HttpOrigin
   site?: SiteSettings
+  check?: CheckSettings
   /** Findings about the coding-agent guidance installed next to the Markdown files. */
   agentGuidanceFindings?: (files: string[]) => Promise<AgentGuidanceFinding[]>
 }
@@ -72,6 +77,10 @@ interface LoadedProject {
   origin?: SiteOrigin
   contentFindings: ContentProjectFinding[]
   agentFindings: AgentGuidanceFinding[]
+  /** The findings about the check settings, such as an ignore entry that matches no finding. */
+  configFindings: ContentFinding[]
+  /** How many findings the check settings ignored, counted as check reports them. */
+  ignored: number
 }
 
 type LoadedBuild = Pick<ContextInput, 'site' | 'sources' | 'hostRoutes' | 'documents' | 'findings'>
@@ -140,36 +149,49 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   ])
   const seo = markdown?.scan.seo
   const origin = resolveOrigin(input.origin, input.site?.origin, site)
-  const agentFindings = markdown
-    ? ((await input.agentGuidanceFindings?.(markdown.files)) ?? [])
-    : []
-  if (!site) {
-    const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input, false)
-    return { root, searched, markdown, seo, origin, contentFindings, agentFindings }
+  const settings = matchCheckSettings(input.check)
+
+  let built: LoadedBuild | undefined
+  let ignored = 0
+  if (site) {
+    const documents = markdown ? await sourceDocuments(markdown) : []
+    const sources = siteSources(site, documents, publishing)
+    const { hostRoutes } = linkOptions
+    const pageFindings = settings.apply(
+      checkSite(site, { origin: origin?.url, hostRoutes, sources, seo }),
+      pageFindingPlace(root, sources),
+    )
+    const findings = locateFindings(pageFindings.reported, sources)
+    ignored += locateFindings(pageFindings.ignored, sources).length
+    built = { site, hostRoutes, documents, sources, findings }
   }
 
-  const documents = markdown ? await sourceDocuments(markdown) : []
-  const sources = siteSources(site, documents, publishing)
-  const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input, true)
-  const { hostRoutes } = linkOptions
-  const findings = locateFindings(
-    checkSite(site, { origin: origin?.url, hostRoutes, sources, seo }),
-    sources,
+  const fileFindingPlace = filePlace(root, built?.sources)
+  const content = settings.apply(
+    reportedFindings(markdown?.scan.findings ?? [], input, site !== undefined),
+    fileFindingPlace,
   )
-  return {
+  const agents = settings.apply(
+    markdown ? ((await input.agentGuidanceFindings?.(markdown.files)) ?? []) : [],
+    fileFindingPlace,
+  )
+  const config = settings.apply(
+    settings.unusedEntries({ build: site !== undefined, markdown: markdown !== undefined }),
+    fileFindingPlace,
+  )
+  ignored += content.ignored.length + agents.ignored.length + config.ignored.length
+  const project: LoadedProject = {
     root,
     searched,
-    site,
     markdown,
     seo,
     origin,
-    hostRoutes,
-    documents,
-    sources,
-    findings,
-    contentFindings,
-    agentFindings,
+    contentFindings: content.reported,
+    agentFindings: agents.reported,
+    configFindings: config.reported,
+    ignored,
   }
+  return built ? { ...project, ...built } : project
 }
 
 export function siteCheck(loaded: LoadedSite): SiteCheck {
@@ -186,6 +208,8 @@ export function siteCheck(loaded: LoadedSite): SiteCheck {
       attached: new Set(sources?.pages.values()).size,
       findings: [...contentFindings, ...agentFindings],
     },
+    configFindings: loaded.configFindings,
+    ignored: loaded.ignored,
   })
 }
 
@@ -241,6 +265,45 @@ function reportedFindings(
       (blocks || source !== 'validation') &&
       !(built && OWNED_BY_BUILT_PAGE[code]),
   )
+}
+
+/** A page finding is at its page, the source document of that page, and its target. */
+function pageFindingPlace(
+  root: string,
+  sources: SiteSources,
+): (finding: SiteFinding) => FindingPlace {
+  return (finding) => {
+    const pages = findingPages(finding)
+    const files =
+      finding.origin.kind === 'source'
+        ? [finding.origin.file]
+        : pages.flatMap((page) => sources.pages.get(page)?.file ?? [])
+    return {
+      pages,
+      files: files.map((file) => projectPath(root, file)),
+      targets: finding.target === undefined ? [] : [finding.target],
+    }
+  }
+}
+
+/** A finding at a file is at that file and at the built pages it is the source document of. */
+function filePlace(
+  root: string,
+  sources: SiteSources | undefined,
+): (finding: { file: string }) => FindingPlace {
+  const pagesOfFile = new Map<string, string[]>()
+  for (const [page, { file }] of sources?.pages ?? []) {
+    pagesOfFile.set(file, [...(pagesOfFile.get(file) ?? []), page])
+  }
+  return ({ file }) => ({
+    pages: pagesOfFile.get(file) ?? [],
+    files: [projectPath(root, file)],
+    targets: [],
+  })
+}
+
+function projectPath(root: string, file: string): string {
+  return relative(root, file).split(sep).join('/')
 }
 
 async function loadMarkdown(

@@ -156,6 +156,33 @@ test('Studio lists the stale Claude Code skill finding in both views that count 
   expect(documents.summary).toMatchObject(counts(report.content.findings))
 }, 30_000)
 
+test('Studio ignores what the check settings ignore and lists an unused ignore entry, as check does', async () => {
+  const root = await project({
+    ...bakery,
+    'contentbit.config.mjs': `export default {
+      content: 'content/*.md',
+      seo: './seo.mjs',
+      links: { routes: { content: '/{slug}/' } },
+      check: { ignore: [
+        { code: 'CB_PAGE_IMAGE_ALT_MISSING', pages: '/bread/' },
+        { code: 'CB_LINK_PAGE_MISSING', targets: '/shop/' },
+      ] },
+    }`,
+    'dist/bread/index.html': built('bread', '/bread/', '<p>Flour and water.</p><img src="/a.png">'),
+    'dist/rye/index.html': built('rye', '/rye/', '<p>Flour and water.</p><img src="/b.png">'),
+  })
+
+  const report = await checkJson(root)
+  const served = await studio(root)
+  const site = await served.get('/api/site')
+
+  expect(report.summary).toMatchObject({ warnings: 2, ignored: 1 })
+  expect(await served.summary()).toEqual(report.summary)
+  expect(await served.pageFindings('/bread/')).toEqual([])
+  expect(await served.pageFindings('/rye/')).toEqual(['CB_PAGE_IMAGE_ALT_MISSING'])
+  expect(site.configFindings.map(({ code }: Finding) => code)).toEqual(['CB_CONFIG_IGNORE_UNUSED'])
+}, 30_000)
+
 test('Studio reads an edited SEO config on the next request, as check does', async () => {
   const root = await project(bakery)
   const served = await studio(root)
