@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import {
@@ -8,15 +8,14 @@ import {
   type ContentIntegrityFinding,
   type ContentProjectFinding,
   type LinkResolverOptions,
-  type SeoFindingCode,
   type SeoProjectEvaluation,
 } from '@contentbit/core'
 import {
-  attributeToSources,
   checkSite,
   createSiteCheck,
-  groupTemplateFindings,
   inferOrigin,
+  isUnpublished,
+  locateFindings,
   readBuildFolder,
   siteSources,
   type BuiltSite,
@@ -26,10 +25,11 @@ import {
   type SiteCheck,
   type SiteFindingCode,
   type SiteOrigin,
-  type SiteSources,
+  type SiteSourceOptions,
   type SourceDocument,
 } from '@contentbit/built-site'
 
+import { detectFramework, serverRendered } from './frameworks.js'
 import {
   loadContentFiles,
   ProjectLoadError,
@@ -50,8 +50,10 @@ export interface LoadSiteInput {
   globs: string[]
   registry?: string
   includeGenericBlocks?: boolean
+  /** Whether the project defines blocks. Without blocks, a `:::` directive belongs to the
+   * site's own Markdown pipeline, such as Starlight's asides, so no block finding is reported. */
+  blocks?: boolean
   linkOptions: LinkResolverOptions
-  minSectionWords?: number
   loadSeo(): Promise<{ config?: unknown; path?: string }>
   build?: string
   origin?: HttpOrigin
@@ -72,23 +74,17 @@ type LoadedBuild = Pick<ContextInput, 'site' | 'sources' | 'hostRoutes' | 'docum
 export type LoadedSite = LoadedProject &
   (LoadedBuild | { [field in keyof LoadedBuild]?: undefined })
 
-const BUILD_FOLDERS = ['dist/client', 'dist', 'out', 'build', 'public']
+const BUILD_FOLDERS = ['dist/client', 'dist', 'out', 'build', '_site', 'public']
 
+/** Where a build may be, in the order detection looks: the framework's folder, then the usual ones. */
 export function buildFolders(root: string): string[] {
-  return BUILD_FOLDERS.map((folder) => join(root, folder))
+  const framework = detectFramework(root)?.build
+  const folders = new Set(framework === undefined ? BUILD_FOLDERS : [framework, ...BUILD_FOLDERS])
+  return [...folders].map((folder) => join(root, folder))
 }
 
 export function detectBuildFolder(root: string): string | undefined {
   return buildFolders(root).find((folder) => existsSync(join(folder, 'index.html')))
-}
-
-/** Whether detectBuildFolder returns folder once folder holds an index.html. */
-export function detectionWouldFind(root: string, folder: string): boolean {
-  for (const candidate of buildFolders(root)) {
-    if (candidate === folder) return true
-    if (existsSync(join(candidate, 'index.html'))) return false
-  }
-  return false
 }
 
 export function findBuildFolder(
@@ -100,48 +96,45 @@ export function findBuildFolder(
   return folder === undefined ? detectBuildFolder(root) : resolve(root, folder)
 }
 
-const BUILD_COMMANDS: Array<[dependency: string, command: string]> = [
-  ['astro', 'astro build'],
-  ['next', 'next build'],
-  ['@11ty/eleventy', 'eleventy'],
-]
-
+/** The Markdown checks that a built-page check replaces whenever there is a build. */
 const OWNED_BY_BUILT_PAGE: Partial<Record<string, SiteFindingCode>> = {
   CB_TITLE_DUPLICATE: 'CB_PAGE_TITLE_DUPLICATE',
   CB_DESCRIPTION_DUPLICATE: 'CB_PAGE_DESCRIPTION_DUPLICATE',
   CB_H1_MULTIPLE: 'CB_PAGE_H1_MULTIPLE',
   CB_MARKDOWN_LINK_UNRESOLVED: 'CB_LINK_FILE_MISSING',
-  CB_SEO_LINK_REQUIRED: 'CB_PAGE_LINK_REQUIRED',
-  CB_SEO_OUTGOING_LINKS_MIN: 'CB_PAGE_OUTGOING_LINKS_MIN',
-  CB_SEO_INCOMING_LINKS_MIN: 'CB_PAGE_INCOMING_LINKS_MIN',
-} satisfies Partial<Record<ContentIntegrityFinding['code'] | SeoFindingCode, SiteFindingCode>>
+  CB_IMAGE_ALT_MISSING: 'CB_PAGE_IMAGE_ALT_MISSING',
+} satisfies Partial<
+  Record<ContentIntegrityFinding['code'] | 'CB_IMAGE_ALT_MISSING', SiteFindingCode>
+>
 
 export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   const { cmd, root, linkOptions } = input
   const searched = buildFolders(root)
   const buildPath = findBuildFolder(root, input.build, input.site)
+  const publishing: SiteSourceOptions = {
+    draftField: input.site?.draftField,
+    dateField: input.site?.dateField,
+    now: new Date(),
+  }
 
   const [site, markdown] = await Promise.all([
-    buildPath === undefined ? undefined : readBuild(cmd, buildPath),
-    loadMarkdown(input),
+    buildPath === undefined ? undefined : readBuild(cmd, buildPath, root),
+    loadMarkdown(input, publishing),
   ])
   const seo = markdown?.scan.seo
   const origin = resolveOrigin(input.origin, input.site?.origin, site)
   if (!site) {
-    return { root, searched, markdown, seo, origin, contentFindings: markdown?.scan.findings ?? [] }
+    const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input, false)
+    return { root, searched, markdown, seo, origin, contentFindings }
   }
 
   const documents = markdown ? await sourceDocuments(markdown) : []
-  const sources = siteSources(site, documents, {
-    draftField: input.site?.draftField,
-    dateField: input.site?.dateField,
-    now: new Date(),
-  })
-  const contentFindings = markdown ? notOwnedByBuiltPages(markdown.scan.findings, sources) : []
+  const sources = siteSources(site, documents, publishing)
+  const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input, true)
   const { hostRoutes } = linkOptions
-  const findings = attributeToSources(
+  const findings = locateFindings(
     checkSite(site, { origin: origin?.url, hostRoutes, sources, seo }),
-    sources.pages,
+    sources,
   )
   return {
     root,
@@ -153,7 +146,7 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
     hostRoutes,
     documents,
     sources,
-    findings: groupTemplateFindings(findings),
+    findings,
     contentFindings,
   }
 }
@@ -172,38 +165,48 @@ export async function siteCheck(
     findings: findings ?? [],
     content: markdown && {
       files: markdown.files.length,
+      attached: new Set(sources?.pages.values()).size,
       findings: [...contentFindings, ...agentFindings],
     },
   })
 }
 
-interface PackageManifest {
-  dependencies?: Record<string, string>
-  devDependencies?: Record<string, string>
-}
-
 export async function buildCommand(root: string): Promise<string> {
-  const manifest = await readFile(join(root, 'package.json'), 'utf8')
-    .then((text): PackageManifest => JSON.parse(text))
-    .catch((): PackageManifest => ({}))
-  const dependencies = { ...manifest.dependencies, ...manifest.devDependencies }
-  const known = BUILD_COMMANDS.find(([dependency]) => dependency in dependencies)
-  return known?.[1] ?? "your site's build command"
+  return detectFramework(root)?.command ?? "your site's build command"
 }
 
-export async function readBuild(cmd: string, path: string): Promise<BuiltSite> {
+/** Read a build folder, and fail when it is missing or holds no page to check. */
+export async function readBuild(cmd: string, path: string, root: string): Promise<BuiltSite> {
+  let site: BuiltSite
   try {
-    return await readBuildFolder(path)
+    site = await readBuildFolder(path)
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ENOENT') {
-      throw new ProjectLoadError(2, `${cmd}: build folder not found: ${displayPath(path)}`)
+      throw new ProjectLoadError(
+        2,
+        `${cmd}: the build folder ${displayPath(path)} does not exist. ${await buildAdvice(root)}`,
+      )
     }
     if (code === 'ENOTDIR') {
       throw new ProjectLoadError(2, `${cmd}: ${displayPath(path)} is not a folder.`)
     }
     throw error
   }
+  if (site.pages.length === 0) {
+    throw new ProjectLoadError(
+      2,
+      `${cmd}: the build folder ${displayPath(path)} holds no HTML page. ${await buildAdvice(root)}`,
+    )
+  }
+  return site
+}
+
+async function buildAdvice(root: string): Promise<string> {
+  const framework = detectFramework(root)
+  const server = framework && serverRendered(root, framework)
+  if (server) return server
+  return `Build the site with ${await buildCommand(root)} first, or set site.build in contentbit.config.ts to the folder its build writes.`
 }
 
 export function displayPath(file: string): string {
@@ -216,24 +219,25 @@ export function relativeInside(folder: string, file: string): string | undefined
   return outside ? undefined : path
 }
 
-function notOwnedByBuiltPages(
+/** The Markdown findings that check, context, Studio and adopt report. The built pages are the
+ * one source of truth for links, so the frontmatter link graph reports nothing here. */
+export function reportedFindings(
   findings: ContentProjectFinding[],
-  sources: SiteSources,
+  { blocks }: Pick<LoadSiteInput, 'blocks'>,
+  built: boolean,
 ): ContentProjectFinding[] {
-  const built = new Set([...sources.pages.values()].map(({ file }) => file))
-  return findings.filter(({ code, file }) => !(OWNED_BY_BUILT_PAGE[code] && built.has(file)))
+  return findings.filter(
+    ({ source, code }) =>
+      source !== 'links' &&
+      (blocks || source !== 'validation') &&
+      !(built && OWNED_BY_BUILT_PAGE[code]),
+  )
 }
 
-async function loadMarkdown({
-  cmd,
-  root,
-  globs,
-  registry,
-  includeGenericBlocks,
-  linkOptions,
-  minSectionWords,
-  loadSeo,
-}: LoadSiteInput): Promise<LoadedContentProject | undefined> {
+async function loadMarkdown(
+  { cmd, root, globs, registry, includeGenericBlocks, linkOptions, loadSeo }: LoadSiteInput,
+  publishing: SiteSourceOptions,
+): Promise<LoadedContentProject | undefined> {
   const files = await resolveContentFiles(globs, cmd, { cwd: root, allowEmpty: true })
   if (files.length === 0) return undefined
   const seoConfig = await loadSeo()
@@ -242,7 +246,11 @@ async function loadMarkdown({
     registry,
     includeGenericBlocks,
     linkOptions,
-    scan: { minSectionWords, seoConfig: seoConfig.config, seoConfigPath: seoConfig.path },
+    scan: {
+      seoConfig: seoConfig.config,
+      seoConfigPath: seoConfig.path,
+      isUnpublished: ({ frontmatter }) => isUnpublished(frontmatter, publishing),
+    },
   })
 }
 

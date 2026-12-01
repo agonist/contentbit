@@ -14,6 +14,7 @@ interface ContentCommandDefaults extends LinkOptionValues {
   globs: string[]
   registry?: string
   noGenericBlocks?: boolean
+  genericBlocks?: boolean
   seoConfig?: string
   noSeo?: boolean
   routes?: Record<string, string>
@@ -38,6 +39,8 @@ export interface ResolvedContentCommandConfig {
   cwd?: string
   registry?: string
   includeGenericBlocks: boolean
+  /** Whether the project defines blocks: its config names a registry or sets genericBlocks: true. */
+  blocks: boolean
   site?: SiteSettings
   resolveLinkOptions(): LinkResolverOptions
   loadSeo(): Promise<LoadedSeoConfig>
@@ -71,11 +74,13 @@ export async function resolveContentCommandConfig(
     seoConfig: resolvePath(startDir, input.seoConfig) ?? defaults.seoConfig,
     noSeo: input.noSeo ?? (input.seoConfig ? false : defaults.noSeo),
   }
+  const registry = resolvePath(startDir, input.registry) ?? defaults.registry
   return {
     globs: defaults.globs,
     cwd: defaults.cwd,
-    registry: resolvePath(startDir, input.registry) ?? defaults.registry,
+    registry,
     includeGenericBlocks: !(input.noGenericBlocks || defaults.noGenericBlocks),
+    blocks: registry !== undefined || defaults.genericBlocks === true,
     site: defaults.site,
     resolveLinkOptions: () => ({ ...linkResolverOptions(links), ...routes }),
     loadSeo: () => loadSeoConfig(seo),
@@ -101,6 +106,7 @@ async function discoverContentCommandDefaults(
         cwd: loadedConfig.cwd,
         registry: resolvePath(loadedConfig.cwd, loadedConfig.config.registry),
         noGenericBlocks: loadedConfig.config.genericBlocks === false ? true : undefined,
+        genericBlocks: loadedConfig.config.genericBlocks,
         seoConfig:
           typeof loadedConfig.config.seo === 'string'
             ? resolvePath(loadedConfig.cwd, loadedConfig.config.seo)

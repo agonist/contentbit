@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { displayPath, formatRows, section } from '../cli-format.js'
+import { addCommand, detectPackageManager } from './package-manager.js'
 import type { LinkOptionValues } from '../link-options.js'
 import { loadConfiguredSite, parseFlagOrigin, type SiteFlags } from '../load-site.js'
 import { skillDriftFindings } from './skill-drift.js'
@@ -22,7 +23,6 @@ export interface StudioCommandInput extends LinkOptionValues {
   host?: string
   noOpen?: boolean
   noGenericBlocks?: boolean
-  minSectionWords?: string
   seoConfig?: string
   noSeo?: boolean
 }
@@ -35,15 +35,9 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
     return 2
   }
 
-  const minSectionWords = parseMinSectionWords(input.minSectionWords)
-  if (minSectionWords === null) {
-    io.stderr('studio: --min-section-words must be a non-negative integer.')
-    return 2
-  }
-
   const origin = input.origin === undefined ? undefined : parseFlagOrigin('studio', input.origin)
   const build = input.build === undefined ? undefined : resolve(input.build)
-  await requireSiteToShow(config, { build, origin, minSectionWords })
+  await requireSiteToShow(config, { build, origin })
 
   let studioUrl: string | undefined
   try {
@@ -62,9 +56,11 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
       : import('@contentbit/studio'))) as typeof import('@contentbit/studio'))
   } catch (error) {
     if (!studioUrl && isMissingStudio(error)) {
-      throw new Error(
-        'Studio is installed separately to keep the base CLI lightweight. ' +
-          'Install it with your package manager, for example: pnpm add -D @contentbit/studio',
+      const cwd = config.cwd ?? process.cwd()
+      const name = detectPackageManager(cwd)
+      throw new CliError(
+        2,
+        `studio: Studio is a separate package, a local web app that the check does not need. Install it in this project with ${[name, ...addCommand(name, ['@contentbit/studio'], true)].join(' ')}, then run contentbit studio again.`,
       )
     }
     throw error
@@ -74,11 +70,11 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
     cwd: config.cwd,
     registryPath: config.registry,
     includeGenericBlocks: config.includeGenericBlocks,
+    blocks: config.blocks,
     host: input.host,
     ...(port !== undefined ? { port } : {}),
     open: !input.noOpen,
     linkOptions: config.resolveLinkOptions(),
-    minSectionWords,
     loadSeo: config.loadSeo,
     agentGuidanceFindings: skillDriftFindings,
     build,
@@ -151,10 +147,4 @@ function parsePort(value: string | undefined): number | null | undefined {
   if (!/^\d+$/.test(value)) return null
   const port = Number(value)
   return port >= 0 && port <= 65535 ? port : null
-}
-
-function parseMinSectionWords(value: string | undefined): number | null | undefined {
-  if (value === undefined) return undefined
-  if (!/^\d+$/.test(value)) return null
-  return Number(value)
 }

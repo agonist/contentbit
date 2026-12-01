@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import type { Diagnostic } from './diagnostics.js'
 import type { DocumentStats } from './analyze.js'
-import type { LinkIndex, LinkResolverOptions } from './links.js'
+import type { LinkResolverOptions } from './links.js'
 import {
   contentPageIdentity,
   readContentPageFacts,
@@ -93,9 +93,6 @@ export type SeoFindingCode =
   | 'CB_SEO_SECTION_MISSING'
   | 'CB_SEO_BLOCK_REQUIRED'
   | 'CB_SEO_BLOCK_RECOMMENDED'
-  | 'CB_SEO_LINK_REQUIRED'
-  | 'CB_SEO_OUTGOING_LINKS_MIN'
-  | 'CB_SEO_INCOMING_LINKS_MIN'
 
 export interface SeoFinding {
   severity: Diagnostic['severity']
@@ -122,7 +119,6 @@ export interface SeoPage {
   intent?: string
   keywords?: ContentPageKeywords
   linksTo: string[]
-  linkedFrom: string[]
   frontmatter: Record<string, unknown>
   stats?: DocumentStats
 }
@@ -142,7 +138,6 @@ export interface SeoBrief {
   requiredBlocks: string[]
   recommendedBlocks: string[]
   requiredLinksTo: string[]
-  findings: SeoFinding[]
   relatedPages: SeoPage[]
   acceptanceChecks: string[]
 }
@@ -150,7 +145,6 @@ export interface SeoBrief {
 export interface EvaluateSeoProjectInput {
   config: unknown
   files: SeoProjectFile[]
-  linkIndex?: LinkIndex
   linkOptions?: LinkResolverOptions
   configPath?: string
 }
@@ -192,7 +186,7 @@ export function evaluateSeoProject(input: EvaluateSeoProjectInput): SeoProjectEv
     }
   }
 
-  const pages = normalizeSeoPages(parsed.config, input.files, input.linkIndex, input.linkOptions)
+  const pages = normalizeSeoPages(parsed.config, input.files, input.linkOptions)
   const findings = duplicatePageIdFindings(pages)
   for (const page of pages) {
     if (page.source === 'planned') continue
@@ -222,7 +216,6 @@ export function createSeoBrief(
   const requiredBlocks = contract?.requiredBlocks ?? []
   const recommendedBlocks = contract?.recommendedBlocks ?? []
   const requiredLinksTo = [...(contract?.requiredLinksTo ?? []), ...plannedLinks(target)]
-  const findings = evaluation.findings.filter((finding) => finding.pageId === target.id)
   const relatedPages = evaluation.pages
     .filter((page) => page.id !== target.id)
     .filter((page) => page.type === target.type || sharesLinks(page, target))
@@ -236,7 +229,6 @@ export function createSeoBrief(
     requiredBlocks,
     recommendedBlocks,
     requiredLinksTo: unique(requiredLinksTo),
-    findings,
     relatedPages: relatedPages.map(publicSeoPage),
     acceptanceChecks: acceptanceChecks(target, contract),
   }
@@ -278,11 +270,6 @@ export function formatSeoBriefMarkdown(brief: SeoBrief): string {
   addList(lines, 'Required Links', brief.requiredLinksTo)
   addList(
     lines,
-    'Current Findings',
-    brief.findings.map((finding) => `${finding.code}: ${finding.message}`),
-  )
-  addList(
-    lines,
     'Related Pages',
     brief.relatedPages.map(
       (page) => `${page.title ?? page.key ?? page.slug ?? page.id} (${page.id})`,
@@ -296,7 +283,6 @@ export function formatSeoBriefMarkdown(brief: SeoBrief): string {
 function normalizeSeoPages(
   config: SeoConfig,
   files: SeoProjectFile[],
-  linkIndex: LinkIndex | undefined,
   linkOptions: LinkResolverOptions = {},
 ): SeoPage[] {
   const plannedById = new Map<string, SeoPage>()
@@ -315,16 +301,12 @@ function normalizeSeoPages(
       ...(page.intent ? { intent: page.intent } : {}),
       ...(page.keywords ? { keywords: page.keywords } : {}),
       linksTo: page.linksTo ?? [],
-      linkedFrom: [],
       frontmatter: pageToFrontmatter(page),
     }
     plannedById.set(normalized.id, normalized)
     plannedByConfigId.set(id, normalized)
   }
 
-  const linkPageByPath = new Map(
-    linkIndex ? [...linkIndex.pages.values()].map((page) => [page.path, page]) : [],
-  )
   const existing: SeoPage[] = []
   const claimed = new Set<SeoPage>()
   for (const file of files) {
@@ -340,13 +322,11 @@ function normalizeSeoPages(
       findPlannedByPath(plannedByConfigId, file.path)
     if (planned) claimed.add(planned)
     const pageId = planned && !facts.locale ? planned.id : id
-    const linkPage = linkPageByPath.get(file.path)
     const page: SeoPage = {
       ...(planned ?? {
         id,
         source: 'existing' as const,
         linksTo: [],
-        linkedFrom: [],
         frontmatter: {},
       }),
       id: pageId,
@@ -360,8 +340,7 @@ function normalizeSeoPages(
       type: facts.type ?? planned?.type ?? defaults?.type,
       intent: facts.intent ?? planned?.intent ?? defaults?.intent,
       keywords: facts.keywords ?? planned?.keywords ?? defaults?.keywords,
-      linksTo: linkPage?.linksTo ?? facts.linksTo ?? planned?.linksTo ?? defaults?.linksTo ?? [],
-      linkedFrom: linkPage?.linkedFrom ?? planned?.linkedFrom ?? [],
+      linksTo: facts.linksTo ?? planned?.linksTo ?? defaults?.linksTo ?? [],
       frontmatter: { ...pageToFrontmatter(defaults), ...planned?.frontmatter, ...fm },
       stats: file.stats,
     }
@@ -460,42 +439,6 @@ function evaluatePage(page: SeoPage, config: SeoConfig): SeoFinding[] {
         ),
       )
     }
-  }
-
-  for (const target of contract.requiredLinksTo ?? []) {
-    if (!page.linksTo.includes(target)) {
-      findings.push(
-        finding(
-          page,
-          'warning',
-          'CB_SEO_LINK_REQUIRED',
-          `required link target "${target}" is missing`,
-        ),
-      )
-    }
-  }
-  if (contract.minOutgoingLinks !== undefined && page.linksTo.length < contract.minOutgoingLinks) {
-    findings.push(
-      finding(
-        page,
-        'warning',
-        'CB_SEO_OUTGOING_LINKS_MIN',
-        `page has ${page.linksTo.length} outgoing SEO link(s), expected at least ${contract.minOutgoingLinks}`,
-      ),
-    )
-  }
-  if (
-    contract.minIncomingLinks !== undefined &&
-    page.linkedFrom.length < contract.minIncomingLinks
-  ) {
-    findings.push(
-      finding(
-        page,
-        'warning',
-        'CB_SEO_INCOMING_LINKS_MIN',
-        `page has ${page.linkedFrom.length} incoming SEO link(s), expected at least ${contract.minIncomingLinks}`,
-      ),
-    )
   }
 
   return findings
@@ -637,10 +580,7 @@ function plannedLinks(page: SeoPage): string[] {
 }
 
 function sharesLinks(a: SeoPage, b: SeoPage): boolean {
-  return (
-    a.linksTo.some((link) => b.linksTo.includes(link)) ||
-    a.linkedFrom.some((link) => b.linkedFrom.includes(link))
-  )
+  return a.linksTo.some((link) => b.linksTo.includes(link))
 }
 
 function acceptanceChecks(target: SeoPage, contract: SeoPageTypeContract | undefined): string[] {

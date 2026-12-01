@@ -18,6 +18,7 @@ import {
   type LinkTarget,
   type SiteIndex,
 } from './checks/site-index.js'
+import { templateReach } from './finding-origins.js'
 import { findingPages, type SiteFinding } from './findings.js'
 import {
   linkPlacement,
@@ -90,7 +91,8 @@ export interface PageContext {
   outline: RenderedHeading[]
   linksIn: LinkIn[]
   linksOut: LinkOut[]
-  /** The page and source findings of this page, and the template findings that include it. */
+  /** The page and source findings of this page, and the template findings that include it, each
+   * with this page's targets in place of another page's example. */
   findings: SiteFinding[]
   /** The Markdown findings of the source document. */
   contentFindings: ContentProjectFinding[]
@@ -244,7 +246,9 @@ export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
       placement: linkPlacement(link),
       target: linkOutTarget(index.resolveLink(link.href, page)),
     })),
-    findings: input.findings.filter((finding) => findingPages(finding).includes(page.path)),
+    findings: input.findings
+      .filter((finding) => findingPages(finding).includes(page.path))
+      .map((finding) => onPage(finding, page.path)),
     contentFindings: document
       ? input.contentFindings.filter(({ file }) => file === document.file)
       : [],
@@ -299,6 +303,19 @@ export function siteContext(input: ContextInput): SiteContext {
       .filter((page) => page.path !== '/' && isIndexable(page) && !linksIn.get(page)!.content)
       .map(({ path }) => path),
     templateFindings: input.findings.filter(({ origin }) => origin.kind === 'template'),
+  }
+}
+
+function onPage(finding: SiteFinding, page: PagePath): SiteFinding {
+  const { origin, occurrences = [] } = finding
+  if (origin.kind !== 'template') return finding
+  const targets = occurrences.flatMap((occurrence) =>
+    occurrence.page === page && occurrence.target !== undefined ? [occurrence.target] : [],
+  )
+  const reach = templateReach(origin.element, origin.pages.length)
+  return {
+    ...finding,
+    message: targets.length === 0 ? reach : `${reach} On this page: ${targets.join(', ')}.`,
   }
 }
 

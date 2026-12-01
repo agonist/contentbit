@@ -45,7 +45,7 @@ test('studio exits 2 with neither Markdown nor a build to show', async () => {
   const starts = studioMock.startStudio.mock.calls.length
   expect(await withCwd(dir, () => run(['studio', '--no-open'], io))).toBe(2)
   expect(io.err.join('\n')).toBe(
-    'studio: nothing to show. No build folder in dist/client, dist, out, build or public, and no Markdown files from a contentbit config. Build the site first or pass its folder: contentbit studio --build <folder>',
+    'studio: nothing to show. No build folder in dist/client, dist, out, build, _site or public, and no Markdown files from a contentbit config. Build the site first or pass its folder: contentbit studio --build <folder>',
   )
   expect(studioMock.startStudio.mock.calls.length).toBe(starts)
 })

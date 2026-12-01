@@ -60,16 +60,15 @@ export interface ContentProjectScan {
 
 export interface ScanContentProjectOptions {
   linkOptions?: LinkResolverOptions
-  minSectionWords?: number
   includeStatsFindings?: boolean
   /** Include cross-document page-quality findings. Defaults to true. */
   includeIntegrityFindings?: boolean
   seoConfig?: unknown
   seoConfigPath?: string
+  /** Unpublished documents, such as drafts, are read for their facts and outline and never
+   * checked: they get no finding, and the checks across documents leave them out. */
+  isUnpublished?: (file: { path: string; frontmatter: Record<string, unknown> }) => boolean
 }
-
-export const DEFAULT_MIN_SECTION_WORDS = 25
-const BLOCKLESS_WORDS = 250
 
 export function scanContentProject(
   files: ContentProjectSourceFile[],
@@ -78,14 +77,16 @@ export function scanContentProject(
 ): ContentProjectScan {
   const includeStatsFindings = options.includeStatsFindings ?? true
   const includeIntegrityFindings = options.includeIntegrityFindings ?? true
-  const minSectionWords = options.minSectionWords ?? DEFAULT_MIN_SECTION_WORDS
   const scannedFiles: ContentProjectFileScan[] = []
   const findings: ContentProjectFinding[] = []
   const linkInputs: LinkInput[] = []
+  const unpublished = new Set<string>()
 
   for (const file of files) {
     const frontmatter = extractFrontmatter(file.source)?.data ?? {}
     linkInputs.push({ path: file.path, data: frontmatter })
+    const checked = !options.isUnpublished?.({ path: file.path, frontmatter })
+    if (!checked) unpublished.add(file.path)
 
     const validation = compileDocument(file.source, registry)
     const fileFindings = validation.diagnostics.map((diagnostic) =>
@@ -94,19 +95,20 @@ export function scanContentProject(
 
     const stats = analyzeDocument(file.source, { path: file.path })
     if (includeStatsFindings) {
-      fileFindings.push(...statsFindings(file.path, stats, minSectionWords))
+      fileFindings.push(...statsFindings(file.path, stats))
     }
 
-    findings.push(...fileFindings)
+    if (checked) findings.push(...fileFindings)
     scannedFiles.push({
       path: file.path,
       source: file.source,
       frontmatter,
       stats,
       validation,
-      findings: fileFindings,
+      findings: checked ? fileFindings : [],
     })
   }
+  const published = scannedFiles.filter(({ path }) => !unpublished.has(path))
 
   const scannedByPath = new Map(scannedFiles.map((file) => [file.path, file]))
   let linkIndex: LinkIndex | undefined
@@ -117,6 +119,7 @@ export function scanContentProject(
     linkIndex = links.index
     linkDiagnostics = links.diagnostics
     for (const { file, diagnostic } of linkDiagnostics) {
+      if (unpublished.has(file)) continue
       const finding = findingFromDiagnostic('links', file, diagnostic)
       findings.push(finding)
       const scanned = scannedByPath.get(file)
@@ -126,7 +129,7 @@ export function scanContentProject(
   }
 
   if (includeIntegrityFindings) {
-    for (const integrity of scanContentIntegrity(scannedFiles, options.linkOptions)) {
+    for (const integrity of scanContentIntegrity(published, options.linkOptions)) {
       const finding: ContentProjectFinding = { source: 'integrity', ...integrity }
       findings.push(finding)
       const scanned = scannedByPath.get(finding.file)
@@ -138,12 +141,11 @@ export function scanContentProject(
     ? evaluateSeoProject({
         config: options.seoConfig,
         configPath: options.seoConfigPath,
-        files: scannedFiles.map((file) => ({
+        files: published.map((file) => ({
           path: file.path,
           frontmatter: file.frontmatter,
           stats: file.stats,
         })),
-        linkIndex,
         linkOptions: options.linkOptions,
       })
     : undefined
@@ -210,47 +212,19 @@ function findingFromDiagnostic(
   }
 }
 
-function statsFindings(
-  file: string,
-  stats: DocumentStats,
-  minSectionWords: number,
-): ContentProjectFinding[] {
-  const findings: ContentProjectFinding[] = []
-  for (const section of stats.outline) {
-    if (section.words < minSectionWords) {
-      findings.push({
-        severity: 'info',
-        source: 'stats',
-        code: 'CB_THIN_SECTION',
-        file,
-        line: section.line,
-        column: 1,
-        message: `section "${section.text}" has ${section.words} words`,
-        hint: `Add detail or merge it with a nearby section. Threshold: ${minSectionWords} words.`,
-      })
-    }
-  }
-  if (stats.length.words >= BLOCKLESS_WORDS && stats.blocks.total === 0) {
-    findings.push({
-      severity: 'info',
-      source: 'stats',
-      code: 'CB_BLOCKLESS_DOCUMENT',
-      file,
-      message: `document has ${stats.length.words} words and no structured blocks`,
-      hint: 'Consider a callout, steps, comparison, FAQ, or another registered block if it clarifies the page.',
-    })
-  }
-  if (stats.images.missingAlt > 0) {
-    findings.push({
+function statsFindings(file: string, stats: DocumentStats): ContentProjectFinding[] {
+  const count = stats.images.missingAlt
+  if (count === 0) return []
+  return [
+    {
       severity: 'info',
       source: 'stats',
       code: 'CB_IMAGE_ALT_MISSING',
       file,
-      message: `${stats.images.missingAlt} image(s) are missing alt text`,
+      message: `${count} ${count === 1 ? 'image is' : 'images are'} missing alt text`,
       hint: 'Add descriptive alt text for meaningful images; use empty alt only for decorative images.',
-    })
-  }
-  return findings
+    },
+  ]
 }
 
 function hasLinkFrontmatter(inputs: LinkInput[], configuredSlugField: string | undefined): boolean {
@@ -263,8 +237,6 @@ function findingRank(finding: ContentProjectFinding): number {
   if (finding.severity === 'error' && finding.source === 'links') return 1
   if (finding.severity === 'error' && finding.source === 'seo') return 2
   if (finding.severity === 'warning') return 3
-  if (finding.code === 'CB_THIN_SECTION') return 4
-  if (finding.code === 'CB_BLOCKLESS_DOCUMENT') return 5
-  if (finding.code === 'CB_IMAGE_ALT_MISSING') return 6
-  return 7
+  if (finding.code === 'CB_IMAGE_ALT_MISSING') return 4
+  return 5
 }

@@ -20,25 +20,11 @@ Build the site, then run:
 contentbit adopt
 ```
 
-On a small Astro blog with three posts in `content/blog/`, the report starts
-with the inventory and the routes:
+Without a config, `adopt` reads the Markdown that `init` would find, wherever
+it lives. On a small Astro blog with three posts in `content/blog/`, the
+report lists the inventory and the Markdown findings, then the routes:
 
 ```text
-contentbit adopt
-
-Read-only adoption report — no files were changed.
-
-Inventory
-  Files     3
-  Slugs     0
-  Keys      0
-  Locales   0
-  Links     0
-  Findings  0
-
-Inferred Link Strategy
-  global-slug
-
 Page Routes
   Build     dist, 5 pages
   Attached  3 of 3 Markdown files
@@ -50,9 +36,9 @@ It ends with the config to copy:
 ````text
 Suggested contentbit.config.ts
 ```ts
-import { defineContentConfig } from '@contentbit/core'
+import type { ContentbitConfigInput } from 'contentbit'
 
-export default defineContentConfig({
+export default {
   content: 'content/**/*.{md,mdx}',
   links: {
     resolve: 'global-slug',
@@ -60,15 +46,18 @@ export default defineContentConfig({
       'content/blog': '/blog/{path}',
     },
   },
-})
+  site: {
+    build: 'dist',
+  },
+} satisfies ContentbitConfigInput
 ```
 
 Copy, adapt, and review these proposals before creating files.
 ````
 
-The report also suggests frontmatter repairs, such as a `slug` for each file
-that has none, and a baseline SEO contract when the files declare a page
-`type`. Pass globs when the Markdown is not in your config's `content`:
+The report also suggests a frontmatter `title` for each file that has none,
+and a baseline SEO contract when the files declare a page `type`. Pass globs
+when the Markdown is not in your config's `content`:
 
 ```bash
 contentbit adopt "docs/**/*.md" "blog/**/*.mdx" --json
@@ -95,8 +84,8 @@ even when your config sets `defaultLocale`.
 The report lists each route with the number of files it attaches and a few of
 the files it does not attach, out of the files in its directory that no deeper
 route covers. It also names the content directories that no built page matches.
-The suggested config carries the routes, and `site.build` when detection would
-not find the build folder.
+The suggested config carries the routes and `site.build`, so `check` fails
+when the build is missing.
 
 ## Review the integrity report
 

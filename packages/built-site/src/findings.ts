@@ -10,6 +10,7 @@ export const DEFAULT_SEVERITY_BY_CODE = {
   CB_PAGE_CANONICAL_MISSING: 'warning',
   CB_PAGE_CANONICAL_ELSEWHERE: 'warning',
   CB_PAGE_CANONICAL_ORIGIN: 'warning',
+  CB_PAGE_CANONICAL_NOT_BUILT: 'error',
   CB_PAGE_H1_MISSING: 'warning',
   CB_PAGE_H1_MULTIPLE: 'warning',
   CB_PAGE_IMAGE_ALT_MISSING: 'warning',
@@ -43,7 +44,7 @@ export const SEO_CONTRACT_CODES: ReadonlySet<SiteFindingCode> = new Set<SiteFind
 
 export type SiteFindingOrigin =
   | { kind: 'source'; file: string; line: number; column?: number; page: PagePath }
-  | { kind: 'template'; element?: FindingElement; pages: PagePath[] }
+  | { kind: 'template'; element: FindingElement; pages: PagePath[] }
   | { kind: 'page'; page: PagePath }
 
 export interface SiteFindingSubject {
@@ -97,6 +98,7 @@ export type FixedSubject =
   | 'title'
   | 'meta[name=description]'
   | 'link[rel=canonical]'
+  | 'link[rel=alternate]'
   | 'h1'
   | 'script[type=application/ld+json]'
 
@@ -109,6 +111,7 @@ const FIXED_SUBJECTS: ReadonlySet<string> = new Set<FixedSubject>([
   'title',
   'meta[name=description]',
   'link[rel=canonical]',
+  'link[rel=alternate]',
   'h1',
   'script[type=application/ld+json]',
 ])

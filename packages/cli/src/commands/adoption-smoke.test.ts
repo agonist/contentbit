@@ -20,12 +20,7 @@ async function checkFixture(name: string, args: string[]) {
 }
 
 test('check passes the Cookwise-style multilingual SEO fixture', async () => {
-  const { code, out } = await checkFixture('cookwise-lite', [
-    '--strict-seo',
-    '--min-section-words',
-    '0',
-    '--json',
-  ])
+  const { code, out } = await checkFixture('cookwise-lite', ['--strict-seo', '--json'])
   expect(code).toBe(0)
 
   const report = JSON.parse(out) as {
@@ -36,10 +31,6 @@ test('check passes the Cookwise-style multilingual SEO fixture', async () => {
 })
 
 test('check passes the contentbit-site-shaped fixture', async () => {
-  const { code } = await checkFixture('contentbit-site-lite', [
-    '--strict-seo',
-    '--min-section-words',
-    '0',
-  ])
+  const { code } = await checkFixture('contentbit-site-lite', ['--strict-seo'])
   expect(code).toBe(0)
 })

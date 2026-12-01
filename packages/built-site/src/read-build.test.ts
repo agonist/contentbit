@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
 import { expect, test } from 'vitest'
 
 import { readBuildFolder } from './index.js'
@@ -40,18 +41,11 @@ test('an Astro-like build reads into built pages sorted by path, without its 404
 test('the sitemap starts from robots.txt and follows the sitemap index', async () => {
   const site = await readBuildFolder(fixture('astro-like'))
 
-  expect(site.robots).toEqual({
-    sitemaps: ['https://harbor.example/sitemap-index.xml'],
-    disallow: [],
-  })
-  expect(site.sitemap).toEqual({
-    files: ['sitemap-index.xml', 'sitemap-0.xml'],
-    urls: [
-      'https://harbor.example/',
-      'https://harbor.example/blog/first-post/',
-      'https://harbor.example/fr/blog/first-post/',
-    ],
-  })
+  expect(site.sitemap).toEqual([
+    'https://harbor.example/',
+    'https://harbor.example/blog/first-post/',
+    'https://harbor.example/fr/blog/first-post/',
+  ])
 })
 
 test('_redirects lines become redirects, 301 unless they give a status', async () => {
@@ -69,15 +63,11 @@ test('a Next-like build skips its error pages and falls back to sitemap.xml', as
   const site = await readBuildFolder(fixture('next-like'))
 
   expect(site.pages.map((built) => built.path)).toEqual(['/', '/docs/'])
-  expect(site.robots).toEqual({ sitemaps: [], disallow: ['/api/'] })
-  expect(site.sitemap).toEqual({
-    files: ['sitemap.xml'],
-    urls: [
-      'https://ledger.example/',
-      'https://ledger.example/docs/',
-      'https://ledger.example/docs/import/',
-    ],
-  })
+  expect(site.sitemap).toEqual([
+    'https://ledger.example/',
+    'https://ledger.example/docs/',
+    'https://ledger.example/docs/import/',
+  ])
   expect(site.redirects).toEqual([])
   expect(site.pages[1]?.facts.links.slice(0, 3)).toStrictEqual([
     { href: '/', selector: 'a.font-semibold', landmark: 'header', text: 'Ledger' },
@@ -91,12 +81,16 @@ test('a Next-like build skips its error pages and falls back to sitemap.xml', as
   ])
 })
 
-test('pages inside build internals, dot folders and error pages are not built pages', async () => {
+test('pages inside build internals, dot folders, error pages and verification files are not built pages', async () => {
   const root = await buildFolder({
     'about.html': page('About'),
     'docs/guide.html': page('Guide'),
+    'docs/404-errors.html': page('Fixing 404 errors'),
     '500.html': page('Server error'),
     '500/index.html': page('Server error'),
+    'fr/404.html': page('Page introuvable'),
+    'es/404/index.html': page('Página no encontrada'),
+    'google1234abcd.html': 'google-site-verification: google1234abcd.html',
     '_astro/chunk.html': page('Asset'),
     '_next/static/frame.html': page('Asset'),
     'node_modules/pkg/readme.html': page('Dependency'),
@@ -108,10 +102,10 @@ test('pages inside build internals, dot folders and error pages are not built pa
 
   expect(site.pages.map((built) => [built.path, built.file])).toEqual([
     ['/about', 'about.html'],
+    ['/docs/404-errors', 'docs/404-errors.html'],
     ['/docs/guide', 'docs/guide.html'],
   ])
   expect(site.sitemap).toBeUndefined()
-  expect(site.robots).toBeUndefined()
   expect(site.redirects).toEqual([])
 })
 
@@ -154,10 +148,20 @@ test('the sitemap reads each file once and skips entries outside the build', asy
   })
   const site = await readBuildFolder(root)
 
-  expect(site.sitemap).toEqual({
-    files: ['sitemap-index.xml', 'sitemaps/pages.xml'],
-    urls: ['https://site.example/?ref=a&b=c'],
+  expect(site.sitemap).toEqual(['https://site.example/?ref=a&b=c'])
+})
+
+test('a gzipped sitemap reads like a plain one', async () => {
+  const root = await buildFolder({
+    'index.html': page('Home'),
+    'robots.txt': 'Sitemap: https://site.example/sitemap.xml.gz\n',
   })
+  await writeFile(
+    join(root, 'sitemap.xml.gz'),
+    gzipSync('<urlset><url><loc>https://site.example/</loc></url></urlset>'),
+  )
+
+  expect((await readBuildFolder(root)).sitemap).toEqual(['https://site.example/'])
 })
 
 test('a sitemap that robots.txt names but the build lacks leaves the site without one', async () => {
@@ -168,7 +172,6 @@ test('a sitemap that robots.txt names but the build lacks leaves the site withou
   })
   const site = await readBuildFolder(root)
 
-  expect(site.robots?.sitemaps).toEqual(['https://site.example/missing.xml'])
   expect(site.sitemap).toBeUndefined()
 })
 

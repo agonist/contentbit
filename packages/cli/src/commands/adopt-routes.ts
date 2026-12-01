@@ -79,11 +79,17 @@ export function proposePageRoutes(
   const tree = contentDir(commonDir(files), files)
   const now = new Date()
 
+  // On a tie, fewer routes: one route under {locale} reads better than a route per locale.
+  const size = (plan: Plan) => Object.keys(plan.routes).length
   let best: { inference: Inference; plan: Plan } | undefined
   for (const options of localeOptions(files, routes, defaultLocale)) {
     const inference = { site, options, routesByLastSegment, lang, now }
     const plan = planRoutes(tree, inference)
-    if (!best || plan.attached > best.plan.attached) best = { inference, plan }
+    const better =
+      !best ||
+      plan.attached > best.plan.attached ||
+      (plan.attached === best.plan.attached && size(plan) < size(best.plan))
+    if (better) best = { inference, plan }
   }
   return coverage(tree, best!, root)
 }
@@ -136,6 +142,23 @@ export function linksConfig({
 
 export function siteBuildConfig(build: string): string[] {
   return ['  site: {', `    build: ${singleQuoted(build)},`, '  },']
+}
+
+export function contentConfig(globs: string[]): string[] {
+  if (globs.length === 0) return []
+  const value =
+    globs.length === 1 ? singleQuoted(globs[0]) : `[${globs.map(singleQuoted).join(', ')}]`
+  return [`  content: ${value},`]
+}
+
+/** A contentbit.config.ts that needs no package at run time: its one import is a type. */
+export function configFile(fields: string[]): string {
+  return `import type { ContentbitConfigInput } from 'contentbit'
+
+export default {
+${fields.join('\n')}
+} satisfies ContentbitConfigInput
+`
 }
 
 export function singleQuoted(value: string): string {

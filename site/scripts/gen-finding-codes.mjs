@@ -37,6 +37,8 @@ const BUILT_PAGE = {
   CB_PAGE_CANONICAL_ELSEWHERE: "An indexable page's canonical URL points to another built page.",
   CB_PAGE_CANONICAL_ORIGIN:
     "An indexable page's canonical URL is on another origin than the site origin.",
+  CB_PAGE_CANONICAL_NOT_BUILT:
+    "An indexable page's canonical URL points to no built page, redirect, or host route.",
   CB_PAGE_H1_MISSING: 'An indexable page has no h1 heading.',
   CB_PAGE_H1_MULTIPLE: 'An indexable page has more than one h1 heading.',
   CB_PAGE_IMAGE_ALT_MISSING: 'An `<img>` has no `alt` attribute.',
@@ -75,7 +77,7 @@ const MARKDOWN_GROUPS = [
   {
     title: 'Block validation',
     intro:
-      '`validate`, `check`, and Studio report these for the directive blocks of a Markdown file.',
+      '`validate` reports these for the directive blocks of a Markdown file. `check`, `context`, and Studio report them in a project that defines blocks: its config names a `registry` or sets `genericBlocks: true`.',
     codes: {
       CB_UNCLOSED_BLOCK: 'A block is still open at the end of the document.',
       CB_UNMATCHED_CLOSE: 'A closing `:::` fence has no open block.',
@@ -110,7 +112,7 @@ const MARKDOWN_GROUPS = [
   {
     title: 'Frontmatter links',
     intro:
-      '`validate`, `check`, and Studio report these for the `slug`, `key`, `linksTo`, and `aliases` frontmatter, when at least one file declares a slug.',
+      '`validate` reports these for the `slug`, `key`, `linksTo`, and `aliases` frontmatter, when at least one file declares a slug. `check`, `context`, and Studio read links from the built pages instead.',
     codes: {
       CB_LINK_SHAPE: 'The link frontmatter of a file does not match its schema.',
       CB_SLUG_DUPLICATE: 'Two files declare the same slug in the same locale.',
@@ -130,14 +132,13 @@ const MARKDOWN_GROUPS = [
   {
     title: 'Content integrity',
     intro:
-      '`check` and Studio report these across the Markdown files. For a file with a built page, `check` reports four of them on the built page instead, with the code the table names.',
+      '`check` and Studio report these across the Markdown files. With a build, `check` reports four of them from the built pages instead, with the code the table names.',
     codes: {
       CB_TITLE_DUPLICATE:
-        'Two files have the same frontmatter title. With a built page: `CB_PAGE_TITLE_DUPLICATE`.',
+        'Two files have the same frontmatter title. With a build: `CB_PAGE_TITLE_DUPLICATE`.',
       CB_DESCRIPTION_DUPLICATE:
-        'Two files have the same frontmatter description. With a built page: `CB_PAGE_DESCRIPTION_DUPLICATE`.',
-      CB_H1_MULTIPLE:
-        'A file has more than one `#` heading. With a built page: `CB_PAGE_H1_MULTIPLE`.',
+        'Two files have the same frontmatter description. With a build: `CB_PAGE_DESCRIPTION_DUPLICATE`.',
+      CB_H1_MULTIPLE: 'A file has more than one `#` heading. With a build: `CB_PAGE_H1_MULTIPLE`.',
       CB_HEADING_LEVEL_SKIPPED:
         'A heading is more than one level deeper than the heading before it.',
       CB_LOCALE_KEY_MISSING:
@@ -145,22 +146,21 @@ const MARKDOWN_GROUPS = [
       CB_LOCALE_KEY_INCOMPLETE:
         'A key that localized pages share has no page in one or more of the locales.',
       CB_MARKDOWN_LINK_UNRESOLVED:
-        'A relative link to a `.md` or `.mdx` file matches no scanned file. With a built page: `CB_LINK_FILE_MISSING`.',
+        'A relative link to a `.md` or `.mdx` file matches no scanned file. With a build: `CB_LINK_FILE_MISSING`.',
     },
   },
   {
     title: 'Content suggestions',
     intro: '`check` and Studio report these as suggestions. They never change the exit code.',
     codes: {
-      CB_THIN_SECTION: 'A section has fewer words than `--min-section-words`, 25 by default.',
-      CB_BLOCKLESS_DOCUMENT: 'A document has 250 words or more and no block.',
-      CB_IMAGE_ALT_MISSING: 'A Markdown image has no alt text.',
+      CB_IMAGE_ALT_MISSING:
+        'A Markdown image has no alt text. With a build: `CB_PAGE_IMAGE_ALT_MISSING`.',
     },
   },
   {
     title: 'SEO contract findings',
     intro:
-      '`check` and Studio report these when the project has an SEO config. For a file with a built page, `check` counts links on the built page, and reports the three link codes as their `CB_PAGE_` counterparts.',
+      '`check` and Studio report these when the project has an SEO config. The links that a page type asks for are counted on the built pages, and reported with the `CB_PAGE_` codes.',
     codes: {
       CB_SEO_CONFIG_INVALID:
         'The SEO config does not match its schema. No other SEO finding is reported.',
@@ -173,12 +173,6 @@ const MARKDOWN_GROUPS = [
       CB_SEO_SECTION_MISSING: 'The outline has none of the headings of a `requiredSections` entry.',
       CB_SEO_BLOCK_REQUIRED: 'The page does not use a block that `requiredBlocks` names.',
       CB_SEO_BLOCK_RECOMMENDED: 'The page does not use a block that `recommendedBlocks` names.',
-      CB_SEO_LINK_REQUIRED:
-        'The frontmatter `linksTo` lacks a target that `requiredLinksTo` names. With a built page: `CB_PAGE_LINK_REQUIRED`.',
-      CB_SEO_OUTGOING_LINKS_MIN:
-        'The frontmatter `linksTo` has fewer targets than `minOutgoingLinks`. With a built page: `CB_PAGE_OUTGOING_LINKS_MIN`.',
-      CB_SEO_INCOMING_LINKS_MIN:
-        'Fewer pages name this page in `linksTo` than `minIncomingLinks`. With a built page: `CB_PAGE_INCOMING_LINKS_MIN`.',
     },
   },
   {
@@ -375,16 +369,18 @@ from the codes in contentbit's source.
 \`check --strict-seo\` also exits 1 on the warnings of an SEO page type:
 ${strictSeoCodes.join(', ')}, and the \`CB_SEO_\` warnings.
 
-When a Markdown document changed after the build, \`check\` reports
-\`CB_SITE_SOURCE_NOT_BUILT\` for that document as a warning, since a rebuild
-may clear it.
+When a Markdown document changed after the build, every built-page finding at
+that document or on its page is a warning, since a rebuild may clear it.
 
 ## Built-page findings
 
 \`check\` and Studio read these from the build folder, and
 \`contentbit context <page>\` lists the ones of its page. A page finding that
 the same layout element gives on two or more pages is reported once, as a
-template finding, with every page it affects.
+template finding, with every page it affects. A finding with no element, such
+as a sitemap finding, is reported on each page. When the layout renders one
+title or description in place of each document's own, the mismatch is one
+template finding, and those pages report no duplicate of it.
 
 ${builtPageSections.join('\n\n')}
 
