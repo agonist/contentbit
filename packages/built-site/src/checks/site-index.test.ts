@@ -9,6 +9,7 @@ function builtPage(path: string, file: string, ids: string[] = []): BuiltPage {
     alternates: [],
     structuredData: [],
     headings: [],
+    outline: [],
     ids,
     links: [],
     images: [],

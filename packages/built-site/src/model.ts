@@ -39,11 +39,11 @@ export const LAYOUT_LANDMARKS: ReadonlySet<string> = new Set<Landmark>([
 export interface ElementContext {
   /** The tag plus its classes in document order, e.g. 'a.content-toc-link'. */
   selector: string
-  /** The nearest landmark ancestor element, by tag or by its ARIA role. */
+  /** The nearest landmark ancestor element, by tag or by its ARIA role. As in HTML, a header or footer inside an article, aside, main, nav or section is not one. */
   landmark?: Landmark
 }
 
-/** `layout` for a link whose nearest landmark (ElementContext.landmark) is a header, nav, aside or footer, an article's header included; `content` anywhere else. */
+/** `layout` for a link whose nearest landmark (ElementContext.landmark) is a header, nav, aside or footer; `content` anywhere else. */
 export type LinkPlacement = 'content' | 'layout'
 
 export function linkPlacement({ landmark }: ElementContext): LinkPlacement {
@@ -103,6 +103,8 @@ export interface RenderedPageFacts {
   structuredData: StructuredDataBlock[]
   /** h1-h6 in document order. text: the decoded text content, whitespace collapsed. */
   headings: RenderedHeading[]
+  /** The content headings, the headings of the content region (see intro) not nested in another, in document order. */
+  outline: RenderedHeading[]
   /** Every id attribute on the page, in order, deduplicated. */
   ids: string[]
   /** Every <a href>. */
@@ -117,7 +119,7 @@ export interface RenderedPageFacts {
    * whitespace collapsed; a content heading is a heading in the region not nested in another.
    */
   intro: string
-  /** countWords from @contentbit/core over the intro, plus the words of every content heading. */
+  /** countWords from @contentbit/core over the intro, plus the words of each heading in outline. */
   words: number
   /** Characters of visible text outside <head>, excluding script, style, template and noscript, whitespace collapsed. */
   textLength: number

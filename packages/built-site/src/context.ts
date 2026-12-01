@@ -239,7 +239,7 @@ export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
     ...(document && { declared: declaredFacts(seoPage ?? document.facts) }),
     words: facts.words,
     intro: facts.intro,
-    outline: facts.headings,
+    outline: facts.outline,
     linksIn,
     linksOut: facts.links.map((link) => ({
       href: link.href,

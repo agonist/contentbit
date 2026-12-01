@@ -28,6 +28,7 @@ function siteWithCanonicals(canonicals: Array<string | undefined>): BuiltSite {
         alternates: [],
         structuredData: [],
         headings: [],
+        outline: [],
         ids: [],
         links: [],
         images: [],

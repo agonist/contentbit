@@ -20,6 +20,10 @@ const HEADING_LEVELS = new Map<string, RenderedHeading['level']>([
   ['h6', 6],
 ])
 const LANDMARK_TAGS = new Set(['header', 'nav', 'main', 'aside', 'footer'])
+// As HTML maps them, a header or footer inside sectioning content or main belongs to that element
+// rather than to the page, so it is not a landmark.
+const SECTIONING_TAGS = new Set(['article', 'aside', 'main', 'nav', 'section'])
+const SECTIONING_ROLES = new Set(['article', 'complementary', 'main', 'navigation', 'region'])
 const LANDMARK_ROLES = new Map<string, Landmark>([
   ['banner', 'header'],
   ['navigation', 'nav'],
@@ -66,6 +70,8 @@ const WORD_END = /[\p{L}\p{N}]$/u
 interface Frame {
   name: string
   landmark?: Landmark
+  /** Inside, or itself, an element of SECTIONING_TAGS or SECTIONING_ROLES. */
+  sectioning: boolean
   visible: boolean
   svg: boolean
   content: boolean
@@ -91,6 +97,7 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
     alternates: [],
     structuredData: [],
     headings: [],
+    outline: [],
     ids: [],
     links: [],
     images: [],
@@ -136,13 +143,18 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
     {
       onopentag(name, attribs) {
         const parent = stack.at(-1)
-        const own = landmarkOf(name, attribs.role)
+        const role = attribs.role?.trim().toLowerCase().split(WHITESPACE)[0]
+        const own = landmarkOf(name, role, parent?.sectioning ?? false)
         const landmark = own ?? parent?.landmark
         const visible = (parent?.visible ?? true) && !HIDDEN_TEXT_TAGS.has(name)
         const level = HEADING_LEVELS.get(name)
         const frame: Frame = {
           name,
           landmark,
+          sectioning:
+            (parent?.sectioning ?? false) ||
+            SECTIONING_TAGS.has(name) ||
+            (role !== undefined && SECTIONING_ROLES.has(role)),
           visible,
           svg: name === 'svg' || (parent?.svg ?? false),
           content:
@@ -272,6 +284,7 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
       heading.body = body
       heading.words += countWords(body)
       facts.words += heading.words
+      facts.outline.push(heading)
     }
   }
 
@@ -279,10 +292,14 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   return facts
 }
 
-function landmarkOf(name: string, role: string | undefined): Landmark | undefined {
-  if (LANDMARK_TAGS.has(name)) return name as Landmark
-  const firstRole = role?.trim().toLowerCase().split(WHITESPACE)[0]
-  return firstRole === undefined ? undefined : LANDMARK_ROLES.get(firstRole)
+function landmarkOf(
+  name: string,
+  role: string | undefined,
+  inSectioning: boolean,
+): Landmark | undefined {
+  const scoped = inSectioning && (name === 'header' || name === 'footer')
+  if (LANDMARK_TAGS.has(name) && !scoped) return name as Landmark
+  return role === undefined ? undefined : LANDMARK_ROLES.get(role)
 }
 
 function elementContext(frame: Frame, classes: string | undefined): ElementContext {

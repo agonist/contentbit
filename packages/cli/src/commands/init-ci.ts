@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 
 import type { Io } from '../run.js'
 
+import { writeFileAtomic } from '../write-file.js'
 import { repositoryRoot, type PackageManagerSetup } from './package-manager.js'
 
 export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun'
@@ -128,8 +128,7 @@ export async function writeGithubWorkflow(
     return undefined
   }
   const branch = defaultBranch(root)
-  await mkdir(dirname(file), { recursive: true })
-  await writeFile(file, githubWorkflow(steps, branch, dir), 'utf8')
+  await writeFileAtomic(file, githubWorkflow(steps, branch, dir))
   io.stdout(`created: ${path}${dir === '' ? '' : `, which runs in ${dir}`}`)
   if (!job.hasBuildScript) {
     io.stdout(

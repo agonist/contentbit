@@ -31,7 +31,7 @@ export async function setUpSite(root: string, markdown: string[]): Promise<SiteS
     ...(framework && { framework }),
     ...(server && { serverRendered: server }),
   }
-  const folder = detectBuildFolder(root) ?? (framework && join(root, framework.build))
+  const folder = detectBuildFolder(root) ?? (framework && join(root, framework.build(root)))
   if (folder === undefined) return facts
   const siteBuild = fromRoot(root, folder)
   if (!existsSync(join(folder, 'index.html'))) return { ...facts, siteBuild }

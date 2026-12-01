@@ -93,7 +93,7 @@ const BUILD_FOLDERS = ['dist/client', 'dist', 'out', 'build', '_site', 'public']
 
 /** Where a build may be, in the order detection looks: the framework's folder, then the usual ones. */
 export function buildFolders(root: string): string[] {
-  const framework = detectFramework(root)?.build
+  const framework = detectFramework(root)?.build(root)
   const folders = new Set(framework === undefined ? BUILD_FOLDERS : [framework, ...BUILD_FOLDERS])
   return [...folders].map((folder) => join(root, folder))
 }

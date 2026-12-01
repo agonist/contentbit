@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import { VERSION } from '@contentbit/core'
 
@@ -7,6 +7,7 @@ import type { Io } from '../run.js'
 import { resolveContentFiles } from '../content-project.js'
 import { addCommand, packageManagerSetup, runInstall } from './package-manager.js'
 import { loadContentbitConfig, type LoadedContentbitConfig } from '../project-config.js'
+import { writeFileAtomic } from '../write-file.js'
 import { configFile, contentConfig, linksConfig, siteBuildConfig } from './adopt-routes.js'
 import { installAgentIntegration } from './agents.js'
 import { findMarkdown, type FoundMarkdown } from './find-markdown.js'
@@ -88,8 +89,7 @@ async function scaffold(path: string, content: string): Promise<'created' | 'ski
     await readFile(path, 'utf8')
     return 'skipped'
   } catch {
-    await mkdir(join(path, '..'), { recursive: true })
-    await writeFile(path, content, 'utf8')
+    await writeFileAtomic(path, content)
     return 'created'
   }
 }
@@ -251,7 +251,7 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
     }
   }
   if (Object.keys(scripts).length !== Object.keys(fresh.scripts ?? {}).length) {
-    await writeFile(pkgPath, `${JSON.stringify({ ...fresh, scripts }, null, 2)}\n`, 'utf8')
+    await writeFileAtomic(pkgPath, `${JSON.stringify({ ...fresh, scripts }, null, 2)}\n`)
   }
 
   if (!input.noAgents) await installAgentIntegration(cwd, { claude: input.claude || undefined }, io)

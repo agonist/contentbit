@@ -75,8 +75,9 @@ concept earns a name, add it here.
   element, such as a sitemap finding, is never one. _Avoid:_ layout error,
   global finding.
 - **Link placement** — where a link on a built page sits: `layout` inside the
-  header, nav, aside or footer landmarks, an article's own header included,
-  `content` anywhere else. An
+  header, nav, aside or footer landmarks, `content` anywhere else. As in HTML,
+  a header or footer inside an article, aside, main, nav or section belongs to
+  that element and is not a landmark. An
   **unlinked page** is an indexable page, other than the home page, that no
   content link on another built page points to.
 - **Page context** — what an agent needs before it writes or audits one built

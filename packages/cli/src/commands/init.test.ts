@@ -1,9 +1,9 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { VERSION } from '@contentbit/core'
 import { expect, test } from 'vitest'
 
@@ -404,3 +404,76 @@ test('astro init with --no-styled stays headless even with components.json', asy
   const page = await readFile(join(dir, 'src/pages/example.astro'), 'utf8')
   expect(page).not.toContain('ContentRenderer')
 })
+
+/** Every file under dir, by its path from dir, with its content. */
+async function files(dir: string): Promise<Map<string, string>> {
+  const names = await readdir(dir, { recursive: true, withFileTypes: true })
+  const entries = names
+    .filter((entry) => entry.isFile())
+    .map(async (entry) => {
+      const path = join(entry.parentPath, entry.name)
+      return [path.slice(dir.length + 1), await readFile(path, 'utf8')] as const
+    })
+  return new Map(await Promise.all(entries))
+}
+
+/**
+ * Runs the built init in apps/web of a copy of the project, in its own process. With a line, the
+ * process dies on the tick after printing it, as it does when its stdout is a pipe that closed,
+ * such as `init | head -4`. Returns the files the copy holds then, and how many lines init printed.
+ */
+async function initDyingAfter(
+  project: string,
+  line?: number,
+): Promise<{ files: Map<string, string>; lines: number }> {
+  const dir = await mkdtemp(join(tmpdir(), 'cb-init-dies-'))
+  await cp(project, dir, { recursive: true })
+  const runJs = pathToFileURL(fileURLToPath(new URL('../../dist/run.js', import.meta.url))).href
+  const script = `import { run } from ${JSON.stringify(runJs)}
+let lines = 0
+await run(['init', '--no-install', '--claude', '--ci', 'github'], {
+  stdout() { if (++lines === ${line}) process.nextTick(() => { throw new Error('EPIPE') }) },
+  stderr() {},
+  writeFile: async () => {},
+})
+process.stdout.write(String(lines))`
+  const { stdout } = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: join(dir, 'apps/web'),
+    encoding: 'utf8',
+  })
+  return { files: await files(dir), lines: Number(stdout) }
+}
+
+test('init leaves every file it writes whole when it dies after any line it prints', async () => {
+  if (!existsSync(fileURLToPath(new URL('../../dist/run.js', import.meta.url)))) {
+    execFileSync('pnpm', ['build'], { cwd: fileURLToPath(new URL('../..', import.meta.url)) })
+  }
+  const project = await mkdtemp(join(tmpdir(), 'cb-init-monorepo-'))
+  const write = async (path: string, content: string) => {
+    await mkdir(dirname(join(project, path)), { recursive: true })
+    await writeFile(join(project, path), content, 'utf8')
+  }
+  await mkdir(join(project, '.git'))
+  await write('package.json', '{ "private": true, "workspaces": ["apps/*"] }\n')
+  await write('CLAUDE.md', '# Monorepo\n')
+  await write('apps/web/package.json', '{ "name": "web", "scripts": { "build": "astro build" } }\n')
+  await write('apps/web/astro.config.mjs', 'export default {}\n')
+  await write('apps/web/src/content/blog/first.md', '---\ntitle: First\n---\n\n# First\n')
+  await write(
+    'apps/web/dist/index.html',
+    '<main><h1>Home</h1><a href="/blog/first/">First</a></main>',
+  )
+  await write('apps/web/dist/blog/first/index.html', '<main><h1>First</h1></main>')
+  const before = await files(project)
+  const { files: after, lines } = await initDyingAfter(project)
+  expect(after.get('apps/web/package.json')).toContain('content:check')
+  expect(lines).toBeGreaterThan(10)
+
+  for (let line = 1; line <= lines; line++) {
+    const left = (await initDyingAfter(project, line)).files
+    const broken = [...left]
+      .filter(([path, content]) => content !== before.get(path) && content !== after.get(path))
+      .map(([path, content]) => `after line ${line}: ${path} holds ${JSON.stringify(content)}`)
+    expect(broken).toEqual([])
+  }
+}, 120_000)

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
@@ -283,6 +283,63 @@ test('writes a root pointer when run from a monorepo package', async () => {
   expect(await run(['agents', '--cwd', app], fakeIo())).toBe(0)
   await expect(readFile(join(root, 'AGENTS.md'), 'utf8')).resolves.toContain(
     'The site in `apps/web` uses contentbit. Before you change its pages, read `apps/web/AGENTS.md` and run its commands from `apps/web`.',
+  )
+})
+
+async function monorepo(rootFiles: Record<string, string> = {}): Promise<string> {
+  const root = await project({
+    'package.json': '{ "private": true, "workspaces": ["apps/*"] }\n',
+    'apps/web/package.json': '{ "name": "web" }\n',
+    ...rootFiles,
+  })
+  return root
+}
+
+test("--claude in a monorepo package also imports AGENTS.md from the root's CLAUDE.md, once, and keeps its text", async () => {
+  const root = await monorepo({ 'CLAUDE.md': '# Monorepo\n\nRun pnpm from the root.\n' })
+  const app = join(root, 'apps/web')
+  const io = fakeIo()
+  await run(['agents', '--claude', '--cwd', app], io)
+  await run(['agents', '--claude', '--cwd', app], io)
+
+  await expect(readFile(join(root, 'CLAUDE.md'), 'utf8')).resolves.toBe(
+    '# Monorepo\n\nRun pnpm from the root.\n\n@AGENTS.md\n',
+  )
+  await expect(readFile(join(root, 'AGENTS.md'), 'utf8')).resolves.toContain(
+    'read `apps/web/AGENTS.md`',
+  )
+  await expect(readFile(join(app, 'CLAUDE.md'), 'utf8')).resolves.toBe('@AGENTS.md\n')
+  expect(io.out.filter((line) => line.includes('CLAUDE.md'))).toEqual([
+    'created: CLAUDE.md (@AGENTS.md import)',
+    'updated: ../../CLAUDE.md (@AGENTS.md import)',
+  ])
+})
+
+test('in a monorepo package, the root gets a CLAUDE.md with the Claude Code integration only', async () => {
+  const root = await monorepo()
+  const app = join(root, 'apps/web')
+  await run(['agents', '--cwd', app], fakeIo())
+  await expect(readFile(join(root, 'CLAUDE.md'), 'utf8')).rejects.toThrow()
+
+  const check = fakeIo()
+  await run(['agents', '--check', '--claude', '--cwd', app], check)
+  expect(check.out).toContain('would create: ../../CLAUDE.md (@AGENTS.md import)')
+  await run(['agents', '--claude', '--cwd', app], fakeIo())
+  await expect(readFile(join(root, 'CLAUDE.md'), 'utf8')).resolves.toBe('@AGENTS.md\n')
+  const again = fakeIo()
+  await run(['agents', '--check', '--claude', '--cwd', app], again)
+  expect(again.out).toContain('up-to-date: ../../CLAUDE.md (@AGENTS.md import)')
+})
+
+test("a root AGENTS.md that links to the root's CLAUDE.md stays a link, and CLAUDE.md gets the pointer", async () => {
+  const root = await monorepo({ 'CLAUDE.md': '# Monorepo\n' })
+  await symlink('CLAUDE.md', join(root, 'AGENTS.md'))
+  await run(['agents', '--claude', '--cwd', join(root, 'apps/web')], fakeIo())
+
+  expect((await lstat(join(root, 'AGENTS.md'))).isSymbolicLink()).toBe(true)
+  const claudeMd = await readFile(join(root, 'CLAUDE.md'), 'utf8')
+  expect(claudeMd).toMatch(
+    /^# Monorepo\n\n<!-- contentbit:start -->\n[^]*apps\/web\/AGENTS\.md[^]*<!-- contentbit:end -->\n$/,
   )
 })
 

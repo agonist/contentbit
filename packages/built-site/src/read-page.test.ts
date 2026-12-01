@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 
-import { readRenderedPageFacts } from './index.js'
+import { linkPlacement, readRenderedPageFacts } from './index.js'
 
 const fixture = (file: string) =>
   readFile(fileURLToPath(new URL(`../fixtures/${file}`, import.meta.url)), 'utf8')
@@ -137,6 +137,47 @@ test('a landmark ends where its element closes, even when the close is implied',
     { href: '/b', selector: 'a', landmark: 'footer', text: 'B' },
     { href: '/c', selector: 'a', text: 'C' },
   ])
+})
+
+test.each([
+  ['an article', '<article>', '</article>'],
+  ['a section', '<section>', '</section>'],
+  ['main', '<main>', '</main>'],
+  ['an element with the region role', '<div role="region" aria-label="Post">', '</div>'],
+])(
+  'a header and a footer inside %s are its own, so their headings and links are content',
+  (_, open, close) => {
+    const facts = readRenderedPageFacts(
+      `<header><a href="/">Site</a></header>${open}<header><h1>Title</h1><a href="/tags/bread/">Bread</a></header><p>Lead.</p><footer><a href="/edit/">Edit this page</a></footer>${close}<footer><a href="/about/">About</a></footer>`,
+    )
+    expect(facts.headings.map(({ text, body }) => ({ text, body }))).toStrictEqual([
+      { text: 'Title', body: 'Bread Lead. Edit this page' },
+    ])
+    expect(facts.links.map((link) => [link.text, linkPlacement(link)])).toStrictEqual([
+      ['Site', 'layout'],
+      ['Bread', 'content'],
+      ['Edit this page', 'content'],
+      ['About', 'layout'],
+    ])
+  },
+)
+
+test('a docs page with its h1 in the header of its article, as Docusaurus renders it, has that h1 as its first section', () => {
+  const facts = readRenderedPageFacts(
+    '<nav aria-label="Main"><a href="/">My Site</a></nav><main><article><nav aria-label="Breadcrumbs"><a href="/docs/">Docs</a></nav><div class="theme-doc-markdown markdown"><header><h1>Tutorial Intro</h1></header><p>Discover Docusaurus.</p><h2 id="start">Start</h2><p>Run it.</p></div><footer class="theme-doc-footer"><a href="https://github.com/x/edit/intro.md">Edit this page</a></footer></article><nav class="pagination-nav" aria-label="Docs pages"><a href="/docs/next/">Next</a></nav></main><footer class="footer"><a href="/blog/">Blog</a></footer>',
+  )
+  expect(facts.intro).toBe('')
+  expect(facts.headings.map(({ text, body }) => ({ text, body }))).toStrictEqual([
+    { text: 'Tutorial Intro', body: 'Discover Docusaurus.' },
+    { text: 'Start', body: 'Run it. Edit this page' },
+  ])
+})
+
+test('an element with a landmark role is a landmark wherever it sits', () => {
+  const facts = readRenderedPageFacts(
+    '<article><div role="banner"><a href="/">Site</a></div><p>Text.</p><div role="contentinfo"><a href="/about/">About</a></div></article>',
+  )
+  expect(facts.links.map(({ landmark }) => landmark)).toStrictEqual(['header', 'footer'])
 })
 
 test('textLength counts collapsed visible text and skips head, script, style, template and noscript', () => {
@@ -278,6 +319,8 @@ test('a heading inside a layout landmark does not end the section around it', ()
     { text: 'Title', body: 'One two three.', words: 4 },
     { text: 'Related', body: '', words: 1 },
   ])
+  expect(facts.outline.map(({ text }) => text)).toEqual(['Title'])
+  expect(facts.words).toBe(3 + 4)
 })
 
 test.each([
@@ -293,6 +336,7 @@ test.each([
     { text: 'Title', body: 'One two.', words: 3 },
     { text: 'Steps', body: 'Three.', words: 2 },
   ])
+  expect(facts.outline.map(({ text }) => text)).toEqual(['Title', 'Steps'])
   expect(facts.words).toBe(5)
   expect(facts.links.map(({ text }) => text)).toEqual(['Skip to content', 'Steps'])
 })

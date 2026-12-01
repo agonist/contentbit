@@ -6,7 +6,7 @@ export interface Framework {
   /** The package.json dependency that names the framework. */
   dependency: string
   /** The folder its build writes static HTML to, relative to the project root. */
-  build: string
+  build: (root: string) => string
   command: string
   /** Set when the framework can render every page on a server, so that its build writes no static HTML. */
   server?: {
@@ -24,7 +24,14 @@ const FRAMEWORKS: Framework[] = [
   {
     name: 'Astro',
     dependency: 'astro',
-    build: 'dist',
+    // Measured with Astro 7.4: an adapter keeps the static pages in dist/client, except Netlify's,
+    // and Vercel's on a site with no server output.
+    build: (root) => {
+      const config = configText(root, ASTRO_CONFIGS)
+      const server = /\boutput\s*:\s*['"`]server['"`]/.test(config)
+      if (!/\badapter\s*:/.test(config) || /@astrojs\/netlify\b/.test(config)) return 'dist'
+      return /@astrojs\/vercel\b/.test(config) && !server ? 'dist' : 'dist/client'
+    },
     command: 'astro build',
     server: {
       writesHtml: (root) =>
@@ -36,7 +43,7 @@ const FRAMEWORKS: Framework[] = [
   {
     name: 'Next.js',
     dependency: 'next',
-    build: 'out',
+    build: () => 'out',
     command: 'next build',
     server: {
       writesHtml: (root) => configMatches(root, NEXT_CONFIGS, /\boutput\s*:\s*['"`]export['"`]/),
@@ -46,14 +53,14 @@ const FRAMEWORKS: Framework[] = [
   {
     name: 'TanStack Start',
     dependency: '@tanstack/react-start',
-    build: 'dist/client',
+    build: () => 'dist/client',
     command: 'vite build',
     server: {
       writesHtml: (root) => configMatches(root, VITE_CONFIGS, /\bprerender\b/),
       fix: 'Turn on prerendering in vite.config, tanstackStart({ prerender: { enabled: true } }), and vite build writes every page to dist/client.',
     },
   },
-  { name: 'Eleventy', dependency: '@11ty/eleventy', build: '_site', command: 'eleventy' },
+  { name: 'Eleventy', dependency: '@11ty/eleventy', build: () => '_site', command: 'eleventy' },
 ]
 
 /** The framework the project's package.json depends on, if it is one contentbit knows. */
@@ -70,10 +77,13 @@ export function serverRendered(root: string, framework: Framework): string | und
 }
 
 function configMatches(root: string, names: string[], pattern: RegExp): boolean {
-  return names.some((name) => {
-    const path = join(root, name)
-    return existsSync(path) && pattern.test(readFileSync(path, 'utf8'))
-  })
+  return pattern.test(configText(root, names))
+}
+
+/** The text of the first of the config files that exists, '' when none does. */
+function configText(root: string, names: string[]): string {
+  const path = names.map((name) => join(root, name)).find((candidate) => existsSync(candidate))
+  return path === undefined ? '' : readFileSync(path, 'utf8')
 }
 
 /** The text of each page under src/pages that renders HTML, endpoints left out. */
