@@ -81,12 +81,16 @@ test('a Next-like build skips its error pages and falls back to sitemap.xml', as
   ])
 })
 
-test('pages inside build internals, dot folders and error pages are not built pages', async () => {
+test('pages inside build internals, dot folders, error pages and verification files are not built pages', async () => {
   const root = await buildFolder({
     'about.html': page('About'),
     'docs/guide.html': page('Guide'),
+    'docs/404-errors.html': page('Fixing 404 errors'),
     '500.html': page('Server error'),
     '500/index.html': page('Server error'),
+    'fr/404.html': page('Page introuvable'),
+    'es/404/index.html': page('Página no encontrada'),
+    'google1234abcd.html': 'google-site-verification: google1234abcd.html',
     '_astro/chunk.html': page('Asset'),
     '_next/static/frame.html': page('Asset'),
     'node_modules/pkg/readme.html': page('Dependency'),
@@ -98,6 +102,7 @@ test('pages inside build internals, dot folders and error pages are not built pa
 
   expect(site.pages.map((built) => [built.path, built.file])).toEqual([
     ['/about', 'about.html'],
+    ['/docs/404-errors', 'docs/404-errors.html'],
     ['/docs/guide', 'docs/guide.html'],
   ])
   expect(site.sitemap).toBeUndefined()

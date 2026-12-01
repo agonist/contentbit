@@ -14,7 +14,9 @@ import {
 import { readRenderedPageFacts } from './read-page.js'
 
 const PAGELESS_FOLDERS = new Set(['_astro', '_next', '_not-found'])
-const ERROR_PAGES = new Set(['404.html', '500.html', '404/index.html', '500/index.html'])
+const ERROR_PAGE = /(?:^|\/)(?:404|500)(?:\.html|\/index\.html)$/
+// The file Google Search Console asks a site to serve at its root to prove ownership.
+const GOOGLE_VERIFICATION = /^google[\da-f]+\.html$/
 const READ_CONCURRENCY = 16
 
 interface BuildFile {
@@ -71,7 +73,11 @@ async function findFiles(root: string, dir = '', holdsPages = true): Promise<Bui
         return findFiles(root, file, holdsPages && !PAGELESS_FOLDERS.has(entry.name))
       }
       if (!entry.isFile()) return []
-      const page = holdsPages && entry.name.endsWith('.html') && !ERROR_PAGES.has(file)
+      const page =
+        holdsPages &&
+        entry.name.endsWith('.html') &&
+        !ERROR_PAGE.test(file) &&
+        !GOOGLE_VERIFICATION.test(file)
       return [{ file, page }]
     }),
   )
