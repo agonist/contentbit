@@ -138,6 +138,23 @@ export function siteBuildConfig(build: string): string[] {
   return ['  site: {', `    build: ${singleQuoted(build)},`, '  },']
 }
 
+export function contentConfig(globs: string[]): string[] {
+  if (globs.length === 0) return []
+  const value =
+    globs.length === 1 ? singleQuoted(globs[0]) : `[${globs.map(singleQuoted).join(', ')}]`
+  return [`  content: ${value},`]
+}
+
+/** A contentbit.config.ts that needs no package at run time: its one import is a type. */
+export function configFile(fields: string[]): string {
+  return `import type { ContentbitConfigInput } from 'contentbit'
+
+export default {
+${fields.join('\n')}
+} satisfies ContentbitConfigInput
+`
+}
+
 export function singleQuoted(value: string): string {
   return `'${value.replaceAll("'", "\\'")}'`
 }

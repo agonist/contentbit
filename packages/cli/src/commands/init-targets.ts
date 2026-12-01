@@ -21,16 +21,17 @@ interface InitTargetContext {
   examples: boolean
   noPage: boolean
   noStyled: boolean
+  /** The project's package runner, such as `pnpm dlx` or `npx`. */
+  dlx: string
   installStyledPack: (pack: string) => Promise<boolean>
 }
 
 interface InitTargetAdapter {
   markdownChoices: Md[]
+  /** The packages the target renders with, on top of the ones every typed-block project needs. */
   runtimeDependencies(md: Md): string[]
   createPlan(ctx: InitTargetContext): Promise<InitTargetPlan>
 }
-
-const RUNTIME_BASE = ['@contentbit/core', '@contentbit/blocks', 'zod']
 
 /** blocks/components.tsx — React components for custom blocks, next to their definitions. */
 function blockComponentsTemplate(styled: boolean): string {
@@ -205,7 +206,7 @@ function astroPage(styled: boolean): string {
 import { genericBlocks } from '@contentbit/blocks'
 import { assertValidDocument, compileDocument, createBlockRegistry } from '@contentbit/core'
 // Vite's ?raw import keeps this example independent from the host project's
-// content collections. See astro-speedrun-seo for a production collection.
+// content collections.
 import source from '../../content/example.md?raw'
 
 ${importLine}
@@ -235,12 +236,8 @@ const document = assertValidDocument(compileDocument(source, registry), 'content
 `
 }
 
-function runtimeWith(...extra: string[]): string[] {
-  return [...RUNTIME_BASE, ...extra]
-}
-
 function reactRuntime(md: Md): string[] {
-  return runtimeWith('@contentbit/react', ...(md === 'none' ? [] : [md]))
+  return ['@contentbit/react', ...(md === 'none' ? [] : [md])]
 }
 
 async function createReactPlan(ctx: InitTargetContext): Promise<InitTargetPlan> {
@@ -274,7 +271,7 @@ async function createReactPlan(ctx: InitTargetContext): Promise<InitTargetPlan> 
   return {
     files,
     render,
-    extras: ['Styled components: pnpm dlx shadcn@latest add @contentbit/generic-pack'],
+    extras: [`Styled components: ${ctx.dlx} shadcn@latest add @contentbit/generic-pack`],
   }
 }
 
@@ -295,10 +292,7 @@ async function createAstroPlan(ctx: InitTargetContext): Promise<InitTargetPlan> 
         ? 'Wire content/ into your Astro content collection and render it with @contentbit/astro.'
         : 'Start the dev server and open /example to see the article rendered.',
     ],
-    extras: [
-      'Production Astro reference: https://github.com/agonist/astro-speedrun-seo',
-      'Styled components: pnpm dlx shadcn@latest add @contentbit/astro-pack',
-    ],
+    extras: [`Styled components: ${ctx.dlx} shadcn@latest add @contentbit/astro-pack`],
   }
 }
 
@@ -310,17 +304,19 @@ export const TARGET_ADAPTERS: Record<Target, InitTargetAdapter> = {
   },
   markdown: {
     markdownChoices: ['none'],
-    runtimeDependencies: () => runtimeWith(),
+    runtimeDependencies: () => [],
     createPlan: async ({ examples }) => ({
       files: [],
-      render: [`Render it: contentbit render content/${examples ? 'example' : '<file>'}.md`],
-      extras: [],
+      render: [],
+      extras: [
+        `Turn a file's typed blocks into plain Markdown: contentbit render content/${examples ? 'example' : '<file>'}.md`,
+      ],
     }),
   },
   astro: {
     // Astro projects usually reuse their host Markdown pipeline.
     markdownChoices: ['none'],
-    runtimeDependencies: () => runtimeWith('@contentbit/astro'),
+    runtimeDependencies: () => ['@contentbit/astro'],
     createPlan: createAstroPlan,
   },
 }

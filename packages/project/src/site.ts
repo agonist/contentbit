@@ -86,15 +86,6 @@ export function detectBuildFolder(root: string): string | undefined {
   return buildFolders(root).find((folder) => existsSync(join(folder, 'index.html')))
 }
 
-/** Whether detectBuildFolder returns folder once folder holds an index.html. */
-export function detectionWouldFind(root: string, folder: string): boolean {
-  for (const candidate of buildFolders(root)) {
-    if (candidate === folder) return true
-    if (existsSync(join(candidate, 'index.html'))) return false
-  }
-  return false
-}
-
 export function findBuildFolder(
   root: string,
   build: string | undefined,
