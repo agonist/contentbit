@@ -6,8 +6,9 @@ description: The 28 problems contentbit check reports on a site's built pages, g
 {/* GENERATED FILE — do not edit. Run scripts/gen-finding-codes.mjs */}
 
 `contentbit check` reads the HTML your build wrote and reports
-28 kinds of problem. An error fails the command, and so
-fails a CI job. A warning does not, unless you run `check --strict`.
+28 kinds of problem on the built pages. An error fails
+the command, and so fails a CI job. A warning does not, unless you run
+`check --strict`.
 
 Most checks skip a page marked `noindex`, since a search engine does not
 index it.
@@ -99,7 +100,6 @@ pages cannot show:
 | A heading skips a level, such as an h4 right under an h2. | warning | `CB_HEADING_LEVEL_SKIPPED` |
 | A translated page has no key to pair it with its other languages. | warning | `CB_LOCALE_KEY_MISSING` |
 | A page is missing in one of the site's languages. | warning | `CB_LOCALE_KEY_INCOMPLETE` |
-| A Markdown image has no alt text. | info | `CB_IMAGE_ALT_MISSING` |
 
 ## Where each finding points
 
@@ -110,5 +110,6 @@ of the layout that repeats the problem on several pages, or a page.
 ## Next steps
 
 - [Ignore a finding](/docs/guides/ignore) when one is there on purpose, or change its severity.
-- [Finding codes](/docs/reference/finding-codes) gives the exact condition of every code, with the
-  codes for typed blocks and for `validate`.
+- [Finding codes](/docs/reference/finding-codes) gives the exact condition of every code. It also
+  lists the codes this page leaves out: SEO contracts, typed blocks, the check settings, the
+  installed agent skills, and `validate`.

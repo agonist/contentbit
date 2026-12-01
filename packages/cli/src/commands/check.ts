@@ -82,7 +82,12 @@ async function checkOnce(
 ): Promise<CheckRun> {
   const loaded = await loadSite(
     'check',
-    { ...input, build: settings.target, origin: settings.origin },
+    {
+      ...input,
+      seoConfig: input.seoConfig === undefined ? undefined : resolve(input.seoConfig),
+      build: settings.target,
+      origin: settings.origin,
+    },
     settings.startDir,
   )
   const { root, searched, site, markdown } = loaded

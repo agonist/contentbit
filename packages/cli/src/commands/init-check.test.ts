@@ -110,7 +110,7 @@ test.each([
   const { code, err } = await init(dir, args)
 
   expect(code).toBe(2)
-  expect(err).toBe(`init: ${flag} set up typed blocks, so it needs --blocks.`)
+  expect(err).toBe(`init: ${flag} sets up typed blocks, so it needs --blocks.`)
   expect(existsSync(join(dir, 'contentbit.config.ts'))).toBe(false)
 })
 
