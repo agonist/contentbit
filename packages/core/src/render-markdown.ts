@@ -26,7 +26,9 @@ export type MarkdownBlockRendererFor<TDefinition extends BlockDefinition> = (
 ) => string
 
 export type MarkdownRenderersFor<TDefinitions extends ReadonlyArray<BlockDefinition>> = {
-  [TDefinition in TDefinitions[number] as BlockName<TDefinition>]?: MarkdownBlockRendererFor<TDefinition>
+  [
+    TDefinition in TDefinitions[number] as BlockName<TDefinition>
+  ]?: MarkdownBlockRendererFor<TDefinition>
 }
 
 export function defineMarkdownBlockRenderer<TDefinition extends BlockDefinition>(
