@@ -67,7 +67,7 @@ concept earns a name, add it here.
 - **Stale build** — a build folder older than some of its published source
   documents: their files changed after its root `index.html`, or its newest
   page without one. `check` says how many and to rebuild, and reports every
-  built-page finding at those documents or on their pages as a warning, since a
+  built-page error at those documents or on their pages as a warning, since a
   rebuild may clear it.
 - **Template finding** — a finding caused by what a site's layout or shared
   components render rather than by a source document, reported once with every
@@ -95,8 +95,9 @@ concept earns a name, add it here.
 ## CLI
 
 - **Contentbit config** (`contentbit.config.ts`) — the project-wide source for
-  content globs, registry location, generic-block policy, link resolution, and
-  SEO config. CLI flags override it for one invocation; package-script parsing
+  content globs, registry location, generic-block policy, link resolution, SEO
+  config, the built site and the check settings. CLI flags override it for one
+  invocation; package-script parsing
   remains a compatibility fallback.
 
 - **Resolved Contentbit config** — the effective content globs, registry,
@@ -113,13 +114,21 @@ concept earns a name, add it here.
   without publishing another runtime package.
 - **Loaded site** — the bundle `loadSite()` in `@contentbit/project` returns:
   the build folder read, the loaded content project, the source documents its
-  page routes attach to built pages, and the findings of both. Its Markdown
+  page routes attach to built pages, and the findings of both after the check
+  settings. Its Markdown
   findings leave out the frontmatter link graph, block findings in a project
   that defines no blocks, and, with a build, every Markdown check that a
   built-page check owns. `check`, `context` and
   Studio all read the site through it; with a build it is the input of the
   page context and site context. The CLI resolves the contentbit config into
   its input.
+- **Check settings** (`check` in `contentbit.config.ts`) — a severity for a
+  finding code, `off` to ignore all its findings, and ignore entries that
+  ignore a code's findings on some built pages, in some Markdown files or about
+  some targets. The loaded site applies them to each page finding before
+  template findings group, counts the findings it ignored as `check` counts the
+  ones it reports, and reports an ignore entry that matches no finding.
+  _Avoid:_ rules, suppressions, allowlist.
 - **CliError** — a typed error (`exitCode` + user-facing `message`) thrown by
   CLI input resolution (e.g. no positionals, no files matched) from
   `resolveContentFiles` / `loadContentProject`. `run.ts` special-cases it: print
