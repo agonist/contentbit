@@ -205,14 +205,15 @@ function findingFromDiagnostic(
 }
 
 function statsFindings(file: string, stats: DocumentStats): ContentProjectFinding[] {
-  if (stats.images.missingAlt === 0) return []
+  const count = stats.images.missingAlt
+  if (count === 0) return []
   return [
     {
       severity: 'info',
       source: 'stats',
       code: 'CB_IMAGE_ALT_MISSING',
       file,
-      message: `${stats.images.missingAlt} image(s) are missing alt text`,
+      message: `${count} ${count === 1 ? 'image is' : 'images are'} missing alt text`,
       hint: 'Add descriptive alt text for meaningful images; use empty alt only for decorative images.',
     },
   ]

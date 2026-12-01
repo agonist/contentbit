@@ -115,10 +115,10 @@ A finding points at the place to fix it:
 report, with its severity. `info` findings are suggestions and never change
 the exit code.
 
-Each problem is reported once. When a Markdown file has a built page, the
-built page reports duplicate titles and descriptions, several h1 headings, and
-links to missing `.md` files, and the Markdown checks for those four stay
-silent on that file. A Markdown file with no built page keeps them.
+Each problem is reported once. With a build, the built pages report duplicate
+titles and descriptions, several h1 headings, links to missing `.md` files,
+and images without alt text, and the Markdown checks for those five do not
+run. Without a build, the Markdown checks report them.
 
 ## Notices
 

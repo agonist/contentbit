@@ -25,7 +25,6 @@ import {
   type SiteCheck,
   type SiteFindingCode,
   type SiteOrigin,
-  type SiteSources,
   type SourceDocument,
 } from '@contentbit/built-site'
 
@@ -107,12 +106,16 @@ const BUILD_COMMANDS: Array<[dependency: string, command: string]> = [
   ['@11ty/eleventy', 'eleventy'],
 ]
 
+/** The Markdown checks that a built-page check replaces whenever there is a build. */
 const OWNED_BY_BUILT_PAGE: Partial<Record<string, SiteFindingCode>> = {
   CB_TITLE_DUPLICATE: 'CB_PAGE_TITLE_DUPLICATE',
   CB_DESCRIPTION_DUPLICATE: 'CB_PAGE_DESCRIPTION_DUPLICATE',
   CB_H1_MULTIPLE: 'CB_PAGE_H1_MULTIPLE',
   CB_MARKDOWN_LINK_UNRESOLVED: 'CB_LINK_FILE_MISSING',
-} satisfies Partial<Record<ContentIntegrityFinding['code'], SiteFindingCode>>
+  CB_IMAGE_ALT_MISSING: 'CB_PAGE_IMAGE_ALT_MISSING',
+} satisfies Partial<
+  Record<ContentIntegrityFinding['code'] | 'CB_IMAGE_ALT_MISSING', SiteFindingCode>
+>
 
 export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   const { cmd, root, linkOptions } = input
@@ -126,7 +129,7 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   const seo = markdown?.scan.seo
   const origin = resolveOrigin(input.origin, input.site?.origin, site)
   if (!site) {
-    const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input)
+    const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input, false)
     return { root, searched, markdown, seo, origin, contentFindings }
   }
 
@@ -136,7 +139,7 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
     dateField: input.site?.dateField,
     now: new Date(),
   })
-  const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input, sources)
+  const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input, true)
   const { hostRoutes } = linkOptions
   const findings = attributeToSources(
     checkSite(site, { origin: origin?.url, hostRoutes, sources, seo }),
@@ -220,14 +223,13 @@ export function relativeInside(folder: string, file: string): string | undefined
 function reportedFindings(
   findings: ContentProjectFinding[],
   { blocks }: LoadSiteInput,
-  sources?: SiteSources,
+  built: boolean,
 ): ContentProjectFinding[] {
-  const built = new Set(sources ? [...sources.pages.values()].map(({ file }) => file) : [])
   return findings.filter(
-    ({ source, code, file }) =>
+    ({ source, code }) =>
       source !== 'links' &&
       (blocks || source !== 'validation') &&
-      !(OWNED_BY_BUILT_PAGE[code] && built.has(file)),
+      !(built && OWNED_BY_BUILT_PAGE[code]),
   )
 }
 

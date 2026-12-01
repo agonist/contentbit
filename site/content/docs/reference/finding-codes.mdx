@@ -132,17 +132,17 @@ lists. `check` prints them after the built-page findings.
 
 ### Content integrity
 
-`check` and Studio report these across the Markdown files. For a file with a built page, `check` reports four of them on the built page instead, with the code the table names.
+`check` and Studio report these across the Markdown files. With a build, `check` reports four of them from the built pages instead, with the code the table names.
 
 | Code | Severity | Reported when |
 | --- | --- | --- |
-| `CB_TITLE_DUPLICATE` | warning | Two files have the same frontmatter title. With a built page: `CB_PAGE_TITLE_DUPLICATE`. |
-| `CB_DESCRIPTION_DUPLICATE` | warning | Two files have the same frontmatter description. With a built page: `CB_PAGE_DESCRIPTION_DUPLICATE`. |
-| `CB_H1_MULTIPLE` | warning | A file has more than one `#` heading. With a built page: `CB_PAGE_H1_MULTIPLE`. |
+| `CB_TITLE_DUPLICATE` | warning | Two files have the same frontmatter title. With a build: `CB_PAGE_TITLE_DUPLICATE`. |
+| `CB_DESCRIPTION_DUPLICATE` | warning | Two files have the same frontmatter description. With a build: `CB_PAGE_DESCRIPTION_DUPLICATE`. |
+| `CB_H1_MULTIPLE` | warning | A file has more than one `#` heading. With a build: `CB_PAGE_H1_MULTIPLE`. |
 | `CB_HEADING_LEVEL_SKIPPED` | warning | A heading is more than one level deeper than the heading before it. |
 | `CB_LOCALE_KEY_MISSING` | warning | In a project with two or more locales, a localized page with a slug has no key. |
 | `CB_LOCALE_KEY_INCOMPLETE` | warning | A key that localized pages share has no page in one or more of the locales. |
-| `CB_MARKDOWN_LINK_UNRESOLVED` | warning | A relative link to a `.md` or `.mdx` file matches no scanned file. With a built page: `CB_LINK_FILE_MISSING`. |
+| `CB_MARKDOWN_LINK_UNRESOLVED` | warning | A relative link to a `.md` or `.mdx` file matches no scanned file. With a build: `CB_LINK_FILE_MISSING`. |
 
 ### Content suggestions
 
@@ -150,7 +150,7 @@ lists. `check` prints them after the built-page findings.
 
 | Code | Severity | Reported when |
 | --- | --- | --- |
-| `CB_IMAGE_ALT_MISSING` | info | A Markdown image has no alt text. |
+| `CB_IMAGE_ALT_MISSING` | info | A Markdown image has no alt text. With a build: `CB_PAGE_IMAGE_ALT_MISSING`. |
 
 ### SEO contract findings
 

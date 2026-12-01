@@ -130,14 +130,13 @@ const MARKDOWN_GROUPS = [
   {
     title: 'Content integrity',
     intro:
-      '`check` and Studio report these across the Markdown files. For a file with a built page, `check` reports four of them on the built page instead, with the code the table names.',
+      '`check` and Studio report these across the Markdown files. With a build, `check` reports four of them from the built pages instead, with the code the table names.',
     codes: {
       CB_TITLE_DUPLICATE:
-        'Two files have the same frontmatter title. With a built page: `CB_PAGE_TITLE_DUPLICATE`.',
+        'Two files have the same frontmatter title. With a build: `CB_PAGE_TITLE_DUPLICATE`.',
       CB_DESCRIPTION_DUPLICATE:
-        'Two files have the same frontmatter description. With a built page: `CB_PAGE_DESCRIPTION_DUPLICATE`.',
-      CB_H1_MULTIPLE:
-        'A file has more than one `#` heading. With a built page: `CB_PAGE_H1_MULTIPLE`.',
+        'Two files have the same frontmatter description. With a build: `CB_PAGE_DESCRIPTION_DUPLICATE`.',
+      CB_H1_MULTIPLE: 'A file has more than one `#` heading. With a build: `CB_PAGE_H1_MULTIPLE`.',
       CB_HEADING_LEVEL_SKIPPED:
         'A heading is more than one level deeper than the heading before it.',
       CB_LOCALE_KEY_MISSING:
@@ -145,14 +144,15 @@ const MARKDOWN_GROUPS = [
       CB_LOCALE_KEY_INCOMPLETE:
         'A key that localized pages share has no page in one or more of the locales.',
       CB_MARKDOWN_LINK_UNRESOLVED:
-        'A relative link to a `.md` or `.mdx` file matches no scanned file. With a built page: `CB_LINK_FILE_MISSING`.',
+        'A relative link to a `.md` or `.mdx` file matches no scanned file. With a build: `CB_LINK_FILE_MISSING`.',
     },
   },
   {
     title: 'Content suggestions',
     intro: '`check` and Studio report these as suggestions. They never change the exit code.',
     codes: {
-      CB_IMAGE_ALT_MISSING: 'A Markdown image has no alt text.',
+      CB_IMAGE_ALT_MISSING:
+        'A Markdown image has no alt text. With a build: `CB_PAGE_IMAGE_ALT_MISSING`.',
     },
   },
   {

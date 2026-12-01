@@ -374,44 +374,55 @@ test('the Markdown checks leave the h1, internal URLs and anchors to the built p
   const built = await project({ ...markdown, 'dist/index.html': page('https://example.com/') })
   const withBuild = JSON.parse((await check(built, ['--json'])).out)
   expect(withBuild.findings).toEqual([])
-  expect(codes(withBuild)).toEqual(codes(markdownOnly))
+  expect(codes(withBuild)).toEqual([])
 })
 
-test('a problem that a built page shows is reported once, from the built page, and a document with no built page keeps its Markdown finding', async () => {
+test('with a build, a problem that a built page shows is reported once, from the built pages, whether or not its file attaches', async () => {
   const post = (title: string) =>
-    `---\nslug: ${title.toLowerCase()}\ntitle: Same\ndescription: Same.\n---\n\n# ${title}\n\n# Again\n\nSee [a file](./gone.md).\n`
+    `---\nslug: ${title.toLowerCase()}\ntitle: Same\ndescription: Same.\n---\n\n# ${title}\n\n# Again\n\nSee [a file](./gone.md).\n\n![](/loaf.png)\n`
   const built = (slug: string) =>
-    `<title>Same</title><meta name="description" content="Same."><link rel="canonical" href="https://example.com/blog/${slug}/"><h1>${slug}</h1><h1>Again</h1><main><a href="./gone.md">a file</a></main>`
-  const root = await project({
+    `<title>Same</title><meta name="description" content="Same."><link rel="canonical" href="https://example.com/blog/${slug}/"><h1>${slug}</h1><h1>Again</h1><main><a href="./gone.md">a file</a><img src="/loaf.png"></main>`
+  const files = {
     'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { routes: { 'content/blog': '/blog/{slug}/' } } }`,
     'content/blog/one.md': post('One'),
     'content/blog/two.md': post('Two'),
     'content/notes/three.md': post('Three'),
+  }
+  const root = await project({
+    ...files,
     'dist/index.html':
       '<title>Home</title><meta name="description" content="Home."><link rel="canonical" href="https://example.com/"><h1>Home</h1>',
     'dist/blog/one/index.html': built('one'),
     'dist/blog/two/index.html': built('two'),
   })
+  const twins = [
+    'CB_TITLE_DUPLICATE',
+    'CB_DESCRIPTION_DUPLICATE',
+    'CB_H1_MULTIPLE',
+    'CB_MARKDOWN_LINK_UNRESOLVED',
+    'CB_IMAGE_ALT_MISSING',
+  ]
+  const markdownCodes = (result: { content: { findings: Array<{ code: string }> } }) =>
+    new Set(result.content.findings.map(({ code }) => code))
 
   const result = JSON.parse((await check(root, ['--json'])).out)
-  const markdown = result.content.findings
-    .filter(({ source }: { source: string }) => source === 'integrity')
-    .map(({ file, code }: { file: string; code: string }) => [relative(root, file), code])
-  expect(markdown).toEqual(
-    expect.arrayContaining([
-      ['content/notes/three.md', 'CB_H1_MULTIPLE'],
-      ['content/notes/three.md', 'CB_MARKDOWN_LINK_UNRESOLVED'],
-    ]),
-  )
-  expect(markdown.filter(([file]: [string]) => file.startsWith('content/blog/'))).toEqual([])
+  expect(markdownCodes(result)).toEqual(new Set())
   expect(new Set(result.findings.map(({ code }: { code: string }) => code))).toEqual(
     new Set([
       'CB_PAGE_TITLE_DUPLICATE',
       'CB_PAGE_DESCRIPTION_DUPLICATE',
       'CB_PAGE_H1_MULTIPLE',
       'CB_LINK_FILE_MISSING',
+      'CB_PAGE_IMAGE_ALT_MISSING',
     ]),
   )
+
+  const markdownOnly = JSON.parse((await check(await project(files), ['--json'])).out)
+  expect(markdownCodes(markdownOnly)).toEqual(new Set(twins))
+  const alt = markdownOnly.content.findings.find(
+    ({ code }: { code: string }) => code === 'CB_IMAGE_ALT_MISSING',
+  )
+  expect(alt.message).toBe('1 image is missing alt text')
 })
 
 test('--origin wins over site.origin, which wins over the canonicals', async () => {
