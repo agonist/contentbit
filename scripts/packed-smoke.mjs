@@ -74,7 +74,7 @@ async function install(dir) {
   }
 }
 
-async function cli(dir, args, env) {
+function cli(dir, args, env) {
   return run(
     process.execPath,
     [join(dir, 'node_modules/contentbit/dist/bin.js'), ...args],

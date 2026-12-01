@@ -66,7 +66,7 @@ function options(cwd: string, extra: Partial<StudioOptions> = {}): StudioOptions
     globs: ['content/**/*.md'],
     cwd,
     linkOptions: { routes: { [join(cwd, 'content/blog')]: '/blog/{path}/' } },
-    loadSeo: async () => ({ config: seoConfig }),
+    loadSeo: () => Promise.resolve({ config: seoConfig }),
     ...extra,
   }
 }

@@ -51,7 +51,10 @@ test('--out writes to a file instead of stdout', async () => {
   const writes: Array<{ path: string; content: string }> = []
   const io = {
     ...fakeIo(),
-    writeFile: async (path: string, content: string) => void writes.push({ path, content }),
+    writeFile: (path: string, content: string) => {
+      writes.push({ path, content })
+      return Promise.resolve()
+    },
   }
   expect(await run(['render', await fixtureFile(), '--out', '/tmp/out.md'], io)).toBe(0)
   expect(writes[0].path).toBe('/tmp/out.md')

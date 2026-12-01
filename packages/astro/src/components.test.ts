@@ -106,7 +106,7 @@ test('renderMarkdown prop can be async for prose and component slots', async () 
   const out = await render({
     document: doc('Prose.\n\n:::callout{type="tip"}\nBody.\n:::\n'),
     components: { callout: FancyCallout },
-    renderMarkdown: async (md: string) => `<host>${md.trim()}</host>`,
+    renderMarkdown: (md: string) => Promise.resolve(`<host>${md.trim()}</host>`),
   })
   expect(out).toContain('<host>Prose.</host>')
   expect(out).toContain('<host>Body.</host>')
@@ -116,7 +116,7 @@ test('ctx passes the host Markdown adapter to block components', async () => {
   const out = await render({
     document: doc(':::callout{type="tip"}\nBody **from ctx**.\n:::\n'),
     components: { callout: MarkdownCallout },
-    renderMarkdown: async (md: string) => `<host>${md.trim()}</host>`,
+    renderMarkdown: (md: string) => Promise.resolve(`<host>${md.trim()}</host>`),
   })
   expect(out).toContain('data-ctx-rendered')
   expect(out).toContain('<host>Body **from ctx**.</host>')

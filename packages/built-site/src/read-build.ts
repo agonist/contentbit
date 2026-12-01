@@ -70,7 +70,7 @@ async function findFiles(root: string, dir = '', holdsPages = true): Promise<Bui
       const file = dir === '' ? entry.name : `${dir}/${entry.name}`
       if (entry.isDirectory()) {
         if (entry.name.startsWith('.') || entry.name === 'node_modules') return []
-        return findFiles(root, file, holdsPages && !PAGELESS_FOLDERS.has(entry.name))
+        return await findFiles(root, file, holdsPages && !PAGELESS_FOLDERS.has(entry.name))
       }
       if (!entry.isFile()) return []
       const page =

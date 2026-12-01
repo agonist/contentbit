@@ -140,7 +140,7 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
     isUnpublished: ({ frontmatter }) => isUnpublished(frontmatter, publishing),
   })
   const linkOptions = config.resolveLinkOptions()
-  const pageRoutes = await pageRoutesReport(
+  const pageRoutes = pageRoutesReport(
     site,
     scan.files.map(({ path, frontmatter }) => ({
       file: path,
@@ -169,18 +169,18 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
   return 0
 }
 
-async function pageRoutesReport(
+function pageRoutesReport(
   site: BuiltSite | undefined,
   files: RouteFile[],
   root: string,
   defaultLocale: string | undefined,
-): Promise<PageRoutesReport> {
+): PageRoutesReport {
   const none = { routes: [], unmatched: [], files: files.length, attached: 0 }
   if (!site) {
     const folders = buildFolders(root).map(displayPath)
     return {
       ...none,
-      reason: `No build folder in ${folders.slice(0, -1).join(', ')} or ${folders.at(-1)}, so no page routes are proposed. Build the site first with ${await buildCommand(root)}, or pass its folder: contentbit adopt --build <folder>`,
+      reason: `No build folder in ${folders.slice(0, -1).join(', ')} or ${folders.at(-1)}, so no page routes are proposed. Build the site first with ${buildCommand(root)}, or pass its folder: contentbit adopt --build <folder>`,
     }
   }
   const build = { path: fromRoot(root, site.root), pages: site.pages.length }

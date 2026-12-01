@@ -32,7 +32,13 @@ test('docs emits the human reference without the LLM preamble', async () => {
 
 test('--out writes to a file', async () => {
   const writes: Array<{ path: string }> = []
-  const io = { ...fakeIo(), writeFile: async (path: string) => void writes.push({ path }) }
+  const io = {
+    ...fakeIo(),
+    writeFile: (path: string) => {
+      writes.push({ path })
+      return Promise.resolve()
+    },
+  }
   expect(await run(['instructions', '--out', 'guide.md'], io)).toBe(0)
   expect(writes[0].path).toBe('guide.md')
 })

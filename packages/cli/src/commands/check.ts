@@ -98,11 +98,11 @@ async function checkOnce(
   io.stdout(input.json ? reportJson(check, root, site?.root) : formatCheck(check))
   if (!site) {
     io.stderr(
-      `check: no build folder was found, so only the Markdown checks ran. Build the site first with ${await buildCommand(root)}, or pass its folder: contentbit check <folder>`,
+      `check: no build folder was found, so only the Markdown checks ran. Build the site first with ${buildCommand(root)}, or pass its folder: contentbit check <folder>`,
     )
   } else if (check.staleSources) {
     io.stderr(
-      `check: ${plural(check.staleSources.length, 'Markdown file')} changed after the build in ${displayPath(site.root)}, so its pages may not show them yet. Rebuild the site with ${await buildCommand(root)} and check again.`,
+      `check: ${plural(check.staleSources.length, 'Markdown file')} changed after the build in ${displayPath(site.root)}, so its pages may not show them yet. Rebuild the site with ${buildCommand(root)} and check again.`,
     )
   }
   if (site && check.content && check.content.attached === 0) {

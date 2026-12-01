@@ -16,7 +16,7 @@ import { CliError } from './run.js'
 export type { LoadedContentProject, LoadContentProjectInput }
 
 /** Glob the positionals into sorted absolute paths. Throws CliError (exit 2). */
-export async function resolveContentFiles(
+export function resolveContentFiles(
   positionals: string[],
   cmd: string,
   options: ResolveContentFilesOptions = {},
@@ -25,16 +25,14 @@ export async function resolveContentFiles(
 }
 
 /** Load generic blocks plus the registry module. Throws CliError (exit 2) when it is missing. */
-export async function loadRegistry(
+export function loadRegistry(
   registryPath?: string,
   options: LoadRegistryOptions = {},
 ): Promise<BlockRegistry> {
   return withCliErrors(() => loadProjectRegistry(registryPath, options))
 }
 
-export async function loadContentProject(
-  input: LoadContentProjectInput,
-): Promise<LoadedContentProject> {
+export function loadContentProject(input: LoadContentProjectInput): Promise<LoadedContentProject> {
   return withCliErrors(() => loadProjectContent(input))
 }
 
