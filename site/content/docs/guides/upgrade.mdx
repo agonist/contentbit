@@ -82,7 +82,12 @@ The findings change code:
 
 A Markdown file with no built page, and a run without a build, get no link
 finding. In `context --json`, `contract` no longer carries `findings`: the
-page's findings are in `findings` and `contentFindings`.
+page's findings are in `findings` and `contentFindings`. It is a
+`contentbit.seo.brief.v2`. Its `requiredLinksTo` holds the page type's links
+only, not the frontmatter `linksTo`, and its `relatedPages` are the pages of
+the same type. `target` and each related page keep `id`, `source`, `path`,
+`key`, `slug`, `locale`, `title`, and `type`, and drop the rest of the
+frontmatter.
 
 ## Removed Markdown findings
 

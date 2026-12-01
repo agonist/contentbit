@@ -236,14 +236,13 @@ function formatContract(contract: SeoBrief): string[] {
   )
   for (const check of contract.acceptanceChecks) lines.push(`- ${check}`)
   if (contract.acceptanceChecks.length === 0) lines.push('- None.')
-  const typeLinks = contract.contract?.requiredLinksTo ?? []
-  const plannedLinks = contract.requiredLinksTo.filter((link) => !typeLinks.includes(link))
-  if (plannedLinks.length > 0) lines.push('', `Planned links: ${list(plannedLinks)}.`)
   if (contract.recommendedBlocks.length > 0) {
     lines.push('', `Recommended blocks: ${list(contract.recommendedBlocks)}.`)
   }
   if (contract.relatedPages.length > 0) {
-    const related = contract.relatedPages.map(({ id, title }) => title ?? id)
+    const related = contract.relatedPages.map(
+      ({ id, title, source }) => `${title ?? id}${source === 'planned' ? ' (planned)' : ''}`,
+    )
     lines.push('', `Related pages: ${list(related)}.`)
   }
   return lines

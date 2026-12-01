@@ -297,7 +297,7 @@ Useful overview body.
     'content/a.md',
   )
   expect(document?.seoBrief).toMatchObject({
-    schemaVersion: 'contentbit.seo.brief.v1',
+    schemaVersion: 'contentbit.seo.brief.v2',
     target: { id: 'alpha-alternatives' },
   })
   expect(document?.seoBrief?.acceptanceChecks).toContain(
@@ -335,12 +335,11 @@ test('scanProject and scanDocument cover a Cookwise-style multilingual SEO fixtu
 
   const document = await scanDocument(options, 'content/blog/cooking-oil-smoke-points/fr.md')
   expect(document?.seoBrief).toMatchObject({
-    schemaVersion: 'contentbit.seo.brief.v1',
+    schemaVersion: 'contentbit.seo.brief.v2',
     target: {
       id: 'blog/cooking-oil-smoke-points:fr',
       key: 'blog/cooking-oil-smoke-points',
       locale: 'fr',
-      keywords: { primary: 'point de fumee huile cuisson' },
     },
   })
   expect(document?.linksTo).toEqual(

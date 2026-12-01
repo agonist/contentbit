@@ -263,7 +263,7 @@ test('a page context carries the SEO brief of a source document whose SEO page h
 
   const context = pageContext(contextInput({ seo }), sourdough)
   expect(context.contract).toMatchObject({
-    schemaVersion: 'contentbit.seo.brief.v1',
+    schemaVersion: 'contentbit.seo.brief.v2',
     target: { path: '/site/content/blog/sourdough.md', type: 'guide' },
     recommendedBlocks: ['faq'],
     acceptanceChecks: ['Frontmatter includes title.'],
