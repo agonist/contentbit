@@ -204,7 +204,10 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
   program
     .command('adopt')
     .description('propose page routes and review the Markdown, changing no file')
-    .argument('[globs...]', 'Content files or quoted globs; defaults to content/**/*.{md,mdx}')
+    .argument(
+      '[globs...]',
+      "Content files or quoted globs; defaults to the config's content, or the Markdown init finds",
+    )
     .option('--build <folder>', 'Build folder; defaults to site.build or a detected build folder')
     .option('--registry <module>', 'Load custom block definitions from this module')
     .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
