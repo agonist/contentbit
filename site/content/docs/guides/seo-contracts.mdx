@@ -97,6 +97,10 @@ keywords:
 
 Defaults fill in missing facts only. Frontmatter and `pages` entries win.
 
+A type reaches a page through its Markdown file, so a built page with no
+Markdown file, such as a page that a CMS renders, has no type and no
+contract.
+
 ## Check the pages
 
 Build the site, then run `check`. On the blog, one technique post breaks its

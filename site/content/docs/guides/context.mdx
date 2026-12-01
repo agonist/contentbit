@@ -9,8 +9,9 @@ before it changes a page: what the page serves, what each section says, and
 how the page links to the rest of the site. It is read-only and prints to
 stdout.
 
-Build the site first. Markdown is optional, and a site without it gets every
-part that comes from its built pages.
+Build the site first. Markdown is optional. A site without it gets every part
+that comes from its built pages, and no declared facts, primary keywords or
+contracts, which come from Markdown files.
 
 ## Print the context of one page
 
@@ -68,7 +69,7 @@ A page context has these parts:
 | Links out | The page's content links to other pages and what each one points to. |
 | Findings | What `check` reports for this page, including the template findings that cover it. |
 | Markdown findings | What `check` reports for the page's Markdown file. |
-| Contract | The acceptance checks of the [SEO contract](/docs/guides/seo-contracts) for the page's type, when the SEO config gives the page one. |
+| Contract | The acceptance checks of the [SEO contract](/docs/guides/seo-contracts) for the page's type, when the page has a Markdown file and the SEO config gives it a type. |
 
 A link counts as a content link when it sits outside the `header`, `nav`,
 `aside`, and `footer` landmarks, by tag or by ARIA role.
