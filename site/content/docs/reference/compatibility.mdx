@@ -58,7 +58,9 @@ same release version.
 In 2.0, `contentbit check` replaces `doctor`, and `contentbit context` replaces
 `links`, `stats`, `snapshot`, and `brief`. `@contentbit/core` no longer reports
 three Markdown diagnostics that `check` now reports from the built pages, and no
-longer exports the link index functions. For a Markdown file with a built page,
+longer exports the link index functions. `@contentbit/studio` no longer exports
+`scanGraph` or `StudioGraph`, and `startStudio` takes `loadSeo` in place of
+`seoConfig` and `seoConfigPath`. For a Markdown file with a built page,
 the SEO link minimums report `CB_PAGE_` codes in place of the `CB_SEO_` codes.
 `content` is optional in the Contentbit config, which gains a `site` section.
 [Upgrade from 1.x](/docs/guides/upgrade) lists each change and its migration.
