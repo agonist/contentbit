@@ -177,6 +177,7 @@ export async function siteCheck(
     findings: findings ?? [],
     content: markdown && {
       files: markdown.files.length,
+      attached: new Set(sources?.pages.values()).size,
       findings: [...contentFindings, ...agentFindings],
     },
   })

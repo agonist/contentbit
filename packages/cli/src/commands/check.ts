@@ -103,6 +103,11 @@ async function checkOnce(
       `check: ${plural(check.staleSources.length, 'Markdown file')} changed after the build in ${displayPath(site.root)}, so its pages may not show them yet. Rebuild the site with ${await buildCommand(root)} and check again.`,
     )
   }
+  if (site && check.content && check.content.attached === 0) {
+    io.stderr(
+      `check: none of the ${plural(check.content.files, 'Markdown file')} has a built page, so no finding points at a Markdown line. Run contentbit adopt to propose the links.routes that attach them.`,
+    )
+  }
 
   const { errors, warnings } = check.summary
   const seoWarnings =
@@ -215,7 +220,17 @@ function formatCheck(check: SiteCheck): string {
         label: 'Origin',
         value: origin ? `${origin.url} (${ORIGIN_SOURCES[origin.source]})` : 'unknown',
       },
-      ...(content ? [{ label: 'Markdown', value: plural(content.files, 'file') }] : []),
+      ...(content
+        ? [
+            {
+              label: 'Markdown',
+              value:
+                input.kind === 'folder'
+                  ? `${plural(content.files, 'file')}, ${content.attached} with a built page`
+                  : plural(content.files, 'file'),
+            },
+          ]
+        : []),
     ]),
   )
   if (findings.length > 0) {

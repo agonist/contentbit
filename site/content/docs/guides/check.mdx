@@ -76,7 +76,7 @@ contentbit check
 
   Build     dist, 5 pages
   Origin    https://bakery.example (inferred from canonicals)
-  Markdown  3 files
+  Markdown  3 files, 3 with a built page
 
 Built-page findings
   error CB_LINK_PAGE_MISSING  nav a on 5 pages: / (/about/), /blog/ (/about/), /blog/baking/ (/about/) and 2 more
@@ -122,13 +122,16 @@ run. Without a build, the Markdown checks report them.
 
 ## Notices
 
-`check` writes a notice to stderr in two cases:
+`check` writes a notice to stderr in three cases:
 
 - No build folder was found. Only the Markdown checks ran, and the notice names
   the build command when `package.json` shows Astro, Next.js, or Eleventy.
 - Markdown files changed after the build. The notice gives their number and
   asks you to rebuild. Their findings against the built pages become warnings,
   since a rebuild may clear them.
+- No Markdown file has a built page. The notice points to
+  [`contentbit adopt`](/docs/guides/adoption), which proposes the page routes
+  that attach them.
 
 ## Watch while editing
 
@@ -194,10 +197,11 @@ without the page finding on `/blog/`:
   ],
   "content": {
     "files": 3,
+    "attached": 3,
     "findings": [
       {
-        "severity": "warning",
         "source": "integrity",
+        "severity": "warning",
         "code": "CB_HEADING_LEVEL_SKIPPED",
         "file": "/repo/content/blog/baking.md",
         "line": 20,
@@ -213,8 +217,9 @@ without the page finding on `/blog/`:
 `findings` holds the built-page findings. A finding's `origin` is `page` with
 the page path, `source` with the document's `file` and `line`, or `template`
 with every page it affects and an `occurrences` entry for each.
-`content.findings` holds the Markdown findings, and `content` is absent when no
-Markdown was read. `pages` lists every built page with its `path`, its `file`
+`content.findings` holds the Markdown findings, `content.attached` counts the
+Markdown files with a built page, and `content` is absent when no Markdown was
+read. `pages` lists every built page with its `path`, its `file`
 in the build, and its `source` document when routes give it one.
 `staleSources` lists the Markdown files that changed after the build. Without
 a build, `input` has `kind` `none` and the folders `check` searched, and

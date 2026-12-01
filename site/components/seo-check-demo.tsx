@@ -43,7 +43,9 @@ export function SeoCheckDemo() {
       </div>
       <div className="grid md:grid-cols-[1.45fr_1fr]">
         <div className="min-w-0 space-y-4 p-5 font-mono text-xs md:border-r">
-          <p className="text-muted-foreground">Build dist, 5 pages · Markdown 3 files</p>
+          <p className="text-muted-foreground">
+            Build dist, 5 pages · Markdown 3 files, 3 with a built page
+          </p>
           {FINDINGS.map(({ severity, code, at, message, origin }) => {
             const Icon = severity === 'error' ? CircleX : CircleAlert
             return (

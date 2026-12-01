@@ -352,6 +352,36 @@ test('a Markdown file newer than the build gives a notice, and its source findin
   expect(report.err).toBe(err)
 })
 
+test('the report says how many Markdown files have a built page, and points to adopt when none has', async () => {
+  const files = {
+    'content/blog/post.md': '---\nslug: post\ntitle: Post\n---\n\n# Post\n',
+    'content/blog/notes.md': '---\nslug: notes\ntitle: Notes\n---\n\n# Notes\n',
+    'dist/index.html': page('https://example.com/'),
+    'dist/blog/post/index.html':
+      '<title>Post</title><meta name="description" content="Post."><link rel="canonical" href="https://example.com/blog/post/"><h1>Post</h1>',
+  }
+
+  const unrouted = await project({
+    ...files,
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md' }`,
+  })
+  const none = await check(unrouted)
+  expect(none.out).toMatch(/Markdown\s+2 files, 0 with a built page/)
+  expect(none.err).toBe(
+    'check: none of the 2 Markdown files has a built page, so no finding points at a Markdown line. Run contentbit adopt to propose the links.routes that attach them.',
+  )
+  const json = JSON.parse((await check(unrouted, ['--json'])).out)
+  expect(json.content).toMatchObject({ files: 2, attached: 0 })
+
+  const routed = await project({
+    ...files,
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { routes: { 'content/blog': '/blog/{slug}/' } } }`,
+  })
+  const some = await check(routed)
+  expect(some.out).toMatch(/Markdown\s+2 files, 1 with a built page/)
+  expect(some.err).toBe('')
+})
+
 test('a site without built-page findings prints no built-page section', async () => {
   const root = await project({ 'dist/index.html': page('https://example.com/') })
 
@@ -623,7 +653,6 @@ test('warnings exit 0 unless --strict; errors exit 1', async () => {
 
   const loose = await check(root, ['--json'])
   expect(loose.code).toBe(0)
-  expect(loose.err).toBe('')
   expect(JSON.parse(loose.out)).toMatchObject({
     summary: { pages: 1, errors: 0, warnings: 1 },
     content: { files: 1 },
