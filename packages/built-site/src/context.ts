@@ -6,6 +6,7 @@ import {
   type ContentPageFacts,
   type ContentProjectFinding,
   type SeoBrief,
+  type SeoFinding,
   type SeoPage,
   type SeoProjectEvaluation,
 } from '@contentbit/core'
@@ -66,6 +67,8 @@ export interface LinkOut {
 
 export interface PageContext {
   schemaVersion: typeof PAGE_CONTEXT_SCHEMA_VERSION
+  /** The SEO config's problems when it is invalid. The context then has no page types, planned pages or contracts from it. */
+  seoConfigFindings?: SeoFinding[]
   page: PagePath
   /** Absent when the origin is unknown. */
   url?: string
@@ -107,6 +110,8 @@ export interface SiteContextPage {
 
 export interface SiteContext {
   schemaVersion: typeof SITE_CONTEXT_SCHEMA_VERSION
+  /** As in the page context. */
+  seoConfigFindings?: SeoFinding[]
   build: string
   origin?: SiteOrigin
   pages: SiteContextPage[]
@@ -213,6 +218,7 @@ export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
   })
   return {
     schemaVersion: PAGE_CONTEXT_SCHEMA_VERSION,
+    ...seoConfigFindings(input),
     page: page.path,
     ...(input.origin && { url: pageUrl(page.path, input.origin.url) }),
     ...(document && { source: { file: document.file, route: document.route } }),
@@ -284,6 +290,7 @@ export function siteContext(input: ContextInput): SiteContext {
   })
   return {
     schemaVersion: SITE_CONTEXT_SCHEMA_VERSION,
+    ...seoConfigFindings(input),
     build: input.site.root,
     ...(input.origin && { origin: input.origin }),
     pages,
@@ -315,6 +322,14 @@ function linkOutTarget(target: LinkTarget): LinkOutTarget {
 
 function pageUrl(path: PagePath, origin: string): string {
   return new URL(path.split('/').map(encodeURIComponent).join('/'), origin).href
+}
+
+/** The CB_SEO_CONFIG_INVALID findings of an SEO config that failed to parse. */
+export function seoConfigFindings({ seo }: Pick<ContextInput, 'seo'>): {
+  seoConfigFindings?: SeoFinding[]
+} {
+  const findings = seo?.findings.filter(({ code }) => code === 'CB_SEO_CONFIG_INVALID') ?? []
+  return findings.length > 0 ? { seoConfigFindings: findings } : {}
 }
 
 function seoPageOf({ seo }: ContextInput, { file }: SourceDocument): SeoPage | undefined {

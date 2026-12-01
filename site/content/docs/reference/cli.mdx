@@ -150,7 +150,7 @@ Print the context of one built page, or of the site without a target, for an
 agent to read.
 
 ```bash
-contentbit context [target] [--build <folder>] [--origin <url>] [--json]
+contentbit context [target] [--build <folder>] [--origin <url>] [--seo-config <module>] [--no-seo] [--json]
 ```
 
 The target is a page path or a URL on the site's origin, a Markdown file
@@ -166,6 +166,8 @@ Options:
 | --- | --- |
 | `--build <folder>` | Read this build folder. |
 | `--origin <url>` | Use this site origin. Defaults to `site.origin`, then to the origin most canonical URLs use. |
+| `--seo-config <module>` | Use a non-default SEO config file. |
+| `--no-seo` | Ignore SEO config even when one exists. |
 | `--json` | Print one `contentbit.page-context.v1` or `contentbit.site-context.v1` object. |
 
 Exit codes:
