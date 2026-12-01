@@ -42,7 +42,7 @@ import {
 } from './adopt-routes.js'
 import { findMarkdown } from './find-markdown.js'
 
-const ADOPTION_SCHEMA_VERSION = 'contentbit.adoption.v1'
+const ADOPTION_SCHEMA_VERSION = 'contentbit.adoption.v2'
 
 export interface AdoptCommandInput {
   globs: string[]

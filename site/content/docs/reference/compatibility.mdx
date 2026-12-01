@@ -4,8 +4,9 @@ description: The compatibility promise for packages, configuration, diagnostics,
 ---
 
 This policy took effect with Contentbit 1.0.0, and 2.0 is a major release
-under it. A `schemaVersion` ending in `.v1` identifies a data format, not the
-package's release version, so the 2.0 outputs carry `.v1` identifiers.
+under it. A `schemaVersion` suffix such as `.v1` is the version of a data
+format, not of the package. A format keeps its suffix until it changes
+incompatibly, as the SEO brief and the adoption report did in 2.0.
 
 ## Public interfaces
 
@@ -102,7 +103,7 @@ These outputs carry an explicit format identifier:
 | `contentbit check --json` | `contentbit.site-check.v1` |
 | `contentbit context <target> --json` | `contentbit.page-context.v1` |
 | `contentbit context --json` | `contentbit.site-context.v1` |
-| `contentbit adopt --json` | `contentbit.adoption.v1` |
+| `contentbit adopt --json` | `contentbit.adoption.v2` |
 | Core SEO brief, the `contract` of a page context | `contentbit.seo.brief.v2` |
 | Core SEO evaluation | `contentbit.seo.v1` |
 

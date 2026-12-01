@@ -54,7 +54,7 @@ type: guide
   const report = JSON.parse(io.out.join('\n'))
 
   expect(report).toMatchObject({
-    schemaVersion: 'contentbit.adoption.v1',
+    schemaVersion: 'contentbit.adoption.v2',
     dryRun: true,
     files: 2,
     inferred: {

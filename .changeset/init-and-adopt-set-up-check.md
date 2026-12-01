@@ -14,5 +14,5 @@ Breaking changes:
 
 - `init` installs only `contentbit`. `init --blocks` sets up what 1.x `init` set up by default: the block registry, a renderer, Studio, the block guide and the example content. `--target`, `--md`, `--no-page` and `--no-styled` need `--blocks`.
 - The `content:check` script that `init` writes runs `contentbit check`, not `contentbit validate`. `init` keeps an existing `content:check` script and prints a note, and writes no `content:links` or `content:doctor` script. Remove the scripts that run removed commands.
-- `adopt` has no `--dry-run`, which did nothing, since `adopt` changes no file. It proposes a frontmatter `title` only where one is missing, and no `slug`. In `--json`, proposal paths are relative to the project root.
+- `adopt` has no `--dry-run`, which did nothing, since `adopt` changes no file. It proposes a frontmatter `title` only where one is missing, and no `slug`. `adopt --json` prints a `contentbit.adoption.v2`, where 1.x printed a `contentbit.adoption.v1`. Its finding and proposal paths are relative to the project root.
 - The agent guidance that 1.x installed tells agents to run removed commands. Run `contentbit agents` to replace it. `check` warns with `CB_SKILL_DRIFT` while an installed skill is older than version 10.

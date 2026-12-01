@@ -103,7 +103,9 @@ in the config, but `validate` still needs it or explicit globs.
   Remove the scripts that run removed commands.
 - `adopt` has no `--dry-run`, which did nothing, since `adopt` changes no file.
   It proposes a frontmatter `title` only where one is missing, and no `slug`.
-  In `--json`, proposal paths are relative to the project root.
+  `adopt --json` prints a `contentbit.adoption.v2`, where 1.x printed a
+  `contentbit.adoption.v1`. Its finding and proposal paths are relative to the
+  project root.
 - The agent guidance that 1.x installed tells agents to run removed commands.
   Run `contentbit agents` to replace it. `check` warns with `CB_SKILL_DRIFT`
   while an installed skill is older than version 10.

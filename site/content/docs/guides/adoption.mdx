@@ -56,8 +56,9 @@ Copy, adapt, and review these proposals before creating files.
 ````
 
 The report also suggests a frontmatter `title` for each file that has none,
-and a baseline SEO contract when the files declare a page `type`. Pass globs
-when the Markdown is not in your config's `content`:
+and a baseline SEO contract when the files declare a page `type`. `--json`
+prints the report as `contentbit.adoption.v2`, with paths relative to the
+project root. Pass globs when the Markdown is not in your config's `content`:
 
 ```bash
 contentbit adopt "docs/**/*.md" "blog/**/*.mdx" --json
