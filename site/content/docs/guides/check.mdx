@@ -145,14 +145,14 @@ each time. In CI, run `check` without it.
 contentbit check --json
 ```
 
-`--json` prints one `contentbit.site-check.v1` report and nothing else. For
-the blog above, with the project at `/repo`, without its `pages` array and
-without the page finding on `/blog/`:
+`--json` prints one `contentbit.site-check.v1` report and nothing else, with
+every path relative to the project root. For the blog above, without its
+`pages` array and without the page finding on `/blog/`:
 
 ```json
 {
   "schemaVersion": "contentbit.site-check.v1",
-  "input": { "kind": "folder", "path": "/repo/dist" },
+  "input": { "kind": "folder", "path": "dist" },
   "origin": { "url": "https://bakery.example", "source": "canonicals" },
   "summary": { "pages": 5, "errors": 2, "warnings": 1 },
   "findings": [
@@ -184,7 +184,7 @@ without the page finding on `/blog/`:
       "element": "main a",
       "origin": {
         "kind": "source",
-        "file": "/repo/content/blog/proofing.md",
+        "file": "content/blog/proofing.md",
         "line": 15,
         "column": 44,
         "page": "/blog/proofing/"
@@ -198,7 +198,7 @@ without the page finding on `/blog/`:
         "severity": "info",
         "source": "stats",
         "code": "CB_THIN_SECTION",
-        "file": "/repo/content/blog/baking.md",
+        "file": "content/blog/baking.md",
         "line": 20,
         "column": 1,
         "message": "section \"Cool the loaf\" has 10 words",

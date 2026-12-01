@@ -76,14 +76,15 @@ async function watchUntil(
 }
 
 test("--json prints one site check with every built page's path and file and its findings, and nothing else", async () => {
-  const { code, out, err } = await check(await project(), [fixture('astro-like'), '--json'])
+  const root = await project()
+  const { code, out, err } = await check(root, [fixture('astro-like'), '--json'])
 
   expect(code).toBe(1)
   expect(err).toBe('')
   const result = JSON.parse(out)
   expect(result).toMatchObject({
     schemaVersion: 'contentbit.site-check.v1',
-    input: { kind: 'folder', path: fixture('astro-like') },
+    input: { kind: 'folder', path: relative(root, fixture('astro-like')) },
     origin: { url: 'https://harbor.example', source: 'canonicals' },
     summary: { pages: 3, errors: 2, warnings: 1 },
   })
@@ -213,7 +214,7 @@ test('with links.routes, a finding that a Markdown source writes points at its f
     'dist/blog/post/index.html':
       '<title>Post</title><meta name="description" content="A post."><link rel="canonical" href="https://example.com/blog/post/"><h1>Post</h1><main><a href="/guide/">the guide</a></main>',
   })
-  const file = join(root, 'content/blog/post.md')
+  const file = 'content/blog/post.md'
 
   const result = JSON.parse((await check(root, ['--json'])).out)
   expect(
@@ -300,7 +301,7 @@ test('with links.routes, check compares each source document with its built page
       target: '/blog/new/',
       origin: {
         kind: 'source',
-        file: join(root, 'content/blog/new.md'),
+        file: 'content/blog/new.md',
         line: 1,
         page: '/blog/new/',
       },
@@ -315,7 +316,7 @@ test('with links.routes, check compares each source document with its built page
       element: 'title',
       origin: {
         kind: 'source',
-        file: join(root, 'content/blog/post.md'),
+        file: 'content/blog/post.md',
         line: 3,
         column: 8,
         page: '/blog/post/',
@@ -344,7 +345,7 @@ test('a Markdown file newer than the build gives a notice, and its source findin
     "check: 1 Markdown file changed after the build in dist, so its pages may not show them yet. Rebuild the site with your site's build command and check again.",
   )
   const result = JSON.parse(out)
-  expect(result.staleSources).toEqual([join(root, 'content/blog/new.md')])
+  expect(result.staleSources).toEqual(['content/blog/new.md'])
   expect(result.summary.errors).toBe(0)
   expect(result.findings[0]).toMatchObject({
     code: 'CB_SITE_SOURCE_NOT_BUILT',
@@ -428,7 +429,7 @@ test('a problem that a built page shows is reported once, from the built page, a
   const result = JSON.parse((await check(root, ['--json'])).out)
   const markdown = result.content.findings
     .filter(({ source }: { source: string }) => source === 'integrity')
-    .map(({ file, code }: { file: string; code: string }) => [relative(root, file), code])
+    .map(({ file, code }: { file: string; code: string }) => [file, code])
   expect(markdown).toEqual(
     expect.arrayContaining([
       ['content/notes/three.md', 'CB_H1_MULTIPLE'],
@@ -496,7 +497,7 @@ test('detection takes the first of dist/client, dist, out, build and public with
   for (const folder of folders) {
     const { code, out } = await check(root, ['--json'])
     expect(code).toBe(0)
-    expect(JSON.parse(out).input).toEqual({ kind: 'folder', path: join(root, folder) })
+    expect(JSON.parse(out).input).toEqual({ kind: 'folder', path: folder })
     await rm(join(root, folder), { recursive: true })
   }
 
@@ -540,7 +541,7 @@ test('site.build resolves against the config file, not the current directory', a
 
   const { code, out } = await check(join(root, 'web'), ['--json'])
   expect(code).toBe(0)
-  expect(JSON.parse(out).input).toEqual({ kind: 'folder', path: join(root, 'web/out') })
+  expect(JSON.parse(out).input).toEqual({ kind: 'folder', path: 'web/out' })
 
   const missing = await project({
     'contentbit.config.mjs': `export default { site: { build: 'gone' } }`,
@@ -576,13 +577,7 @@ test('without a build, the Markdown checks run alone and a notice names the buil
   expect(result).toMatchObject({
     input: {
       kind: 'none',
-      searched: [
-        join(root, 'dist/client'),
-        join(root, 'dist'),
-        join(root, 'out'),
-        join(root, 'build'),
-        join(root, 'public'),
-      ],
+      searched: ['dist/client', 'dist', 'out', 'build', 'public'],
     },
     summary: { pages: 0, errors: 1, warnings: 1 },
     pages: [],
@@ -676,7 +671,7 @@ test("the SEO config's link minimums count content links on the built pages, and
         .map(({ code, origin }: { code: string; origin: { page: string } }) => [origin.page, code]),
       ...content.findings
         .filter(({ source }: { source: string }) => source === 'seo')
-        .map(({ file, code }: { file: string; code: string }) => [relative(root, file), code]),
+        .map(({ file, code }: { file: string; code: string }) => [file, code]),
     ]
   }
 
