@@ -54,6 +54,9 @@ contentbit <command> [options]
 | `docs` | Print generated human block docs. |
 | `agents` | Install or refresh coding-agent guidance. |
 
+When the reader of its output stops early, as in `contentbit init | head -4`,
+a command stops too. It prints nothing more and exits 141, as a Unix tool does.
+
 ## init
 
 Set a project up for `check` and `context`: the config, the scripts, the agent
