@@ -125,10 +125,12 @@ test('studio warns when it listens beyond the loopback interface', async () => {
   })
   const dir = await mkdtemp(join(tmpdir(), 'cb-studio-cli-'))
   await writeFile(join(dir, 'a.md'), 'Prose.\n', 'utf8')
+  // Run in the folder: an absolute glob from elsewhere lists the system temp folder, which holds
+  // the folders of every test run, and took about 130 ms a run on a machine that runs the tests.
   const start = async (host?: string) => {
     const io = fakeIo()
-    const args = ['studio', join(dir, '*.md'), '--no-open', ...(host ? ['--host', host] : [])]
-    expect(await run(args, io)).toBe(0)
+    const args = ['studio', '*.md', '--no-open', ...(host ? ['--host', host] : [])]
+    expect(await withCwd(dir, () => run(args, io))).toBe(0)
     return io.err.join('\n')
   }
 
