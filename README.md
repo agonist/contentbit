@@ -40,7 +40,7 @@ Built-page findings
 writes the workflow. [Get started](https://contentbit.dev/docs) walks through
 it on a small blog.
 
-## Also in the box
+## What else it does
 
 - `contentbit adopt` proposes page routes from an existing build, changing no file.
 - SEO contracts give each page type the links and sections it needs, and

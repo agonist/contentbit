@@ -102,8 +102,8 @@ After it publishes:
    `init` must find the build and attach the Markdown to its pages, and install
    packages at its own version. `check` must name the build, its pages and the
    origin, and point each finding at a Markdown line, a template element or a
-   page. `context` must list every built page, and `context <page path>` the
-   page's outline, links and findings. In the 1.x project, add every contentbit
+   page. `context` must list every built page, and `context <page path>` must
+   print the page's outline, links and findings. In the 1.x project, add every contentbit
    package at the same `next` version, then follow
    [Upgrade from 1.x](https://contentbit.dev/docs/guides/upgrade). Open
    `pnpm run studio` and look at the built pages.
@@ -129,8 +129,8 @@ Then:
    workflow open a stable version pull request that `pnpm release` then
    refuses to publish.
 2. Merge it. Railway deploys the 2.0 site from `main`, with the redirects in
-   `site/serve.json`. Its install lines say `contentbit@latest`, which is still
-   1.x, so go straight on.
+   `site/serve.json`. Its install lines say `contentbit@latest`, which stays
+   1.x until step 3, so do step 3 right away.
 3. The release workflow on `main` opens a "Version Packages" pull request.
    Review the 2.0.0 versions and changelogs, and merge it to publish to
    `latest`.
