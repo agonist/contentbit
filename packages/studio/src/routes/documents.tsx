@@ -372,7 +372,7 @@ function SortHeader({
 }: {
   label: string
   active: boolean
-  onClick(): void
+  onClick: () => void
 }) {
   return (
     <button

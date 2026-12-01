@@ -59,7 +59,7 @@ export interface LoadSiteInput {
    * site's own Markdown pipeline, such as Starlight's asides, so no block finding is reported. */
   blocks?: boolean
   linkOptions: LinkResolverOptions
-  loadSeo(): Promise<{ config?: unknown; path?: string }>
+  loadSeo: () => Promise<{ config?: unknown; path?: string }>
   build?: string
   origin?: HttpOrigin
   site?: SiteSettings
