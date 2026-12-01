@@ -6,7 +6,7 @@ import {
   renderToMarkdown,
   validateDocument,
 } from '@contentbit/core'
-import { expect, test } from 'vitest'
+import { assert, expect, test } from 'vitest'
 
 import { comparisonBlock, comparisonMarkdown } from './comparison.js'
 import { prosConsBlock, prosConsMarkdown, splitProsCons } from './pros-cons.js'
@@ -44,11 +44,10 @@ test('pros-cons splits signed items and renders two lists', () => {
   const result = validateDocument(parseDocument(src), registry)
   expect(result.ok).toBe(true)
   const block = result.document.children[0]
-  if (block.type === 'block' && 'data' in block) {
-    const { pros, cons } = splitProsCons(block.data as never)
-    expect(pros).toEqual(['Cheap to run', 'Fast setup'])
-    expect(cons).toEqual(['No offline mode'])
-  }
+  assert(block.type === 'block' && 'data' in block)
+  const { pros, cons } = splitProsCons(block.data as never)
+  expect(pros).toEqual(['Cheap to run', 'Fast setup'])
+  expect(cons).toEqual(['No offline mode'])
   expect(renderToMarkdown(assertValidDocument(result), { renderers })).toBe(
     '**Pros**\n\n- Cheap to run\n- Fast setup\n\n**Cons**\n\n- No offline mode\n',
   )

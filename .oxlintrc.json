@@ -27,6 +27,7 @@
     "vitest/expect-expect": "error",
     "vitest/no-focused-tests": "error",
     "vitest/no-disabled-tests": "error",
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
     "typescript/await-thenable": "error",

@@ -118,17 +118,10 @@ interface FrameworkCase {
   framework: string
   deps: Record<string, string>
   files: Record<string, string>
-  build?: string
-  siteBuild?: string
+  build: string
 }
 
 test.each<FrameworkCase>([
-  {
-    framework: 'Astro before its first build',
-    deps: { astro: '^6.0.0' },
-    files: {},
-    siteBuild: 'dist',
-  },
   {
     framework: 'Astro',
     deps: { astro: '^6.0.0' },
@@ -160,12 +153,6 @@ test.each<FrameworkCase>([
     build: 'dist/client',
   },
   {
-    framework: 'Eleventy before its first build',
-    deps: { '@11ty/eleventy': '^3.0.0' },
-    files: {},
-    siteBuild: '_site',
-  },
-  {
     framework: 'Eleventy',
     deps: { '@11ty/eleventy': '^3.0.0' },
     files: { '_site/index.html': page('Home') },
@@ -177,34 +164,47 @@ test.each<FrameworkCase>([
     files: { 'build/index.html': page('Home') },
     build: 'build',
   },
-  {
-    framework: 'no framework',
-    deps: {},
-    files: {},
-  },
+])('init sets site.build to the folder $framework builds to', async ({ deps, files, build }) => {
+  const dir = await project({ dependencies: deps }, files)
+  const { code, out, config } = await init(dir)
+
+  expect(code).toBe(0)
+  expect(out).toContain(`found build: ${build}, 1 page\n`)
+  expect(config).toContain(`  site: {\n    build: '${build}',\n  },`)
+  expect(out).not.toContain('renders this site on a server')
+})
+
+test.each([
+  { framework: 'Astro', deps: { astro: '^6.0.0' }, build: 'dist' },
+  { framework: 'Eleventy', deps: { '@11ty/eleventy': '^3.0.0' }, build: '_site' },
 ])(
-  'init sets site.build to the folder $framework builds to',
-  async ({ deps, files, build, siteBuild }) => {
-    const dir = await project({ dependencies: deps }, files)
+  'before its first build, init sets site.build to the folder $framework builds to',
+  async ({ deps, build }) => {
+    const dir = await project({ dependencies: deps })
     const { code, out, config } = await init(dir)
 
     expect(code).toBe(0)
-    const folder = build ?? siteBuild
-    if (build) expect(out).toContain(`found build: ${build}, 1 page\n`)
-    else expect(out).not.toContain('found build')
-    if (folder) expect(config).toContain(`  site: {\n    build: '${folder}',\n  },`)
-    else expect(config).not.toContain('site:')
-    if (siteBuild) {
-      expect(out).toMatch(
-        new RegExp(`no build yet in ${siteBuild}, the folder (Astro|Eleventy) builds to`),
-      )
-      expect(out).toContain(
-        `     check reads the built pages from ${siteBuild}, and fails until the build writes them.`,
-      )
-    }
+    expect(out).not.toContain('found build')
+    expect(config).toContain(`  site: {\n    build: '${build}',\n  },`)
+    expect(out).toMatch(
+      new RegExp(`no build yet in ${build}, the folder (Astro|Eleventy) builds to`),
+    )
+    expect(out).toContain(
+      `     check reads the built pages from ${build}, and fails until the build writes them.`,
+    )
     expect(out).not.toContain('renders this site on a server')
   },
 )
+
+test('with no framework and no build, init sets no site.build', async () => {
+  const dir = await project({ dependencies: {} })
+  const { code, out, config } = await init(dir)
+
+  expect(code).toBe(0)
+  expect(out).not.toContain('found build')
+  expect(config).not.toContain('site:')
+  expect(out).not.toContain('renders this site on a server')
+})
 
 test('on a Next.js app with no static export, init says the build writes no HTML and names the fix', async () => {
   const dir = await project(
