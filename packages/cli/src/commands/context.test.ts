@@ -119,6 +119,18 @@ test.each([
   expect(out).toContain('- Source: content/blog/sourdough.md, route /blog/sourdough/')
 })
 
+test('the source route is the path the build serves, whatever slashes the page route has', async () => {
+  const root = await project({
+    ...bakery,
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { routes: { 'content/blog': '/blog/{slug}' } } }`,
+  })
+
+  const { out } = await context(root, ['/blog/sourdough/'])
+  expect(out).toContain('- Source: content/blog/sourdough.md, route /blog/sourdough/\n')
+  const json = JSON.parse((await context(root, ['/blog/sourdough/', '--json'])).out)
+  expect(json.source).toEqual({ file: 'content/blog/sourdough.md', route: '/blog/sourdough/' })
+})
+
 test('a Markdown file resolves against the current folder, not the project root', async () => {
   const root = await project(bakery)
 

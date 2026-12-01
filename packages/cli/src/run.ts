@@ -169,7 +169,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     .option('--no-page', 'With --blocks, skip the example route or page')
     .option('--no-styled', 'With --blocks, skip installing the editable styled block pack')
     .option('--no-agents', 'Skip AGENTS.md and Claude Code guidance')
-    .option('--claude', 'Create .claude/ if needed and install Claude Code skills')
+    .option('--claude', 'Install Claude Code skills and CLAUDE.md')
     .option('--seo', 'Scaffold SEO contracts and connect them in project config')
     .addOption(
       new Option(
@@ -432,7 +432,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
   program
     .command('agents')
     .description('install coding-agent guidance')
-    .option('--claude', 'create .claude/ if needed and install Claude Code skills')
+    .option('--claude', 'install Claude Code skills and CLAUDE.md')
     .option('--check', 'show agent integration status without writing files')
     .option('--dry-run', 'alias for --check')
     .option('--no-agents-md', 'skip writing the AGENTS.md contentbit block')

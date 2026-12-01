@@ -6,8 +6,8 @@ description: Install the AGENTS.md block and the Claude Code skills that teach a
 `contentbit agents` installs the guidance that puts contentbit in a coding
 agent's loop: check the built pages, read the context of the page, fix the
 source of each finding, rebuild, and check again. It works in any agent that
-reads `AGENTS.md` and runs shell commands, such as Codex, Cursor, Copilot, or
-Claude Code.
+reads `AGENTS.md` and runs shell commands, such as Codex, Cursor, or Copilot,
+and in Claude Code through `CLAUDE.md`.
 
 `contentbit init` installs it, unless you pass `--no-agents`. In an existing
 project, or after you upgrade the CLI, run:
@@ -62,7 +62,7 @@ agent's lines are an example.
 
 ## What gets installed
 
-`contentbit agents` manages two kinds of files:
+`contentbit agents` manages these files:
 
 - **`AGENTS.md`.** A block between `<!-- contentbit:start -->` and
   `<!-- contentbit:end -->` markers, with the loop below. A rerun refreshes
@@ -72,6 +72,9 @@ agent's lines are an example.
   - `contentbit-author` writes, edits, or fixes a page with the same loop.
   - `contentbit-audit` reports on the site: it runs `check` and the site
     context, ranks the findings, and changes no file.
+- **`CLAUDE.md`.** Claude Code reads `CLAUDE.md`, not `AGENTS.md`, so with the
+  skills comes a `CLAUDE.md` that imports `@AGENTS.md`. A `CLAUDE.md` that
+  lacks the import gets it as its last line, and its text is kept.
 
 The guidance names the commands as this project runs them. It uses the
 `content:check`, `content:context`, and `build` scripts in `package.json`,
@@ -92,6 +95,7 @@ contentbit agents --claude
 
 ```text
 updated: AGENTS.md (contentbit block)
+created: CLAUDE.md (@AGENTS.md import)
 installed: .claude/skills/contentbit-author/SKILL.md
 installed: .claude/skills/contentbit-audit/SKILL.md
 restart your Claude Code session so skills are picked up.

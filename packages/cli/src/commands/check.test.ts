@@ -717,6 +717,12 @@ test.each([
     'export default defineConfig({ plugins: [tanstackStart()] })',
     'Turn on prerendering in vite.config',
   ],
+  [
+    'astro',
+    'astro.config.mjs',
+    "export default defineConfig({ output: 'server', adapter: node() })",
+    "Set output: 'static' in astro.config",
+  ],
 ])(
   'on a server-rendered %s site, a missing build folder fails and names the fix',
   async (dependency, configFile, config, fix) => {

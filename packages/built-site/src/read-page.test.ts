@@ -223,6 +223,19 @@ test('a link reads its text with the alt of the images inside it, and block elem
   ])
 })
 
+test('elements that touch with no text between them are separate words, markup inside a word is not', () => {
+  const facts = readRenderedPageFacts(
+    '<main><a href="/docs/"><span class="hidden sm:inline">Documentation</span><span class="sm:hidden">Docs</span></a><a href="/prices"><span><strong>Prices</strong><small>What each site costs.</small></span></a><p><button><span>Tip</span><span>Rice is mushy</span></button> H<sub>2</sub>O, un<em>believ</em>able, super<wbr>califragilistic</p></main>',
+  )
+  expect(facts.links.map(({ text }) => text)).toEqual([
+    'Documentation Docs',
+    'Prices What each site costs.',
+  ])
+  expect(facts.intro).toBe(
+    'Documentation Docs Prices What each site costs. Tip Rice is mushy H2O, unbelievable, supercalifragilistic',
+  )
+})
+
 test('link and heading text is visible text, and an empty link falls back to its aria-label', () => {
   const facts = readRenderedPageFacts(
     '<main><h2>Run<script>var a = 1</script></h2><a href="/x">Go<script>var a = 1</script><noscript>Enable JS</noscript></a><a href="/gh" aria-label="GitHub"><svg><title>Logo</title><path d=""/></svg></a><p>un<label>believ</label>able super<wbr>califragilistic</p></main>',
@@ -265,6 +278,48 @@ test('a heading inside a layout landmark does not end the section around it', ()
     { text: 'Title', body: 'One two three.', words: 4 },
     { text: 'Related', body: '', words: 1 },
   ])
+})
+
+test.each([
+  ['a main element', '<main>', '</main>'],
+  ['the main role', '<div role="main">', '</div>'],
+])('on a page with %s, only the text inside it is content', (_, open, close) => {
+  const facts = readRenderedPageFacts(
+    `<a href="#content">Skip to content</a><div class="toc"><h3>On this page</h3><a href="#steps">Steps</a></div>${open}<h1>Title</h1><p>One two.</p><h2 id="steps">Steps</h2><p>Three.</p>${close}<div class="cookies">We use cookies.</div>`,
+  )
+  expect(facts.intro).toBe('')
+  expect(facts.headings.map(({ text, body, words }) => ({ text, body, words }))).toStrictEqual([
+    { text: 'On this page', body: '', words: 3 },
+    { text: 'Title', body: 'One two.', words: 3 },
+    { text: 'Steps', body: 'Three.', words: 2 },
+  ])
+  expect(facts.words).toBe(5)
+  expect(facts.links.map(({ text }) => text)).toEqual(['Skip to content', 'Steps'])
+})
+
+test('a page whose h1 sits above its main element keeps the whole page as content', () => {
+  const facts = readRenderedPageFacts(
+    '<header><h1>Site</h1></header><section class="hero"><h1>Title</h1><p>Lead.</p></section><main><p>Body.</p></main>',
+  )
+  expect(facts.headings.map(({ text, body }) => ({ text, body }))).toStrictEqual([
+    { text: 'Site', body: '' },
+    { text: 'Title', body: 'Lead. Body.' },
+  ])
+})
+
+test("a link to the heading just before it is the heading's permalink, not section text", () => {
+  const facts = readRenderedPageFacts(
+    '<main><div class="sl-heading-wrapper"><h2 id="install">Install</h2><a class="sl-anchor-link" href="#install"><span class="sr-only">Section titled “Install”</span></a></div><p>Install it. See <a href="#install">this step</a>.</p></main>',
+  )
+  expect(facts.headings.map(({ text, body }) => ({ text, body }))).toStrictEqual([
+    { text: 'Install', body: 'Install it. See this step.' },
+  ])
+  expect(facts.links.map(({ text }) => text)).toEqual(['Section titled “Install”', 'this step'])
+})
+
+test('a main element that does not render leaves the whole page as content', () => {
+  const facts = readRenderedPageFacts('<template><main><p>Card</p></main></template><p>Text.</p>')
+  expect(facts.intro).toBe('Text.')
 })
 
 test("the page's words are its intro and its content headings with their sections", () => {

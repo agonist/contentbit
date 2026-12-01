@@ -104,6 +104,16 @@ function upsertBlock(existing: string, block: string): string {
   return `${existing.replace(/\n*$/, '\n\n')}${block}\n`
 }
 
+/** CLAUDE.md with a line that imports AGENTS.md, since Claude Code does not read AGENTS.md. Keeps
+ * the person's text, and leaves a CLAUDE.md that already imports AGENTS.md or is AGENTS.md. */
+function withAgentsImport(existing: string): string {
+  if (existing.includes(START) || /(^|\s)@(\.\/)?AGENTS\.md\b/m.test(existing)) return existing
+  if (existing.trim() === '') return '@AGENTS.md\n'
+  return `${existing.replace(/\n*$/, '\n\n')}@AGENTS.md\n`
+}
+
+const CLAUDE_MD = 'CLAUDE.md (@AGENTS.md import)'
+
 function rootPointerBlock(packagePath: string): string {
   return [
     START,
@@ -167,13 +177,27 @@ async function writeRootPointerIfNeeded(cwd: string, io: Io): Promise<void> {
   )
 }
 
-async function checkBlockStatus(path: string, block: string, label: string, io: Io): Promise<void> {
+async function importAgentsMd(cwd: string, io: Io): Promise<void> {
+  const path = join(cwd, 'CLAUDE.md')
+  const existing = await readTextIfExists(path)
+  const updated = withAgentsImport(existing)
+  if (updated === existing) return
+  await writeFile(path, updated, 'utf8')
+  io.stdout(`${existing === '' ? 'created' : 'updated'}: ${CLAUDE_MD}`)
+}
+
+async function checkFileStatus(
+  path: string,
+  update: (existing: string) => string,
+  label: string,
+  io: Io,
+): Promise<void> {
   const existing = await readTextIfExists(path)
   if (existing === '') {
     io.stdout(`would create: ${label}`)
     return
   }
-  if (upsertBlock(existing, block) === existing) {
+  if (update(existing) === existing) {
     io.stdout(`up-to-date: ${label}`)
     return
   }
@@ -185,9 +209,9 @@ async function checkRootPointerIfNeeded(cwd: string, io: Io): Promise<void> {
   if (!root) return
 
   const packagePath = displayRelative(root, cwd)
-  await checkBlockStatus(
+  await checkFileStatus(
     join(root, 'AGENTS.md'),
-    rootPointerBlock(packagePath),
+    (existing) => upsertBlock(existing, rootPointerBlock(packagePath)),
     `${displayRelative(cwd, join(root, 'AGENTS.md'))} (contentbit root pointer)`,
     io,
   )
@@ -202,13 +226,15 @@ async function checkAgentIntegration(cwd: string, options: AgentOptions, io: Io)
   const guidance = await projectGuidance(cwd, io)
 
   if (agentsMd) {
-    await checkBlockStatus(
+    const block = render(agentsMdTemplate, guidance).trimEnd()
+    await checkFileStatus(
       join(cwd, 'AGENTS.md'),
-      render(agentsMdTemplate, guidance).trimEnd(),
+      (existing) => upsertBlock(existing, block),
       'AGENTS.md (contentbit block)',
       io,
     )
     await checkRootPointerIfNeeded(cwd, io)
+    if (claude) await checkFileStatus(join(cwd, 'CLAUDE.md'), withAgentsImport, CLAUDE_MD, io)
   }
 
   if (claude) {
@@ -277,6 +303,7 @@ export async function installAgentIntegration(
     )
     io.stdout(`${created ? 'created' : 'updated'}: AGENTS.md (contentbit block)`)
     await writeRootPointerIfNeeded(cwd, io)
+    if (claude) await importAgentsMd(cwd, io)
   }
 
   if (claude) {

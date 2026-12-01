@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export interface Framework {
@@ -8,25 +8,38 @@ export interface Framework {
   /** The folder its build writes static HTML to, relative to the project root. */
   build: string
   command: string
-  /** Set when the framework renders on a server unless its config opts into static HTML. */
-  staticOutput?: {
-    configs: string[]
-    /** Matches a config that writes static HTML. */
-    pattern: RegExp
+  /** Set when the framework can render every page on a server, so that its build writes no static HTML. */
+  server?: {
+    /** Whether the project's config, or its pages, make the build write static HTML. */
+    writesHtml: (root: string) => boolean
     fix: string
   }
 }
 
+const ASTRO_CONFIGS = ['astro.config.mjs', 'astro.config.ts', 'astro.config.js', 'astro.config.mts']
+const NEXT_CONFIGS = ['next.config.js', 'next.config.mjs', 'next.config.cjs', 'next.config.ts']
+const VITE_CONFIGS = ['vite.config.ts', 'vite.config.js', 'vite.config.mts', 'vite.config.mjs']
+
 const FRAMEWORKS: Framework[] = [
-  { name: 'Astro', dependency: 'astro', build: 'dist', command: 'astro build' },
+  {
+    name: 'Astro',
+    dependency: 'astro',
+    build: 'dist',
+    command: 'astro build',
+    server: {
+      writesHtml: (root) =>
+        !configMatches(root, ASTRO_CONFIGS, /\boutput\s*:\s*['"`]server['"`]/) ||
+        astroPages(root).some((text) => /\bprerender\s*=\s*true\b/.test(text)),
+      fix: "Set output: 'static' in astro.config, or export const prerender = true from the pages that can be static, and astro build writes them as HTML.",
+    },
+  },
   {
     name: 'Next.js',
     dependency: 'next',
     build: 'out',
     command: 'next build',
-    staticOutput: {
-      configs: ['next.config.js', 'next.config.mjs', 'next.config.cjs', 'next.config.ts'],
-      pattern: /\boutput\s*:\s*['"`]export['"`]/,
+    server: {
+      writesHtml: (root) => configMatches(root, NEXT_CONFIGS, /\boutput\s*:\s*['"`]export['"`]/),
       fix: "Set output: 'export' in next.config, and next build writes every page to out.",
     },
   },
@@ -35,9 +48,8 @@ const FRAMEWORKS: Framework[] = [
     dependency: '@tanstack/react-start',
     build: 'dist/client',
     command: 'vite build',
-    staticOutput: {
-      configs: ['vite.config.ts', 'vite.config.js', 'vite.config.mts', 'vite.config.mjs'],
-      pattern: /\bprerender\b/,
+    server: {
+      writesHtml: (root) => configMatches(root, VITE_CONFIGS, /\bprerender\b/),
       fix: 'Turn on prerendering in vite.config, tanstackStart({ prerender: { enabled: true } }), and vite build writes every page to dist/client.',
     },
   },
@@ -52,14 +64,25 @@ export function detectFramework(root: string): Framework | undefined {
 
 /** Why the framework's build writes no static HTML, and how to change that, or undefined when it does. */
 export function serverRendered(root: string, framework: Framework): string | undefined {
-  const { staticOutput } = framework
-  if (!staticOutput) return undefined
-  const writesHtml = staticOutput.configs.some((name) => {
+  const { server } = framework
+  if (!server || server.writesHtml(root)) return undefined
+  return `${framework.name} renders this site on a server, so ${framework.command} writes no static HTML. ${server.fix}`
+}
+
+function configMatches(root: string, names: string[], pattern: RegExp): boolean {
+  return names.some((name) => {
     const path = join(root, name)
-    return existsSync(path) && staticOutput.pattern.test(readFileSync(path, 'utf8'))
+    return existsSync(path) && pattern.test(readFileSync(path, 'utf8'))
   })
-  if (writesHtml) return undefined
-  return `${framework.name} renders this site on a server, so ${framework.command} writes no static HTML. ${staticOutput.fix}`
+}
+
+/** The text of each page under src/pages that renders HTML, endpoints left out. */
+function astroPages(root: string): string[] {
+  const pages = join(root, 'src/pages')
+  if (!existsSync(pages)) return []
+  return readdirSync(pages, { recursive: true, encoding: 'utf8' })
+    .filter((file) => /\.(astro|md|mdx|html)$/.test(file))
+    .map((file) => readFileSync(join(pages, file), 'utf8'))
 }
 
 function readDependencies(root: string): Record<string, string> {

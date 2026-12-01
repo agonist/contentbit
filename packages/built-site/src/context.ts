@@ -73,7 +73,8 @@ export interface PageContext {
   page: PagePath
   /** Absent when the origin is unknown. */
   url?: string
-  source?: { file: string; route: string }
+  /** route: the path the build serves the file at, which can differ from its page route in slashes. */
+  source?: { file: string; route: PagePath }
   served: {
     title?: string
     description?: string
@@ -223,7 +224,7 @@ export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
     ...seoConfigFindings(input),
     page: page.path,
     ...(input.origin && { url: pageUrl(page.path, input.origin.url) }),
-    ...(document && { source: { file: document.file, route: document.route } }),
+    ...(document && { source: { file: document.file, route: page.path } }),
     served: {
       title: facts.title,
       description: facts.description,
