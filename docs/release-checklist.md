@@ -61,48 +61,94 @@ and remove the printed temporary directory when finished.
 The gate needs registry access for third-party dependencies and permission to
 listen on a local port. It never publishes packages.
 
-## Release candidates
+## Prereleases on `next`
 
-Prerelease state lives in `.changeset/pre.json` with the `rc` tag. The normal
-release workflow runs `pnpm release`, including the full `pnpm check` gate,
-before Changesets publishes. Never publish a candidate with `--tag latest`.
+`v2` is in Changesets pre mode with the `next` tag (`.changeset/pre.json`).
+Each push to `v2` makes the release workflow open or update a "Version
+Packages (next)" pull request into `v2`. Merging it publishes the new
+`2.0.0-next.N` versions under `next`, through the full `pnpm check` gate.
+Outside `main`, `pnpm release` refuses to publish unless pre mode is on with
+the `next` tag, every public package has a `next` prerelease version, and npm
+has a stable `latest` of each (`scripts/require-release-tag.mjs`). Never
+publish by hand.
 
-After a candidate is published:
+contentbit.dev serves the 1.x site until 2.0.0, so the 2.0 docs keep
+`contentbit@latest`. Point testers at `contentbit@next` and at the docs in
+`site/content/docs` on `v2`.
+
+Before merging the version pull request:
+
+1. Run `pnpm check:packed` on its branch.
+2. Read the versions it writes. The six public packages share one
+   `2.0.0-next.N` version. `@contentbit/built-site` and `@contentbit/project`
+   stay private: the CLI and Studio bundle them.
+
+After it publishes:
 
 1. Check `npm view <package> dist-tags --json` for all six public packages:
-   `rc` must point to the candidate and `latest` must still point to the stable
-   version. Verify each candidate's declared Contentbit dependencies match.
-2. Install the candidate in a new project with npm, and upgrade an existing
-   project with pnpm. Validate, build, and visually inspect Studio and the
-   rendered example. These registry checks complement the prepublication
-   tarball tests.
+   `next` must point to the prerelease and `latest` must still point to 1.x.
+2. Try the 2.0 product from the registry on a site that builds to static
+   HTML: once with npm in a project new to contentbit, once with pnpm in a
+   project on 1.x.
 
    ```bash
-   npx contentbit@<candidate> init --seo
-   pnpm add --save-exact @contentbit/core@<candidate> @contentbit/blocks@<candidate> @contentbit/react@<candidate>
-   pnpm add --save-exact --save-dev contentbit@<candidate> @contentbit/studio@<candidate>
+   npx contentbit@next init
+   npm run build
+   npm run content:check
+   npm run content:context
+   npx contentbit context <page path>
    ```
 
-   For Astro, replace `@contentbit/react` with `@contentbit/astro` at the same
-   version.
-3. To update the repository's standalone consumers, run
-   `pnpm starter:sync <candidate>` and `pnpm check:starters`. Commit both
-   manifests and lockfiles together.
-4. Record regressions as GitHub issues, including the package version,
+   `init` must find the build and attach the Markdown to its pages, and install
+   packages at its own version. `check` must name the build, its pages and the
+   origin, and point each finding at a Markdown line, a template element or a
+   page. `context` must list every built page, and `context <page path>` the
+   page's outline, links and findings. In the 1.x project, add every contentbit
+   package at the same `next` version, then follow
+   [Upgrade from 1.x](https://contentbit.dev/docs/guides/upgrade). Open
+   `pnpm run studio` and look at the built pages.
+3. Record regressions as GitHub issues, including the package version,
    framework, Node version, reproduction, and expected behavior. Add a
-   changeset for each fix and run `pnpm version:packages` to prepare the next
-   candidate.
+   changeset for each fix: the next version pull request prepares the next
+   prerelease.
 
-Promote a candidate only when it passes all release gates, fresh npm and pnpm
-installs select matching packages, manual preview checks pass, and reported
-release-blocking regressions are resolved. Confirm the compatibility page and
-the upgrade notes describe the final candidate.
+## Release 2.0.0
 
-To promote, exit prerelease mode with `pnpm exec changeset pre exit`, then run
-`pnpm version:packages`. Review the resulting stable versions and changelogs,
-rerun `pnpm check`, and publish through the normal release workflow. Verify
-`latest` points to the new version, then run `pnpm starter:sync <version>` and
-the starter gates.
+Promote the last prerelease when it passes all release gates, fresh npm and
+pnpm installs from `next` work, and the release-blocking regressions are
+fixed. Before you do:
+
+- Write the 2.0.0 entry of `site/content/docs/changelog.mdx`.
+- Confirm that the compatibility page and the upgrade guide describe the final
+  prerelease.
+
+Then:
+
+1. On a branch from `v2`, run `pnpm exec changeset pre exit`, commit, and open
+   the pull request into `main`. Exiting pre mode on `v2` itself would make its
+   workflow open a stable version pull request that `pnpm release` then
+   refuses to publish.
+2. Merge it. Railway deploys the 2.0 site from `main`, with the redirects in
+   `site/serve.json`. Its install lines say `contentbit@latest`, which is still
+   1.x, so go straight on.
+3. The release workflow on `main` opens a "Version Packages" pull request.
+   Review the 2.0.0 versions and changelogs, and merge it to publish to
+   `latest`.
+4. Check `npm view <package> dist-tags --json`: `latest` must point to 2.0.0
+   for all six packages. Repeat the registry check above with
+   `contentbit@latest`.
+5. Change the GitHub repository description, which still says "Build
+   programmatic SEO pages that stay consistent.", to the 2.0 story:
+
+   ```bash
+   gh repo edit agonist/contentbit --description "An SEO content check for agents: catch SEO mistakes before you deploy."
+   ```
+
+6. On contentbit.dev, `curl -sI` a few of the old doc URLs in
+   `site/serve.json` and expect a 301 to their new page. Check that
+   `/setup.md` and `/docs/guides/check/` return 200.
+7. Update the starters, as [After 2.0 is published](#after-20-is-published)
+   says.
 
 ## Starter gates
 
