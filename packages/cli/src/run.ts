@@ -30,15 +30,15 @@ Usage:
   contentbit <command> [options]
 
 Commands:
-  init          scaffold Content Blocks into a project
-  adopt         inspect an existing Markdown library without changing it
-  check         check site health on built pages and Markdown
+  init          set a project up for check and context
+  adopt         propose page routes and review the Markdown, changing no file
+  check         report SEO and link problems on built pages and Markdown
   context       print what a built page or the site serves, says and links
-  validate      check Markdown blocks and internal links
+  validate      check typed blocks and frontmatter links in Markdown
   studio        browse built pages and Markdown locally
   render        render one file to plain Markdown
-  instructions  print LLM authoring instructions
-  docs          print human authoring docs
+  instructions  print typed-block authoring instructions for an LLM
+  docs          print typed-block docs for people
   agents        install coding-agent guidance
 
 Setup:
@@ -131,7 +131,9 @@ type SetExitCode = (code: number) => void
 function createProgram(io: Io, setExitCode: SetExitCode): Command {
   const program = new Command()
     .name('contentbit')
-    .description('Structured Markdown components for LLM-written content.')
+    .description(
+      'An SEO content check for agents: catch SEO mistakes before you deploy, and give agents the context to fix them.',
+    )
     .version(VERSION)
     .exitOverride((err) => {
       throw err
@@ -144,7 +146,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
 
   program
     .command('init')
-    .description('scaffold Content Blocks into a project')
+    .description('set a project up for check and context')
     .addOption(
       new Option('-t, --target <target>', 'Render adapter to scaffold').choices([
         'react',
@@ -195,7 +197,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
 
   program
     .command('adopt')
-    .description('inspect an existing Markdown library without changing it')
+    .description('propose page routes and review the Markdown, changing no file')
     .argument('[globs...]', 'Content files or quoted globs; defaults to content/**/*.{md,mdx}')
     .option('--build <folder>', 'Build folder; defaults to site.build or a detected build folder')
     .option('--registry <module>', 'Load custom block definitions from this module')
@@ -222,7 +224,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
 
   const check = program
     .command('check')
-    .description('check site health on built pages and Markdown')
+    .description('report SEO and link problems on built pages and Markdown')
     .argument('[folder]', 'Build folder; defaults to site.build or a detected build folder')
     .option('--origin <url>', "Site origin; defaults to site.origin or the pages' canonicals")
     .option('--strict', 'Exit 1 when warnings are present')
@@ -282,7 +284,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
 
   const validate = program
     .command('validate')
-    .description('check Markdown blocks and internal links')
+    .description('check typed blocks and frontmatter links in Markdown')
     .argument('[globs...]', 'Content files or quoted globs; defaults to project config')
     .option('--registry <module>', 'Load custom block definitions from this module')
     .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
@@ -373,7 +375,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
 
   program
     .command('instructions')
-    .description('print LLM authoring instructions')
+    .description('print typed-block authoring instructions for an LLM')
     .addOption(
       new Option('--audience <audience>', 'Guide style').choices(['llm', 'human']).default('llm'),
     )
@@ -400,7 +402,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
 
   program
     .command('docs')
-    .description('print human authoring docs')
+    .description('print typed-block docs for people')
     .option('--registry <module>', 'Load custom block definitions from this module')
     .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
     .option('--out <file>', 'Write the guide to a file instead of stdout')
