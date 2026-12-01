@@ -521,7 +521,7 @@ test('site.build resolves against the config file, not the current directory', a
 test('without a build, the Markdown checks run alone and a notice names the build command', async () => {
   const root = await project({
     'package.json': JSON.stringify({ devDependencies: { astro: '^5.0.0' } }),
-    'contentbit.config.mjs': `export default { content: 'content/*.md' }`,
+    'contentbit.config.mjs': `export default { content: 'content/*.md', genericBlocks: true }`,
     'content/bad.md': unknownBlock,
     'content/loose.md': unmatchedClose,
   })
@@ -579,7 +579,7 @@ test.each([
 
 test('warnings exit 0 unless --strict; errors exit 1', async () => {
   const root = await project({
-    'contentbit.config.mjs': `export default { content: 'content/*.md' }`,
+    'contentbit.config.mjs': `export default { content: 'content/*.md', genericBlocks: true }`,
     'content/loose.md': unmatchedClose,
     'dist/index.html': page('https://example.com/'),
   })
@@ -595,6 +595,37 @@ test('warnings exit 0 unless --strict; errors exit 1', async () => {
 
   await writeFile(join(root, 'content/bad.md'), unknownBlock)
   expect((await check(root)).code).toBe(1)
+})
+
+test("block findings come only from a project that defines blocks, so another tool's directives are fine", async () => {
+  const aside =
+    '# Salt\n\n:::note\nUse fine salt.\n:::\n\n:::tip[Keep it dry]\nStore it sealed.\n:::\n'
+  const codes = async (config: string) => {
+    const root = await project({
+      'contentbit.config.mjs': `export default { content: 'content/*.md'${config} }`,
+      'content/salt.md': aside,
+      'blocks.mjs': 'export default []\n',
+    })
+    const { code, out } = await check(root, ['--json'])
+    return [code, JSON.parse(out).content.findings.map(({ code }: { code: string }) => code)]
+  }
+
+  expect(await codes('')).toEqual([0, []])
+  expect(await codes(', genericBlocks: true')).toEqual([
+    1,
+    ['CB_UNKNOWN_BLOCK', 'CB_UNMATCHED_CLOSE'],
+  ])
+  expect(await codes(", registry: './blocks.mjs'")).toEqual([
+    1,
+    ['CB_UNKNOWN_BLOCK', 'CB_UNMATCHED_CLOSE'],
+  ])
+
+  const root = await project({ 'dist/index.html': page('https://example.com/') })
+  for (const flag of ['--registry', '--no-generic-blocks']) {
+    const { code, err } = await check(root, [flag, ...(flag === '--registry' ? ['x.mjs'] : [])])
+    expect(code).toBe(1)
+    expect(err).toContain(`Unknown option '${flag}'`)
+  }
 })
 
 test('--strict-seo fails on SEO warnings, which exit 0 without it, and --no-seo turns them off', async () => {

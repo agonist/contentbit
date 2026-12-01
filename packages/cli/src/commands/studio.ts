@@ -67,6 +67,7 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
     cwd: config.cwd,
     registryPath: config.registry,
     includeGenericBlocks: config.includeGenericBlocks,
+    blocks: config.blocks,
     host: input.host,
     ...(port !== undefined ? { port } : {}),
     open: !input.noOpen,

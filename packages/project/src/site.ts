@@ -49,6 +49,9 @@ export interface LoadSiteInput {
   globs: string[]
   registry?: string
   includeGenericBlocks?: boolean
+  /** Whether the project defines blocks. Without blocks, a `:::` directive belongs to the
+   * site's own Markdown pipeline, such as Starlight's asides, so no block finding is reported. */
+  blocks?: boolean
   linkOptions: LinkResolverOptions
   loadSeo(): Promise<{ config?: unknown; path?: string }>
   build?: string
@@ -123,7 +126,7 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   const seo = markdown?.scan.seo
   const origin = resolveOrigin(input.origin, input.site?.origin, site)
   if (!site) {
-    const contentFindings = reportedFindings(markdown?.scan.findings ?? [])
+    const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input)
     return { root, searched, markdown, seo, origin, contentFindings }
   }
 
@@ -133,7 +136,7 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
     dateField: input.site?.dateField,
     now: new Date(),
   })
-  const contentFindings = reportedFindings(markdown?.scan.findings ?? [], sources)
+  const contentFindings = reportedFindings(markdown?.scan.findings ?? [], input, sources)
   const { hostRoutes } = linkOptions
   const findings = attributeToSources(
     checkSite(site, { origin: origin?.url, hostRoutes, sources, seo }),
@@ -216,12 +219,15 @@ export function relativeInside(folder: string, file: string): string | undefined
  * source of truth for links, so the frontmatter link graph reports nothing here. */
 function reportedFindings(
   findings: ContentProjectFinding[],
+  { blocks }: LoadSiteInput,
   sources?: SiteSources,
 ): ContentProjectFinding[] {
   const built = new Set(sources ? [...sources.pages.values()].map(({ file }) => file) : [])
   return findings.filter(
     ({ source, code, file }) =>
-      source !== 'links' && !(OWNED_BY_BUILT_PAGE[code] && built.has(file)),
+      source !== 'links' &&
+      (blocks || source !== 'validation') &&
+      !(OWNED_BY_BUILT_PAGE[code] && built.has(file)),
   )
 }
 

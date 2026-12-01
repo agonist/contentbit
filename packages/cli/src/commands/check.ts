@@ -35,8 +35,6 @@ export interface CheckCommandInput extends LinkOptionValues {
   strictSeo?: boolean
   watch?: boolean
   origin?: string
-  registry?: string
-  noGenericBlocks?: boolean
   seoConfig?: string
   noSeo?: boolean
 }

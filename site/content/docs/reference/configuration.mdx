@@ -49,7 +49,10 @@ configuration file, not the shell's current directory.
 | `site` | `ContentbitSiteConfig` | None | The build folder and public origin that `contentbit check` reads. See [Site fields](#site-fields). |
 
 `validate` needs `content` or explicit globs. `check` and `context` read
-Markdown only from `content`, and read the built pages without it.
+Markdown only from `content`, and read the built pages without it. They check
+blocks only when the config names a `registry` or sets `genericBlocks: true`.
+Otherwise a `:::` directive belongs to the site's own Markdown pipeline, such
+as Starlight's asides.
 
 ## Site fields
 

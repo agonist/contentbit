@@ -90,7 +90,7 @@ ${Array.from({ length: 260 }, (_, index) => `word${index}`).join(' ')}
 `,
   })
 
-  const project = await scanProject({ globs: ['content/*.md'], cwd: dir })
+  const project = await scanProject({ globs: ['content/*.md'], cwd: dir, blocks: true })
   const codes = project.findings.map((finding) => finding.code)
 
   expect(codes).toContain('CB_PROPS_INVALID')
@@ -432,7 +432,12 @@ test('scanProject validates against the registry as it is on disk now', async ()
   await linkContentbitCore(dir)
   const errors = async () =>
     (
-      await scanProject({ globs: ['content/*.md'], cwd: dir, registryPath: 'blocks/registry.mjs' })
+      await scanProject({
+        globs: ['content/*.md'],
+        cwd: dir,
+        registryPath: 'blocks/registry.mjs',
+        blocks: true,
+      })
     ).findings
       .filter((finding) => finding.severity === 'error')
       .map((finding) => finding.code)

@@ -5,6 +5,7 @@ declare module '@contentbit/studio' {
     globs: string[]
     registryPath?: string
     includeGenericBlocks?: boolean
+    blocks?: boolean
     cwd?: string
     host?: string
     port?: number

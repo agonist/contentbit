@@ -11,8 +11,6 @@ export type SiteCommand = 'check' | 'context' | 'studio'
 export interface LoadSiteInput extends LinkOptionValues {
   build?: string
   origin?: string
-  registry?: string
-  noGenericBlocks?: boolean
   seoConfig?: string
   noSeo?: boolean
 }
@@ -51,6 +49,7 @@ export function loadConfiguredSite(
       globs: config.globs,
       registry: config.registry,
       includeGenericBlocks: config.includeGenericBlocks,
+      blocks: config.blocks,
       linkOptions: config.resolveLinkOptions(),
       loadSeo: config.loadSeo,
       build: flags.build,

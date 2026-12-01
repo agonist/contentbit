@@ -107,7 +107,9 @@ contentbit check [folder] [--origin <url>] [--strict] [--json] [--watch]
 `check` reads the build folder you pass, `site.build` from the config, or the
 first of `dist/client`, `dist`, `out`, `build`, and `public` that has an
 `index.html`. When the config lists `content`, it also runs the Markdown
-checks on those files. It needs a build folder, Markdown files, or both.
+checks on those files, and checks their blocks when the config names a
+`registry` or sets `genericBlocks: true`. It needs a build folder, Markdown
+files, or both.
 
 With an SEO config, `check` holds each page to its page type. For a Markdown
 file with a built page, `requiredLinksTo`, `minOutgoingLinks`, and
@@ -126,8 +128,6 @@ Options:
 | `--strict-seo` | Exit 1 when SEO contract warnings are present. |
 | `--json` | Print one `contentbit.site-check.v1` report. |
 | `--watch` | Rerun after a file changes in a scanned content folder or the build folder. Cannot be combined with `--json`. |
-| `--registry <module>` | Load custom block definitions. |
-| `--no-generic-blocks` | Do not load the generic block pack first. |
 | `--seo-config <module>` | Use a non-default SEO config file. |
 | `--no-seo` | Ignore SEO config even when one exists. |
 | Link resolver options | See [Shared link options](#shared-link-options). |

@@ -75,7 +75,7 @@ const MARKDOWN_GROUPS = [
   {
     title: 'Block validation',
     intro:
-      '`validate`, `check`, and Studio report these for the directive blocks of a Markdown file.',
+      '`validate` reports these for the directive blocks of a Markdown file. `check`, `context`, and Studio report them in a project that defines blocks: its config names a `registry` or sets `genericBlocks: true`.',
     codes: {
       CB_UNCLOSED_BLOCK: 'A block is still open at the end of the document.',
       CB_UNMATCHED_CLOSE: 'A closing `:::` fence has no open block.',

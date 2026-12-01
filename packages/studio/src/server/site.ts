@@ -69,6 +69,7 @@ async function readSite(options: StudioOptions): Promise<LoadedSite> {
     globs: options.globs,
     registry: options.registryPath,
     includeGenericBlocks: options.includeGenericBlocks,
+    blocks: options.blocks,
     linkOptions: options.linkOptions ?? {},
     loadSeo: options.loadSeo ?? (async () => ({})),
     build: options.build,

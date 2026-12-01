@@ -21,8 +21,9 @@ contentbit check site/out
 ```
 
 When `contentbit.config.ts` lists `content`, `check` also runs the Markdown
-checks on those files. A site without Markdown needs no `content`, and a site
-without a build gets the Markdown checks alone.
+checks on those files, and checks their blocks when the config names a
+`registry` or sets `genericBlocks: true`. A site without Markdown needs no
+`content`, and a site without a build gets the Markdown checks alone.
 
 ## Set the build folder and the origin
 

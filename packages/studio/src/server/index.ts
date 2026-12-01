@@ -47,6 +47,7 @@ export async function startStudio(options: StartStudioOptions): Promise<StudioSe
     cwd,
     registryPath: options.registryPath,
     includeGenericBlocks: options.includeGenericBlocks,
+    blocks: options.blocks,
     linkOptions: options.linkOptions,
     loadSeo: options.loadSeo,
     agentGuidanceFindings: options.agentGuidanceFindings,

@@ -124,6 +124,8 @@ export interface StudioOptions {
   globs: string[]
   registryPath?: string
   includeGenericBlocks?: boolean
+  /** Whether the project defines blocks, so Studio lists block findings as check does. */
+  blocks?: boolean
   cwd?: string
   linkOptions?: LinkResolverOptions
   /** Called on each read of the site that matches Markdown files, so a refresh shows an edited config. */

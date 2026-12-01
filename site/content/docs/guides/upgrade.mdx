@@ -26,6 +26,9 @@ Then review these differences:
   runs the Markdown checks alone and says so on stderr.
 - `check` takes a build folder as its argument, not content globs. Move the
   globs of a `content:doctor` script into `content` in `contentbit.config.ts`.
+- `check` reads the block registry from the config, and has no `--registry`
+  or `--no-generic-blocks`. It checks blocks only when the config names a
+  `registry` or sets `genericBlocks: true`.
 - `--json` prints a `contentbit.site-check.v1` report. The Markdown findings
   that `doctor --json` printed in `findings` are in `content.findings`, with
   the same fields. The report has no `linkGraph`, `seo`, or `suggestions`
