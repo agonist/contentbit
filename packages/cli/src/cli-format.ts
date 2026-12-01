@@ -1,3 +1,5 @@
+import { relative, sep } from 'node:path'
+
 import type { ContentProjectFinding, Diagnostic, Severity } from '@contentbit/core'
 import { displayPath } from '@contentbit/project'
 
@@ -24,6 +26,24 @@ export function color(text: string, tone: Tone | 'bold'): string {
   if (!colorsEnabled()) return text
   const [open, close] = ANSI[tone]
   return `${open}${text}${close}`
+}
+
+/**
+ * A report as JSON, with every path in the project or its build relative to the project root, in
+ * forward slashes, so it reads the same on any machine.
+ */
+export function reportJson(value: unknown, root: string, build?: string): string {
+  const folders = build === undefined ? [root] : [root, build]
+  const isPath = (text: string) =>
+    folders.some((folder) => text === folder || text.startsWith(`${folder}${sep}`))
+  return JSON.stringify(
+    value,
+    (_key, item: unknown) =>
+      typeof item === 'string' && isPath(item)
+        ? relative(root, item).split(sep).join('/') || '.'
+        : item,
+    2,
+  )
 }
 
 export function section(title: string): string {

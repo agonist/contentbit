@@ -19,12 +19,16 @@ async function project(files: Record<string, string> = {}): Promise<string> {
   return root
 }
 
-async function check(cwd: string, args: string[] = []) {
+function check(cwd: string, args: string[] = []) {
+  return cli(cwd, ['check', ...args])
+}
+
+async function cli(cwd: string, args: string[]) {
   const io = fakeIo()
   const previous = process.cwd()
   process.chdir(cwd)
   try {
-    const code = await run(['check', ...args], io)
+    const code = await run(args, io)
     return { code, out: io.out.join('\n'), err: io.err.join('\n') }
   } finally {
     process.chdir(previous)
@@ -123,6 +127,33 @@ test("--json prints one site check with every built page's path and file and its
     { path: '/fr/blog/first-post/', file: 'fr/blog/first-post/index.html' },
   ])
   expect(result.content).toBeUndefined()
+})
+
+test('check --json and context --json print every path in the project or its build relative to the project root', async () => {
+  const root = await project({
+    'contentbit.config.mjs': `export default { content: 'content/*.md', seo: './seo.mjs' }`,
+    'seo.mjs': `export default { pageTypes: { post: { requiredSections: ['Summary'] } }, pageDefaults: [{ pathPrefix: 'content/', type: 'post' }] }`,
+    'content/bread.md': '---\ntitle: Bread\n---\n\n# Bread\n\nFlour and water.\n',
+  })
+  const elsewhere = await project({ 'dist/index.html': page('https://example.com/') })
+  const build = join(elsewhere, 'dist')
+
+  const checked = (await check(root, [build, '--json'])).out
+  const site = (await cli(root, ['context', '--build', build, '--json'])).out
+
+  expect(JSON.parse(checked).input).toEqual({ kind: 'folder', path: relative(root, build) })
+  expect(JSON.parse(checked).content.findings).toContainEqual(
+    expect.objectContaining({
+      code: 'CB_SEO_SECTION_MISSING',
+      file: 'content/bread.md',
+      pageId: 'content/bread.md',
+    }),
+  )
+  expect(JSON.parse(site).build).toBe(relative(root, build))
+  for (const out of [checked, site]) {
+    expect(out).not.toContain(root)
+    expect(out).not.toContain(elsewhere)
+  }
 })
 
 test('the report names the build, its page count and where the origin came from', async () => {

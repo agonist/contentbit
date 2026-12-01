@@ -1,5 +1,5 @@
 import { watch, type FSWatcher } from 'node:fs'
-import { dirname, relative, resolve, sep } from 'node:path'
+import { dirname, resolve, sep } from 'node:path'
 
 import {
   elementParts,
@@ -21,6 +21,7 @@ import {
   displayPath,
   formatFinding,
   formatRows,
+  reportJson,
   section,
   severityLabel,
 } from '../cli-format.js'
@@ -93,7 +94,7 @@ async function checkOnce(
   }
 
   const check = await siteCheck(loaded, skillDriftFindings)
-  io.stdout(input.json ? JSON.stringify(relativeToRoot(check, root), null, 2) : formatCheck(check))
+  io.stdout(input.json ? reportJson(check, root, site?.root) : formatCheck(check))
   if (!site) {
     io.stderr(
       `check: no build folder was found, so only the Markdown checks ran. Build the site first with ${await buildCommand(root)}, or pass its folder: contentbit check <folder>`,
@@ -201,34 +202,6 @@ function contentFolders(files: string[]): string[] {
     shared.push(part)
   }
   return [shared.join(sep) || sep]
-}
-
-/** The report with every path relative to the project root, so it reads the same on any machine. */
-function relativeToRoot(check: SiteCheck, root: string): SiteCheck {
-  const path = (file: string) => relative(root, file).split(sep).join('/') || '.'
-  const { input, pages, findings, content, staleSources } = check
-  return {
-    ...check,
-    input:
-      input.kind === 'folder'
-        ? { ...input, path: path(input.path) }
-        : input.kind === 'none'
-          ? { ...input, searched: input.searched.map(path) }
-          : input,
-    pages: pages.map((page) => (page.source ? { ...page, source: path(page.source) } : page)),
-    findings: findings.map((finding) =>
-      finding.origin.kind === 'source'
-        ? { ...finding, origin: { ...finding.origin, file: path(finding.origin.file) } }
-        : finding,
-    ),
-    ...(content && {
-      content: {
-        ...content,
-        findings: content.findings.map((finding) => ({ ...finding, file: path(finding.file) })),
-      },
-    }),
-    ...(staleSources && { staleSources: staleSources.map(path) }),
-  }
 }
 
 function formatCheck(check: SiteCheck): string {
