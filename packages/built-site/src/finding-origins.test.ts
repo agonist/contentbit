@@ -10,9 +10,8 @@ import {
   type BuiltPage,
   type BuiltSite,
   type Landmark,
-  type PagePath,
   type RenderedPageFacts,
-  type SourceDocument,
+  type SiteSources,
 } from './index.js'
 
 function builtPage(path: string, facts: Partial<RenderedPageFacts> = {}): BuiltPage {
@@ -49,8 +48,8 @@ const link = (href: string, landmark?: Landmark, selector = 'a') => ({
   ...(landmark && { landmark }),
 })
 
-function sources(documents: Record<string, string>): Map<PagePath, SourceDocument> {
-  return new Map(
+function sources(documents: Record<string, string>): SiteSources {
+  const pages = new Map(
     Object.entries(documents).map(([path, text]) => [
       pagePath(path),
       {
@@ -63,6 +62,7 @@ function sources(documents: Record<string, string>): Map<PagePath, SourceDocumen
       },
     ]),
   )
+  return { pages, unbuilt: [], unpublished: new Set(), stale: new Set() }
 }
 
 const origins = (site: BuiltSite, documents: Record<string, string>) =>
@@ -279,7 +279,7 @@ test('a finding without an element never becomes a template finding', () => {
       `The sitemap lists ${page}, which is not built.`,
     )
 
-  expect(locateFindings([sitemap('/x/'), sitemap('/y/')], new Map())).toEqual([
+  expect(locateFindings([sitemap('/x/'), sitemap('/y/')], sources({}))).toEqual([
     sitemap('/x/'),
     sitemap('/y/'),
   ])
@@ -358,9 +358,9 @@ test('a title the layout renders in place of each document title is one template
   ])
   const titled = (title: string) => `---\ntitle: ${title}\n---\n\nText.\n`
   const documents = sources({ '/a/': titled('A'), '/b/': titled('B'), '/c/': titled('C') })
-  const joined = siteSources(site, [...documents.values()], { now: new Date() })
+  const joined = siteSources(site, [...documents.pages.values()], { now: new Date() })
 
-  expect(places(locateFindings(checkSite(site, { sources: joined }), joined.pages))).toEqual([
+  expect(places(locateFindings(checkSite(site, { sources: joined }), joined))).toEqual([
     'CB_PAGE_TITLE_DUPLICATE title at /',
     'CB_PAGE_TITLE_MISMATCH title on /a/ /b/',
     'CB_PAGE_TITLE_MISMATCH title at /site/content/c.md:2',

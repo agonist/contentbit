@@ -126,8 +126,8 @@ silent on that file. A Markdown file with no built page keeps them.
 - No build folder was found. Only the Markdown checks ran, and the notice names
   the build command when `package.json` shows Astro, Next.js, or Eleventy.
 - Markdown files changed after the build. The notice gives their number and
-  asks you to rebuild. Their findings against the built pages become warnings,
-  since a rebuild may clear them.
+  asks you to rebuild. Every built-page finding at those files or on their
+  pages becomes a warning, since a rebuild may clear it. Drafts don't count.
 
 ## Watch while editing
 

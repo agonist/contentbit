@@ -244,8 +244,6 @@ test('a layout link is one template finding, and the same link in each document 
   const pages = ['a', 'b', 'c']
   const root = await project({
     'contentbit.config.mjs': `export default { content: 'content/*.md', links: { routes: { content: '/{path}/' } } }`,
-    'dist/index.html':
-      '<title>Home</title><meta name="description" content="Home."><link rel="canonical" href="https://example.com/"><h1>Home</h1>',
     ...Object.fromEntries(
       pages.flatMap((name) => [
         [
@@ -258,6 +256,8 @@ test('a layout link is one template finding, and the same link in each document 
         ],
       ]),
     ),
+    'dist/index.html':
+      '<title>Home</title><meta name="description" content="Home."><link rel="canonical" href="https://example.com/"><h1>Home</h1>',
   })
 
   const { out } = await check(root)
@@ -335,8 +335,8 @@ test('a Markdown file newer than the build gives a notice, and its source findin
   const age = (seconds: number, ...files: string[]) =>
     Promise.all(files.map((file) => utimes(join(root, file), seconds, seconds)))
   await age(1_000, 'dist/index.html', 'dist/blog/post/index.html')
-  await age(500, 'content/blog/post.md', 'content/blog/draft.md', 'content/blog/later.md')
-  await age(2_000, 'content/blog/new.md')
+  await age(500, 'content/blog/post.md', 'content/blog/later.md')
+  await age(2_000, 'content/blog/new.md', 'content/blog/draft.md')
 
   const { code, out, err } = await check(root, ['--json'])
   expect(code).toBe(0)

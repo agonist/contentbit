@@ -140,7 +140,7 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   const { hostRoutes } = linkOptions
   const findings = locateFindings(
     checkSite(site, { origin: origin?.url, hostRoutes, sources, seo }),
-    sources.pages,
+    sources,
   )
   return {
     root,

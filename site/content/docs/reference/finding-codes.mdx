@@ -20,9 +20,8 @@ from the codes in contentbit's source.
 `check --strict-seo` also exits 1 on the warnings of an SEO page type:
 `CB_PAGE_LINK_REQUIRED`, `CB_PAGE_OUTGOING_LINKS_MIN`, `CB_PAGE_INCOMING_LINKS_MIN`, and the `CB_SEO_` warnings.
 
-When a Markdown document changed after the build, `check` reports
-`CB_SITE_SOURCE_NOT_BUILT` for that document as a warning, since a rebuild
-may clear it.
+When a Markdown document changed after the build, every built-page finding at
+that document or on its page is a warning, since a rebuild may clear it.
 
 ## Built-page findings
 

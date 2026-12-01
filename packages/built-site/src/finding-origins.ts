@@ -8,7 +8,7 @@ import {
   type SiteFindingOrigin,
 } from './findings.js'
 import { LAYOUT_LANDMARKS, type PagePath } from './model.js'
-import type { SourceDocument } from './sources.js'
+import type { SiteSources, SourceDocument } from './sources.js'
 
 type Fact = 'title' | 'description'
 
@@ -54,6 +54,8 @@ const GROUPED_BY_TARGET = new Set<SiteFindingCode>([
 ])
 
 const VALUE_EDGE = /[\s"'`()<>[\]{},]/
+const CHANGED_AFTER_BUILD =
+  ' The document changed after the build, so rebuild the site and check again.'
 
 type TemplateMember = SiteFinding & { origin: { kind: 'page' }; element: FindingElement }
 
@@ -61,19 +63,18 @@ type TemplateMember = SiteFinding & { origin: { kind: 'page' }; element: Finding
  * Gives each page finding the place to fix it. Page findings that no source document writes
  * group first: those that one element gives on two or more pages become one template finding,
  * and so does a mismatch whose rendered value the layout repeats. A finding left that its
- * source document writes then points at that line, and the rest stay on their page. A source document writes only what Markdown can render: a link or image in
- * the page content, a heading, or a frontmatter fact. A finding with no element never groups.
+ * source document writes then points at that line, and the rest stay on their page. A source
+ * document writes only what Markdown can render: a link or image in the page content, a
+ * heading, or a frontmatter fact. A finding with no element never groups. A finding at a
+ * document changed after the build, or on its page, is a warning, since a rebuild may clear it.
  */
-export function locateFindings(
-  findings: SiteFinding[],
-  sources: ReadonlyMap<PagePath, SourceDocument>,
-): SiteFinding[] {
+export function locateFindings(findings: SiteFinding[], sources: SiteSources): SiteFinding[] {
   const written = new Map<SiteFinding, SiteFindingOrigin>()
   const groups = new Map<string, TemplateMember[]>()
   for (const finding of findings) {
     if (finding.origin.kind !== 'page') continue
     const { page } = finding.origin
-    const source = sources.get(page)
+    const source = sources.pages.get(page)
     const location = source && sourceLocation(finding, source)
     if (source && location) {
       written.set(finding, { kind: 'source', file: source.file, ...location, page })
@@ -100,15 +101,24 @@ export function locateFindings(
       if (duplicate) explained.add(`${duplicate} ${member.origin.page} ${member.target}`)
     }
   }
+  const staleFiles = new Set([...sources.stale].map(({ file }) => file))
+  const isStale = (origin: SiteFindingOrigin) =>
+    origin.kind === 'source'
+      ? staleFiles.has(origin.file)
+      : origin.kind === 'page' && staleFiles.has(sources.pages.get(origin.page)?.file ?? '')
   return findings.flatMap((finding) => {
     const template = templates.get(finding)
     if (template) return template
     if (grouped.has(finding)) return []
     const { code, origin, target } = finding
     if (origin.kind !== 'template' && explained.has(`${code} ${origin.page} ${target}`)) return []
-    const source = written.get(finding)
-    return source ? { ...finding, origin: source } : finding
+    const located = { ...finding, origin: written.get(finding) ?? origin }
+    return isStale(located.origin) ? rebuildFirst(located) : located
   })
+}
+
+function rebuildFirst(finding: SiteFinding): SiteFinding {
+  return { ...finding, severity: 'warning', message: `${finding.message}${CHANGED_AFTER_BUILD}` }
 }
 
 function sourceLocation(
