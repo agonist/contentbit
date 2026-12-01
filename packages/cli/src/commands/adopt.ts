@@ -317,7 +317,7 @@ function inferContracts(files: ContentProjectFileScan[], pageTypes: string[]): C
       sectionSets.length === 0
         ? []
         : [...sectionSets[0]]
-            .filter((section) => sectionSets.every((set) => set.has(section)))
+            .filter((heading) => sectionSets.every((set) => set.has(heading)))
             .toSorted()
     return { type, files: members.length, requiredFrontmatter, requiredSections }
   })
@@ -351,13 +351,13 @@ function stringValue(value: unknown): string | undefined {
 
 function contentbitConfigProposal(
   globs: string[],
-  resolve: LinkResolveMode,
+  linkResolve: LinkResolveMode,
   pageRoutes: PageRoutesReport,
   build: string | undefined,
 ): string {
   return configFile([
     ...contentConfig(globs),
-    ...linksConfig({ resolve, ...pageRoutes }),
+    ...linksConfig({ resolve: linkResolve, ...pageRoutes }),
     ...(build === undefined ? [] : siteBuildConfig(build)),
   ])
 }

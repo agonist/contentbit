@@ -1,5 +1,5 @@
 import { watch, type FSWatcher } from 'node:fs'
-import { dirname, resolve, sep } from 'node:path'
+import { dirname, resolve as resolvePath, sep } from 'node:path'
 
 import {
   elementParts,
@@ -64,7 +64,7 @@ export async function checkCommand(input: CheckCommandInput, io: Io): Promise<nu
   if (input.watch && input.json) {
     throw new CliError(2, 'check: --watch cannot be combined with --json.')
   }
-  const target = input.target === undefined ? undefined : resolve(input.target)
+  const target = input.target === undefined ? undefined : resolvePath(input.target)
   const settings: CheckSettings = {
     startDir: await configStart(target),
     target,

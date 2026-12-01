@@ -302,8 +302,10 @@ function formatSiteContext(context: SiteContext, markdownFiles: number): string 
       `${plural(keywords.length, 'primary keyword')}, ${competing.length} declared by more than one page:`,
       '',
     )
-    for (const { keyword, locale, pages } of competing) {
-      lines.push(`- ${keyword}${locale === undefined ? '' : ` (${locale})`}: ${pages.join(', ')}`)
+    for (const { keyword, locale, pages: declaredBy } of competing) {
+      lines.push(
+        `- ${keyword}${locale === undefined ? '' : ` (${locale})`}: ${declaredBy.join(', ')}`,
+      )
     }
   }
 

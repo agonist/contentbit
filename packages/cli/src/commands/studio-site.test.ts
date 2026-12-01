@@ -12,11 +12,11 @@ const servers = vi.hoisted((): StudioServer[] => [])
 
 // The real Studio, except that `closed` settles at once, so `run` returns while it serves.
 vi.mock('@contentbit/studio', async (importOriginal) => {
-  const studio = await importOriginal<typeof import('@contentbit/studio')>()
+  const actual = await importOriginal<typeof import('@contentbit/studio')>()
   return {
-    ...studio,
-    startStudio: async (options: Parameters<typeof studio.startStudio>[0]) => {
-      const server = await studio.startStudio(options)
+    ...actual,
+    startStudio: async (options: Parameters<typeof actual.startStudio>[0]) => {
+      const server = await actual.startStudio(options)
       servers.push(server)
       return { ...server, closed: Promise.resolve() }
     },

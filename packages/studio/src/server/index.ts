@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import type { ServerResponse } from 'node:http'
 import { createRequire } from 'node:module'
 import { createServer as createNetServer, type AddressInfo } from 'node:net'
-import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer, type Connect, type Plugin, type ViteDevServer } from 'vite'
 import type { BlockComponent } from '@contentbit/react'
@@ -131,7 +131,7 @@ function componentCandidates(options: {
   if (options.registryPath) {
     const registryPath = isAbsolute(options.registryPath)
       ? options.registryPath
-      : resolve(options.cwd, options.registryPath)
+      : resolvePath(options.cwd, options.registryPath)
     dirs.add(dirname(registryPath))
   }
   dirs.add(join(options.cwd, 'blocks'))

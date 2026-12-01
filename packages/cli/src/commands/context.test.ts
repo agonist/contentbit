@@ -494,9 +494,9 @@ test('an invalid SEO config heads the page and site contexts, and names itself w
     '- contentbit.seo.config.ts: pageDefaults: Invalid input: expected array, received object',
   ].join('\n')
 
-  const page = await context(root, ['/blog/sourdough/'])
-  expect(page.code).toBe(0)
-  expect(page.out.startsWith(`# Page context: /blog/sourdough/\n\n${notice}\n`)).toBe(true)
+  const forPage = await context(root, ['/blog/sourdough/'])
+  expect(forPage.code).toBe(0)
+  expect(forPage.out.startsWith(`# Page context: /blog/sourdough/\n\n${notice}\n`)).toBe(true)
   const site = await context(root)
   expect(site.out.startsWith(`# Site context\n\n${notice}\n`)).toBe(true)
 

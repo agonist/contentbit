@@ -573,11 +573,11 @@ test('the most common canonical origin is inferred, and none without an absolute
     source: 'canonicals',
   })
 
-  const relative = await project({ 'dist/index.html': page('/') })
-  const { code, out } = await check(relative, ['--json'])
+  const noCanonicals = await project({ 'dist/index.html': page('/') })
+  const { code, out } = await check(noCanonicals, ['--json'])
   expect(code).toBe(0)
   expect(JSON.parse(out).origin).toBeUndefined()
-  expect((await check(relative)).out).toMatch(/Origin\s+unknown/)
+  expect((await check(noCanonicals)).out).toMatch(/Origin\s+unknown/)
 })
 
 test('an --origin that is not an absolute http or https URL is an input error', async () => {
@@ -824,7 +824,7 @@ test("block findings come only from a project that defines blocks, so another to
       'blocks.mjs': 'export default []\n',
     })
     const { code, out } = await check(root, ['--json'])
-    return [code, JSON.parse(out).content.findings.map(({ code }: { code: string }) => code)]
+    return [code, JSON.parse(out).content.findings.map((finding: { code: string }) => finding.code)]
   }
 
   expect(await codes('')).toEqual([0, []])
@@ -1015,7 +1015,9 @@ test('check.severity gives a code another severity or turns it off, and the repo
   const after = JSON.parse((await check(root, ['--json'])).out)
   expect(after.summary).toEqual({ pages: 6, errors: 3, warnings: 0, ignored: 1 })
   expect(
-    after.findings.find(({ code }: { code: string }) => code === 'CB_PAGE_DESCRIPTION_MISSING'),
+    after.findings.find(
+      (finding: { code: string }) => finding.code === 'CB_PAGE_DESCRIPTION_MISSING',
+    ),
   ).toMatchObject({ severity: 'error' })
 })
 

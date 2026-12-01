@@ -423,11 +423,11 @@ async function files(dir: string): Promise<Map<string, string>> {
  * such as `init | head -4`. Returns the files the copy holds then, and how many lines init printed.
  */
 async function initDyingAfter(
-  project: string,
+  source: string,
   line?: number,
 ): Promise<{ files: Map<string, string>; lines: number }> {
   const dir = await mkdtemp(join(tmpdir(), 'cb-init-dies-'))
-  await cp(project, dir, { recursive: true })
+  await cp(source, dir, { recursive: true })
   const runJs = pathToFileURL(fileURLToPath(new URL('../../dist/run.js', import.meta.url))).href
   const script = `import { run } from ${JSON.stringify(runJs)}
 let lines = 0
@@ -448,12 +448,12 @@ test('init leaves every file it writes whole when it dies after any line it prin
   if (!existsSync(fileURLToPath(new URL('../../dist/run.js', import.meta.url)))) {
     execFileSync('pnpm', ['build'], { cwd: fileURLToPath(new URL('../..', import.meta.url)) })
   }
-  const project = await mkdtemp(join(tmpdir(), 'cb-init-monorepo-'))
+  const monorepo = await mkdtemp(join(tmpdir(), 'cb-init-monorepo-'))
   const write = async (path: string, content: string) => {
-    await mkdir(dirname(join(project, path)), { recursive: true })
-    await writeFile(join(project, path), content, 'utf8')
+    await mkdir(dirname(join(monorepo, path)), { recursive: true })
+    await writeFile(join(monorepo, path), content, 'utf8')
   }
-  await mkdir(join(project, '.git'))
+  await mkdir(join(monorepo, '.git'))
   await write('package.json', '{ "private": true, "workspaces": ["apps/*"] }\n')
   await write('CLAUDE.md', '# Monorepo\n')
   await write('apps/web/package.json', '{ "name": "web", "scripts": { "build": "astro build" } }\n')
@@ -464,13 +464,13 @@ test('init leaves every file it writes whole when it dies after any line it prin
     '<main><h1>Home</h1><a href="/blog/first/">First</a></main>',
   )
   await write('apps/web/dist/blog/first/index.html', '<main><h1>First</h1></main>')
-  const before = await files(project)
-  const { files: after, lines } = await initDyingAfter(project)
+  const before = await files(monorepo)
+  const { files: after, lines } = await initDyingAfter(monorepo)
   expect(after.get('apps/web/package.json')).toContain('content:check')
   expect(lines).toBeGreaterThan(10)
 
   for (let line = 1; line <= lines; line++) {
-    const left = (await initDyingAfter(project, line)).files
+    const left = (await initDyingAfter(monorepo, line)).files
     const broken = [...left]
       .filter(([path, content]) => content !== before.get(path) && content !== after.get(path))
       .map(([path, content]) => `after line ${line}: ${path} holds ${JSON.stringify(content)}`)

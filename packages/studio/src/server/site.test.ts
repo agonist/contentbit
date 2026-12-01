@@ -120,7 +120,7 @@ test('scanSite counts findings only on built pages and lists the ones on no buil
   if (site.kind !== 'built') throw new Error(`expected a build, got ${site.kind}`)
 
   const built = new Set<string>(site.context.pages.map(({ path }) => path))
-  expect(Object.keys(site.findingCountsByPage).filter((page) => !built.has(page))).toEqual([])
+  expect(Object.keys(site.findingCountsByPage).filter((path) => !built.has(path))).toEqual([])
   expect(
     site.unbuiltFindings.map(({ code, origin }) => [
       code,
