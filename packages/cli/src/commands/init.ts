@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -9,14 +8,15 @@ import type { Io } from '../run.js'
 import { loadRegistry, resolveContentFiles } from '../content-project.js'
 import { linksConfig, siteBuildConfig } from './adopt-routes.js'
 import { installAgentIntegration } from './agents.js'
-import {
-  writeGithubWorkflow,
-  WORKFLOW_PATH,
-  type PackageJson,
-  type PackageManager,
-} from './init-ci.js'
+import { writeGithubWorkflow } from './init-ci.js'
 import { setUpSite, type SiteSetup } from './init-site.js'
 import { detectTarget, TARGET_ADAPTERS, TARGETS, type Md, type Target } from './init-targets.js'
+import {
+  addCommand,
+  detectPackageManager,
+  packageManagerSetup,
+  runInstall,
+} from './package-manager.js'
 
 const REGISTRY_TEMPLATE = `// Custom block definitions for this project. The CLI and your app share
 // this module — Node 22.18+ imports TypeScript directly:
@@ -182,43 +182,11 @@ export default defineSeoConfig({
 })
 `
 
-function detectPackageManager(cwd: string): PackageManager {
-  // The project's lockfile outranks however the CLI itself was launched.
-  const locks: Array<[string, PackageManager]> = [
-    ['pnpm-lock.yaml', 'pnpm'],
-    ['yarn.lock', 'yarn'],
-    ['bun.lock', 'bun'],
-    ['bun.lockb', 'bun'],
-    ['package-lock.json', 'npm'],
-  ]
-  for (const [file, pm] of locks) {
-    if (existsSync(join(cwd, file))) return pm
-  }
-  const agent = process.env.npm_config_user_agent ?? ''
-  for (const pm of ['pnpm', 'yarn', 'bun'] as const) {
-    if (agent.startsWith(pm)) return pm
-  }
-  return 'npm'
-}
-
-function installArgs(pm: string, dev: boolean, pkgs: string[]): string[] {
-  const add = pm === 'npm' ? 'install' : 'add'
-  return dev ? [add, '-D', ...pkgs] : [add, ...pkgs]
-}
-
 function dlxCommand(pm: string): [string, string[]] {
   if (pm === 'pnpm') return ['pnpm', ['dlx']]
   if (pm === 'yarn') return ['yarn', ['dlx']]
   if (pm === 'bun') return ['bunx', []]
   return ['npx', ['--yes']]
-}
-
-function runInstall(pm: string, args: string[], cwd: string): Promise<number> {
-  return new Promise((resolve) => {
-    const child = spawn(pm, args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' })
-    child.on('close', (code) => resolve(code ?? 1))
-    child.on('error', () => resolve(1))
-  })
 }
 
 /** Wire the @contentbit shadcn registry and install a styled pack. Returns true on success. */
@@ -278,7 +246,7 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
   const cwd = input.cwd ?? process.cwd()
 
   // A project to init into is required.
-  let pkg: PackageJson & {
+  let pkg: {
     scripts?: Record<string, string>
     dependencies?: Record<string, string>
     devDependencies?: Record<string, string>
@@ -357,11 +325,11 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
   } else {
     const pm = detectPackageManager(cwd)
     io.stdout(`installing with ${pm}: ${runtime.join(' ')}`)
-    if ((await runInstall(pm, installArgs(pm, false, runtime), cwd)) !== 0) {
+    if ((await runInstall(pm, addCommand(pm, runtime, false), cwd)) !== 0) {
       io.stderr('install failed')
       return 1
     }
-    if ((await runInstall(pm, installArgs(pm, true, dev), cwd)) !== 0) {
+    if ((await runInstall(pm, addCommand(pm, dev, true), cwd)) !== 0) {
       io.stderr('install failed')
       return 1
     }
@@ -455,8 +423,9 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
   const pm = detectPackageManager(cwd)
   const hasBuildScript = Boolean(fresh.scripts.build)
   const workflow =
-    input.ci === 'github' &&
-    (await writeGithubWorkflow(cwd, { pm, packageJson: pkg, hasBuildScript }, io))
+    input.ci === 'github'
+      ? await writeGithubWorkflow(cwd, { pm: packageManagerSetup(cwd), hasBuildScript }, io)
+      : undefined
 
   const routed = !newConfig || (site.proposal?.routes.length ?? 0) > 0
   const siteRendersMarkdown = (site.proposal?.attached ?? 0) > 0
@@ -478,7 +447,7 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
     [
       `Check the built pages and the Markdown: ${pm} run content:check`,
       workflow
-        ? `${WORKFLOW_PATH} runs it in CI after the build, on every push and pull request.`
+        ? `${workflow.path} runs it in CI after the build, on pushes to ${workflow.branch} and on pull requests.`
         : input.ci
           ? "In CI, run it after the site's build, as the steps above do."
           : "In CI, run it after the site's build. contentbit init --ci github writes a GitHub Actions workflow for it.",

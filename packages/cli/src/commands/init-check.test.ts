@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -10,11 +11,15 @@ import { fakeIo } from '../run.test'
 async function project(pkg: object, files: Record<string, string> = {}): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'cb-init-check-'))
   await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'site', ...pkg }), 'utf8')
+  await writeFiles(dir, files)
+  return dir
+}
+
+async function writeFiles(dir: string, files: Record<string, string>): Promise<void> {
   for (const [name, content] of Object.entries(files)) {
     await mkdir(dirname(join(dir, name)), { recursive: true })
     await writeFile(join(dir, name), content, 'utf8')
   }
-  return dir
 }
 
 async function init(dir: string, args: string[] = []) {
@@ -269,7 +274,7 @@ test('--ci github writes a workflow that installs, builds the site and runs chec
   expect(code).toBe(0)
   expect(out).toContain('created: .github/workflows/contentbit.yml')
   expect(out).toContain(
-    '.github/workflows/contentbit.yml runs it in CI after the build, on every push and pull request.',
+    '.github/workflows/contentbit.yml runs it in CI after the build, on pushes to main and on pull requests.',
   )
   await expect(readFile(join(dir, '.github/workflows/contentbit.yml'), 'utf8')).resolves
     .toBe(`name: contentbit
@@ -295,7 +300,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build the site
         run: pnpm run build
-      - name: Check the built pages and the Markdown
+      - name: Check the built pages
         run: pnpm run content:check
 `)
 })
@@ -328,6 +333,38 @@ test.each([
   const workflow = await readFile(join(dir, '.github/workflows/contentbit.yml'), 'utf8')
   for (const line of lines) expect(workflow).toContain(line)
   expect(workflow).not.toContain('pnpm')
+  expect(workflow).not.toContain('corepack')
+})
+
+test('--ci github enables corepack for Yarn 2 and later, and installs with --immutable', async () => {
+  const dir = await project(
+    { packageManager: 'yarn@4.9.1', scripts: { build: 'astro build' } },
+    { 'yarn.lock': '__metadata:\n' },
+  )
+
+  await init(dir, ['--ci', 'github'])
+
+  const workflow = await readFile(join(dir, '.github/workflows/contentbit.yml'), 'utf8')
+  expect(workflow).toContain(`      - uses: actions/checkout@v7
+      - run: corepack enable
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: yarn
+      - run: yarn install --immutable`)
+})
+
+test('--ci github without a lockfile installs without one and turns the cache off', async () => {
+  const dir = await project({ packageManager: 'npm@11.0.0', scripts: { build: 'astro build' } })
+
+  await init(dir, ['--ci', 'github'])
+
+  const workflow = await readFile(join(dir, '.github/workflows/contentbit.yml'), 'utf8')
+  expect(workflow).toContain(`      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install`)
 })
 
 test('--ci github pins the local pnpm major when package.json names no packageManager', async () => {
@@ -391,51 +428,77 @@ test('--ci github never overwrites a workflow, and prints its steps instead', as
   expect(out).toContain("In CI, run it after the site's build, as the steps above do.")
 })
 
-async function repoFolder(pkg: object, files: Record<string, string> = {}) {
+test('--ci github runs on the branch origin/HEAD names', async () => {
+  const dir = await project({ scripts: { build: 'astro build' } }, { 'package-lock.json': '' })
+  execFileSync('git', ['init', '--quiet', '-b', 'work'], { cwd: dir })
+  execFileSync('git', ['symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk'], {
+    cwd: dir,
+  })
+
+  const { out } = await init(dir, ['--ci', 'github'])
+
+  const workflow = await readFile(join(dir, '.github/workflows/contentbit.yml'), 'utf8')
+  expect(workflow).toContain('  push:\n    branches: [trunk]\n')
+  expect(out).toContain('on pushes to trunk and on pull requests')
+})
+
+async function workspace(root: object, app: object, files: Record<string, string> = {}) {
   const repo = await mkdtemp(join(tmpdir(), 'cb-init-repo-'))
   await mkdir(join(repo, '.git'))
+  await writeFile(join(repo, 'package.json'), JSON.stringify({ name: 'repo', ...root }), 'utf8')
   const dir = join(repo, 'apps/web')
   await mkdir(dir, { recursive: true })
-  await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'web', ...pkg }), 'utf8')
-  for (const [name, content] of Object.entries(files)) await writeFile(join(dir, name), content)
+  await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'web', ...app }), 'utf8')
+  await writeFiles(repo, files)
   return { repo, dir }
 }
 
-test('--ci github prints the steps in a folder below the repository root', async () => {
-  const { repo, dir } = await repoFolder({})
+test('in a workspace folder, init takes the package manager from the lockfile at the root', async () => {
+  const { repo, dir } = await workspace(
+    { packageManager: 'pnpm@9.15.0' },
+    { scripts: { build: 'next build' } },
+    { 'pnpm-lock.yaml': '', 'pnpm-workspace.yaml': 'packages:\n  - apps/*\n' },
+  )
 
   const { out } = await init(dir, ['--ci', 'github'])
 
+  expect(out).toContain('created: ../../.github/workflows/contentbit.yml, which runs in apps/web')
+  expect(out).toContain('Build the site: pnpm run build')
+  const workflow = await readFile(join(repo, '.github/workflows/contentbit.yml'), 'utf8')
+  expect(workflow).toContain(`    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile`)
   expect(existsSync(join(dir, '.github'))).toBe(false)
-  expect(existsSync(join(repo, '.github'))).toBe(false)
-  expect(out).toContain(
-    'GitHub reads workflows only at the repository root. Add these steps to a job there, with working-directory: apps/web',
-  )
-  expect(out).toContain('  - uses: actions/checkout@v7')
-  // With no lockfile in the folder, the lockfile setup-node caches from is the repository's.
-  expect(out).not.toContain('cache-dependency-path')
 })
 
-test('--ci github points the printed steps at the lockfile in a folder below the repository root', async () => {
-  const { dir } = await repoFolder({}, { 'package-lock.json': '' })
-
-  const { out } = await init(dir, ['--ci', 'github'])
-
-  expect(out).toContain(
-    '      cache: npm\n      cache-dependency-path: apps/web/package-lock.json\n',
+test('--ci github points setup-node at a lockfile and pnpm/action-setup at a pin below the repository root', async () => {
+  const { repo, dir } = await workspace(
+    {},
+    { packageManager: 'pnpm@11.5.0' },
+    {
+      'apps/web/pnpm-lock.yaml': '',
+    },
   )
-})
 
-test('--ci github points pnpm/action-setup at the package.json that pins pnpm below the repository root', async () => {
-  const { dir } = await repoFolder({ packageManager: 'pnpm@11.5.0' }, { 'pnpm-lock.yaml': '' })
+  await init(dir, ['--ci', 'github'])
 
-  const { out } = await init(dir, ['--ci', 'github'])
-
-  expect(out).toContain(`  - uses: pnpm/action-setup@v6
-    with:
-      package_json_file: apps/web/package.json
-  - uses: actions/setup-node@v7`)
-  expect(out).toContain('      cache-dependency-path: apps/web/pnpm-lock.yaml\n')
+  const workflow = await readFile(join(repo, '.github/workflows/contentbit.yml'), 'utf8')
+  expect(workflow).toContain(`      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: apps/web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml`)
 })
 
 test('init rejects an unknown CI provider', async () => {
