@@ -110,6 +110,21 @@ test('an alternate to no built page is reported; one on another origin is not', 
   ])
 })
 
+test('an hreflang finding names the alternate links, and the alternate it is about', () => {
+  const site = builtSite([
+    builtPage('/', alternates({ en: '/', fr: '/fr/', de: '/de/' })),
+    builtPage('/fr/', alternates({ fr: '/fr/' })),
+  ])
+
+  expect(
+    checkSite(site, { origin: ORIGIN }).map(({ code, element, target }) => [code, element, target]),
+  ).toEqual([
+    ['CB_SITE_HREFLANG_NOT_RECIPROCAL', 'link[rel=alternate]', '/fr/'],
+    ['CB_SITE_HREFLANG_NOT_RECIPROCAL', 'link[rel=alternate]', '/de/'],
+    ['CB_SITE_HREFLANG_X_DEFAULT_MISSING', 'link[rel=alternate]', undefined],
+  ])
+})
+
 test('a page with two or more alternates and no x-default is reported; one alternate needs none', () => {
   const site = builtSite([
     builtPage('/', alternates({ en: '/', fr: '/fr/' })),

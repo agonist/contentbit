@@ -98,6 +98,7 @@ export type FixedSubject =
   | 'title'
   | 'meta[name=description]'
   | 'link[rel=canonical]'
+  | 'link[rel=alternate]'
   | 'h1'
   | 'script[type=application/ld+json]'
 
@@ -110,6 +111,7 @@ const FIXED_SUBJECTS: ReadonlySet<string> = new Set<FixedSubject>([
   'title',
   'meta[name=description]',
   'link[rel=canonical]',
+  'link[rel=alternate]',
   'h1',
   'script[type=application/ld+json]',
 ])
