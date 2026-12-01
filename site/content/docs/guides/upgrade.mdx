@@ -8,6 +8,10 @@ Contentbit 2.0 checks the pages your build wrote. `contentbit check` replaces
 `brief`. Each removed command exits 2 and names its replacement. Both
 commands read a build folder. Checking a running server comes later.
 
+Move every contentbit package to 2.0 at once. `@contentbit/react`,
+`@contentbit/astro` and `@contentbit/blocks` have no changes of their own, but
+the packages share one version and must match.
+
 ## Replace doctor with check
 
 Change each script and CI step:
@@ -23,7 +27,8 @@ Change each script and CI step:
 Then review these differences:
 
 - Build the site before `check` runs, in CI too. Without a build folder, it
-  runs the Markdown checks alone and says so on stderr.
+  runs the Markdown checks alone and says so on stderr. A folder that
+  `site.build` names must exist and hold an HTML page, or `check` exits 2.
 - `check` takes a build folder as its argument, not content globs. Move the
   globs of a `content:doctor` script into `content` in `contentbit.config.ts`.
 - `check` reads the block registry from the config, and has no `--registry`
@@ -114,3 +119,14 @@ option of `check` and `studio`.
 - `links.routes` and `links.hostRoutes` attach Markdown files to their built
   pages and list the paths the host serves. See
   [Page routes](/docs/reference/configuration#page-routes).
+- Run `contentbit init` again after the build. It keeps your config and prints
+  the `site.build` and `links.routes` it lacks, for you to add.
+
+## Set up
+
+`contentbit init` sets up the check alone: the config, the `content:check` and
+`content:context` scripts, and the agent guidance. It installs only
+`contentbit`. Pass `--blocks` for what 1.x set up by default: the block
+registry, the renderer, Studio, the block guide and the example content.
+`--target`, `--md`, `--no-page` and `--no-styled` need `--blocks`. Studio is a
+separate package: install `@contentbit/studio` to run `contentbit studio`.

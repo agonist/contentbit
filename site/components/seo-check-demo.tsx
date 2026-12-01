@@ -11,7 +11,7 @@ const FINDINGS = [
   {
     severity: 'error',
     code: 'CB_LINK_ANCHOR_MISSING',
-    at: 'content/blog/proofing.md:15:44',
+    at: 'content/blog/proofing.md:16:53',
     message: 'The link /blog/shaping/#pre-shape points to an id that /blog/shaping/ does not have.',
     origin: 'source finding · fix the Markdown line',
   },

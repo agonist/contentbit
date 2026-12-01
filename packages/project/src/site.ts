@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import {
@@ -34,6 +34,7 @@ import {
 } from '@contentbit/built-site'
 
 import { matchCheckSettings, type CheckSettings, type FindingPlace } from './check-settings.js'
+import { detectFramework, serverRendered } from './frameworks.js'
 import {
   loadContentFiles,
   ProjectLoadError,
@@ -88,23 +89,17 @@ type LoadedBuild = Pick<ContextInput, 'site' | 'sources' | 'hostRoutes' | 'docum
 export type LoadedSite = LoadedProject &
   (LoadedBuild | { [field in keyof LoadedBuild]?: undefined })
 
-const BUILD_FOLDERS = ['dist/client', 'dist', 'out', 'build', 'public']
+const BUILD_FOLDERS = ['dist/client', 'dist', 'out', 'build', '_site', 'public']
 
+/** Where a build may be, in the order detection looks: the framework's folder, then the usual ones. */
 export function buildFolders(root: string): string[] {
-  return BUILD_FOLDERS.map((folder) => join(root, folder))
+  const framework = detectFramework(root)?.build
+  const folders = new Set(framework === undefined ? BUILD_FOLDERS : [framework, ...BUILD_FOLDERS])
+  return [...folders].map((folder) => join(root, folder))
 }
 
 export function detectBuildFolder(root: string): string | undefined {
   return buildFolders(root).find((folder) => existsSync(join(folder, 'index.html')))
-}
-
-/** Whether detectBuildFolder returns folder once folder holds an index.html. */
-export function detectionWouldFind(root: string, folder: string): boolean {
-  for (const candidate of buildFolders(root)) {
-    if (candidate === folder) return true
-    if (existsSync(join(candidate, 'index.html'))) return false
-  }
-  return false
 }
 
 export function findBuildFolder(
@@ -115,12 +110,6 @@ export function findBuildFolder(
   const folder = build ?? site?.buildPath
   return folder === undefined ? detectBuildFolder(root) : resolve(root, folder)
 }
-
-const BUILD_COMMANDS: Array<[dependency: string, command: string]> = [
-  ['astro', 'astro build'],
-  ['next', 'next build'],
-  ['@11ty/eleventy', 'eleventy'],
-]
 
 /** The Markdown checks that a built-page check replaces whenever there is a build. */
 const OWNED_BY_BUILT_PAGE: Partial<Record<string, SiteFindingCode>> = {
@@ -144,7 +133,7 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   }
 
   const [site, markdown] = await Promise.all([
-    buildPath === undefined ? undefined : readBuild(cmd, buildPath),
+    buildPath === undefined ? undefined : readBuild(cmd, buildPath, root),
     loadMarkdown(input, publishing),
   ])
   const seo = markdown?.scan.seo
@@ -213,33 +202,42 @@ export function siteCheck(loaded: LoadedSite): SiteCheck {
   })
 }
 
-interface PackageManifest {
-  dependencies?: Record<string, string>
-  devDependencies?: Record<string, string>
-}
-
 export async function buildCommand(root: string): Promise<string> {
-  const manifest = await readFile(join(root, 'package.json'), 'utf8')
-    .then((text): PackageManifest => JSON.parse(text))
-    .catch((): PackageManifest => ({}))
-  const dependencies = { ...manifest.dependencies, ...manifest.devDependencies }
-  const known = BUILD_COMMANDS.find(([dependency]) => dependency in dependencies)
-  return known?.[1] ?? "your site's build command"
+  return detectFramework(root)?.command ?? "your site's build command"
 }
 
-export async function readBuild(cmd: string, path: string): Promise<BuiltSite> {
+/** Read a build folder, and fail when it is missing or holds no page to check. */
+export async function readBuild(cmd: string, path: string, root: string): Promise<BuiltSite> {
+  let site: BuiltSite
   try {
-    return await readBuildFolder(path)
+    site = await readBuildFolder(path)
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ENOENT') {
-      throw new ProjectLoadError(2, `${cmd}: build folder not found: ${displayPath(path)}`)
+      throw new ProjectLoadError(
+        2,
+        `${cmd}: the build folder ${displayPath(path)} does not exist. ${await buildAdvice(root)}`,
+      )
     }
     if (code === 'ENOTDIR') {
       throw new ProjectLoadError(2, `${cmd}: ${displayPath(path)} is not a folder.`)
     }
     throw error
   }
+  if (site.pages.length === 0) {
+    throw new ProjectLoadError(
+      2,
+      `${cmd}: the build folder ${displayPath(path)} holds no HTML page. ${await buildAdvice(root)}`,
+    )
+  }
+  return site
+}
+
+async function buildAdvice(root: string): Promise<string> {
+  const framework = detectFramework(root)
+  const server = framework && serverRendered(root, framework)
+  if (server) return server
+  return `Build the site with ${await buildCommand(root)} first, or set site.build in contentbit.config.ts to the folder its build writes.`
 }
 
 export function displayPath(file: string): string {
@@ -252,11 +250,11 @@ export function relativeInside(folder: string, file: string): string | undefined
   return outside ? undefined : path
 }
 
-/** The Markdown findings that check, context and Studio report. The built pages are the one
- * source of truth for links, so the frontmatter link graph reports nothing here. */
-function reportedFindings(
+/** The Markdown findings that check, context, Studio and adopt report. The built pages are the
+ * one source of truth for links, so the frontmatter link graph reports nothing here. */
+export function reportedFindings(
   findings: ContentProjectFinding[],
-  { blocks }: LoadSiteInput,
+  { blocks }: Pick<LoadSiteInput, 'blocks'>,
   built: boolean,
 ): ContentProjectFinding[] {
   return findings.filter(

@@ -28,6 +28,17 @@ test('resolveContentFiles reports empty inputs as project load errors', async ()
   await expect(resolveContentFiles([], 'check')).rejects.toBeInstanceOf(ProjectLoadError)
 })
 
+test('resolveContentFiles never reads Markdown inside node_modules', async () => {
+  const dir = await fixture({
+    'index.md': '# Home\n',
+    'node_modules/some-package/README.md': '# Some package\n',
+  })
+
+  await expect(resolveContentFiles(['**/*.md'], 'check', { cwd: dir })).resolves.toEqual([
+    join(dir, 'index.md'),
+  ])
+})
+
 test('loadContentProject resolves cwd-relative globs into a content project scan', async () => {
   const dir = await fixture({
     'content/a.md': `---

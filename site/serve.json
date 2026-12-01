@@ -1,0 +1,79 @@
+{
+  "redirects": [
+    {
+      "source": "/docs/compatibility",
+      "destination": "/docs/reference/compatibility/",
+      "type": 301
+    },
+    {
+      "source": "/docs/concepts/llm-authoring",
+      "destination": "/docs/guides/agents/",
+      "type": 301
+    },
+    {
+      "source": "/docs/concepts/rendering-model",
+      "destination": "/docs/guides/renderers/",
+      "type": 301
+    },
+    {
+      "source": "/docs/concepts/syntax",
+      "destination": "/docs/reference/syntax/",
+      "type": 301
+    },
+    {
+      "source": "/docs/concepts/why-contentbit",
+      "destination": "/docs/guides/why-contentbit/",
+      "type": 301
+    },
+    {
+      "source": "/docs/concepts/why-not-mdx",
+      "destination": "/docs/guides/typed-blocks/",
+      "type": 301
+    },
+    {
+      "source": "/docs/guides/doctor",
+      "destination": "/docs/guides/check/",
+      "type": 301
+    },
+    {
+      "source": "/docs/guides/internal-linking",
+      "destination": "/docs/guides/context/",
+      "type": 301
+    },
+    {
+      "source": "/docs/guides/production-astro",
+      "destination": "/docs/guides/astro/",
+      "type": 301
+    },
+    {
+      "source": "/docs/guides/programmatic-seo",
+      "destination": "/docs/guides/seo-contracts/",
+      "type": 301
+    },
+    {
+      "source": "/docs/guides/project-config",
+      "destination": "/docs/reference/configuration/",
+      "type": 301
+    },
+    {
+      "source": "/docs/guides/seo-briefs",
+      "destination": "/docs/guides/seo-contracts/",
+      "type": 301
+    },
+    {
+      "source": "/docs/guides/stats",
+      "destination": "/docs/guides/context/",
+      "type": 301
+    },
+    {
+      "source": "/docs/maintainers/release-checklist",
+      "destination": "https://github.com/agonist/contentbit/blob/main/docs/release-checklist.md",
+      "type": 301
+    },
+    {
+      "source": "/docs/release-checklist",
+      "destination": "https://github.com/agonist/contentbit/blob/main/docs/release-checklist.md",
+      "type": 301
+    }
+  ]
+}

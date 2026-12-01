@@ -27,6 +27,7 @@ import {
 } from '../cli-format.js'
 import type { LinkOptionValues } from '../link-options.js'
 import { loadSite, ORIGIN_SOURCES } from '../load-site.js'
+import { loadContentbitConfig } from '../project-config.js'
 
 export interface CheckCommandInput extends LinkOptionValues {
   target?: string
@@ -63,9 +64,10 @@ export async function checkCommand(input: CheckCommandInput, io: Io): Promise<nu
   if (input.watch && input.json) {
     throw new CliError(2, 'check: --watch cannot be combined with --json.')
   }
+  const target = input.target === undefined ? undefined : resolve(input.target)
   const settings: CheckSettings = {
-    startDir: process.cwd(),
-    target: input.target === undefined ? undefined : resolve(input.target),
+    startDir: await configStart(target),
+    target,
     origin: input.origin,
   }
   const first = await checkOnce(input, settings, io)
@@ -122,6 +124,12 @@ async function checkOnce(
     exitCode: failed ? 1 : 0,
     folders: [...contentFolders(markdown?.files ?? []), ...(site ? [site.root] : [])],
   }
+}
+
+/** A folder passed to check belongs to the project around it, as from a monorepo root, so that
+ * project's config wins over the current directory's when it has one. */
+async function configStart(target: string | undefined): Promise<string> {
+  return target !== undefined && (await loadContentbitConfig(target)) ? target : process.cwd()
 }
 
 function watchCheck(rerun: () => Promise<CheckRun>, folders: string[], io: Io): Promise<number> {

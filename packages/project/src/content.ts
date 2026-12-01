@@ -40,7 +40,9 @@ export async function resolveContentFiles(
     if (options.allowEmpty) return []
     throw new ProjectLoadError(2, `${cmd}: provide at least one file or glob.`)
   }
-  const files = (await glob(positionals, { absolute: true, cwd: options.cwd })).sort()
+  const files = (
+    await glob(positionals, { absolute: true, cwd: options.cwd, ignore: ['**/node_modules/**'] })
+  ).sort()
   if (files.length === 0) {
     if (options.allowEmpty) return []
     throw new ProjectLoadError(2, `${cmd}: no files matched ${positionals.join(' ')}`)

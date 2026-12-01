@@ -9,8 +9,9 @@ before it changes a page: what the page serves, what each section says, and
 how the page links to the rest of the site. It is read-only and prints to
 stdout.
 
-Build the site first. Markdown is optional, and a site without it gets every
-part that comes from its built pages.
+Build the site first. Markdown is optional. A site without it gets every part
+that comes from its built pages, and no declared facts, primary keywords or
+contracts, which come from Markdown files.
 
 ## Print the context of one page
 
@@ -47,11 +48,11 @@ starts like this, with each section's text cut short here:
 - Intent: documentation
 - Primary keyword: none
 
-## Outline, 846 words
+## Outline, 936 words
 
 Intro: Guides
 
-- h1 Check a site, 106 words
+- h1 Check a site, 162 words
   Check the built pages and the Markdown content of a site with one command…
   - h2 Set the build folder and the origin #set-the-build-folder-and-the-origin, 58 words
     Name the build folder and the public origin in the config when detection…
@@ -68,10 +69,13 @@ A page context has these parts:
 | Links out | The page's content links to other pages and what each one points to. |
 | Findings | What `check` reports for this page, including the template findings that cover it. |
 | Markdown findings | What `check` reports for the page's Markdown file. |
-| Contract | The acceptance checks of the [SEO contract](/docs/guides/seo-contracts) for the page's type, when the SEO config gives the page one. |
+| Contract | The acceptance checks of the [SEO contract](/docs/guides/seo-contracts) for the page's type, when the page has a Markdown file and the SEO config gives it a type. |
 
 A link counts as a content link when it sits outside the `header`, `nav`,
 `aside`, and `footer` landmarks, by tag or by ARIA role.
+
+When the SEO config is invalid, the context starts with its problems. It then
+has no page types, planned pages, or contracts from the SEO config.
 
 ## Name the page
 
@@ -114,17 +118,18 @@ contentbit context --json
 ```
 
 `--json` prints one `contentbit.page-context.v1` or
-`contentbit.site-context.v1` object and nothing else. The page context has the
-rendered page facts that `check --json` leaves out: `outline` holds each
-heading's `level`, `text`, `id`, `body`, and `words`. Each entry in `linksIn`
-and `linksOut` has a `placement` of `content` or `layout`. Each link out has a
-`target` with a `kind` of `page`, `external`, `redirect`, `host-route`, `file`,
-or `missing`, and the page path for a page. `contract` holds what the page
-type asks for, with its acceptance checks, and the findings that break it are
-in `findings` and `contentFindings`. A template finding there names this
-page's targets, not another page's example. File paths in JSON are relative to
-the project root, and the Markdown output shows them relative to the current
-folder.
+`contentbit.site-context.v1` object and nothing else. With an invalid SEO
+config, `seoConfigFindings` comes first and holds its problems. The page
+context has the rendered page facts that `check --json` leaves out: `outline`
+holds each heading's `level`, `text`, `id`, `body`, and `words`. Each entry in
+`linksIn` and `linksOut` has a `placement` of `content` or `layout`. Each link
+out has a `target` with a `kind` of `page`, `external`, `redirect`,
+`host-route`, `file`, or `missing`, and the page path for a page. `contract`
+holds what the page type asks for, with its acceptance checks, and the
+findings that break it are in `findings` and `contentFindings`. A template
+finding there names this page's targets, not another page's example. File
+paths in JSON are relative to the project root, and the Markdown output shows
+them relative to the current folder.
 
 ## Use it before an agent writes
 

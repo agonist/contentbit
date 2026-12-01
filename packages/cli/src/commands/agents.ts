@@ -4,29 +4,97 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 
 import type { Io } from '../run.js'
 
+import { loadContentbitConfig } from '../project-config.js'
 import agentsMdTemplate from './agent-templates/AGENTS.md?raw'
 import auditSkill from './agent-templates/contentbit-audit/SKILL.md?raw'
 import authorSkill from './agent-templates/contentbit-author/SKILL.md?raw'
+import loopTemplate from './agent-templates/loop.md?raw'
+import type { PackageManager } from './init-ci.js'
+import { detectPackageManager } from './package-manager.js'
 
-// These templates are static and project-independent by design: skills fetch
-// live data (authoring guide, stats, diagnostics) by running the CLI, so the
-// registry stays the single source of truth and nothing can drift. Bump the
-// frontmatter version in each SKILL.md when a template changes; `contentbit
-// agents` re-runs overwrite in place.
-const AUTHOR_SKILL = authorSkill
-const AUDIT_SKILL = auditSkill
-const AGENTS_MD_BLOCK = agentsMdTemplate.trimEnd()
+// The templates hold no project data: the commands they name print it. They
+// are rendered with how this project runs those commands and whether it
+// defines blocks. Bump the frontmatter version in each SKILL.md when a
+// template changes, so CB_SKILL_DRIFT tells existing installs to refresh.
 const SKILLS: Array<[string, string]> = [
-  ['contentbit-author', AUTHOR_SKILL],
-  ['contentbit-audit', AUDIT_SKILL],
+  ['contentbit-author', authorSkill],
+  ['contentbit-audit', auditSkill],
 ]
+
+const BLOCKS_LINE =
+  'This project defines typed blocks (`:::name{props}`). Read `contentbit-guide.md` before you write or change one.'
+
+/** How the guidance names each command in this project. */
+interface Guidance {
+  check: string
+  context: string
+  /** The build command in code font, or words for it when package.json has no build script. */
+  build: string
+  blocks: boolean
+}
+
+const EXEC: Record<PackageManager, string> = {
+  npm: 'npx',
+  pnpm: 'pnpm exec',
+  yarn: 'yarn',
+  bun: 'bunx',
+}
+
+async function projectGuidance(cwd: string, io: Io): Promise<Guidance> {
+  const pm = detectPackageManager(cwd)
+  const scripts = await readScripts(cwd)
+  const command = (script: string, subcommand: string) =>
+    scripts[script] ? `${pm} run ${script}` : `${EXEC[pm]} contentbit ${subcommand}`
+  return {
+    check: command('content:check', 'check'),
+    context: command('content:context', 'context'),
+    build: scripts.build ? `\`${pm} run build\`` : "the site's build command",
+    blocks: await definesBlocks(cwd, io),
+  }
+}
+
+async function readScripts(cwd: string): Promise<Record<string, string>> {
+  try {
+    const pkg = JSON.parse(await readFile(join(cwd, 'package.json'), 'utf8')) as {
+      scripts?: Record<string, string>
+    }
+    return pkg.scripts ?? {}
+  } catch {
+    return {}
+  }
+}
+
+async function definesBlocks(cwd: string, io: Io): Promise<boolean> {
+  try {
+    return Boolean((await loadContentbitConfig(cwd))?.config.registry)
+  } catch (error) {
+    const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0]
+    io.stdout(
+      `note: the contentbit config did not load (${reason}), so the guidance leaves blocks out. Run contentbit agents again once it loads.`,
+    )
+    return false
+  }
+}
+
+function render(template: string, guidance: Guidance): string {
+  const commands: Record<string, string> = {
+    check: guidance.check,
+    context: guidance.context,
+    build: guidance.build,
+  }
+  return template
+    .replace(/\{\{blocks\}\}\n+/, guidance.blocks ? `${BLOCKS_LINE}\n\n` : '')
+    .replace('{{loop}}', () => loopTemplate.trimEnd())
+    .replace(/\{\{(\w+)\}\}/g, (_, name: string) => commands[name])
+    .replace(/\n+$/, '\n')
+}
 
 const START = '<!-- contentbit:start -->'
 const END = '<!-- contentbit:end -->'
 const AGENTS_GUIDE_URL = 'https://contentbit.dev/docs/guides/agents'
 
 /** Insert or replace the fenced contentbit block, leaving the rest untouched. */
-function upsertBlock(existing: string, block = AGENTS_MD_BLOCK): string {
+function upsertBlock(existing: string, block: string): string {
   const start = existing.indexOf(START)
   const end = existing.indexOf(END)
   if (start !== -1 && end !== -1) {
@@ -40,9 +108,9 @@ function rootPointerBlock(packagePath: string): string {
   return [
     START,
     '',
-    '## contentbit content (generated — edits inside this block are overwritten)',
+    '## contentbit (generated, edits inside this block are overwritten)',
     '',
-    `content lives in ${packagePath}; run contentbit commands from there.`,
+    `The site in \`${packagePath}\` uses contentbit. Before you change its pages, read \`${packagePath}/AGENTS.md\` and run its commands from \`${packagePath}\`.`,
     '',
     END,
   ].join('\n')
@@ -131,10 +199,12 @@ async function checkAgentIntegration(cwd: string, options: AgentOptions, io: Io)
   const claude = options.claude ?? claudeDirExists
   const agentsMd = options.agentsMd ?? true
 
+  const guidance = await projectGuidance(cwd, io)
+
   if (agentsMd) {
     await checkBlockStatus(
       join(cwd, 'AGENTS.md'),
-      AGENTS_MD_BLOCK,
+      render(agentsMdTemplate, guidance).trimEnd(),
       'AGENTS.md (contentbit block)',
       io,
     )
@@ -142,7 +212,8 @@ async function checkAgentIntegration(cwd: string, options: AgentOptions, io: Io)
   }
 
   if (claude) {
-    for (const [name, content] of SKILLS) {
+    for (const [name, template] of SKILLS) {
+      const content = render(template, guidance)
       const path = join(cwd, '.claude/skills', name, 'SKILL.md')
       const installed = await readTextIfExists(path)
       const shippedVersion = skillVersion(content) ?? 'unknown'
@@ -193,20 +264,26 @@ export async function installAgentIntegration(
   const claude = options.claude ?? claudeDirExists
   const agentsMd = options.agentsMd ?? true
 
+  const guidance = await projectGuidance(cwd, io)
+
   if (agentsMd) {
     const path = join(cwd, 'AGENTS.md')
     const existing = await readTextIfExists(path)
     const created = existing === ''
-    await writeFile(path, upsertBlock(existing), 'utf8')
+    await writeFile(
+      path,
+      upsertBlock(existing, render(agentsMdTemplate, guidance).trimEnd()),
+      'utf8',
+    )
     io.stdout(`${created ? 'created' : 'updated'}: AGENTS.md (contentbit block)`)
     await writeRootPointerIfNeeded(cwd, io)
   }
 
   if (claude) {
-    for (const [name, content] of SKILLS) {
+    for (const [name, template] of SKILLS) {
       const dir = join(cwd, '.claude/skills', name)
       await mkdir(dir, { recursive: true })
-      await writeFile(join(dir, 'SKILL.md'), content, 'utf8')
+      await writeFile(join(dir, 'SKILL.md'), render(template, guidance), 'utf8')
       io.stdout(`installed: .claude/skills/${name}/SKILL.md`)
     }
     if (!claudeDirExists) {
