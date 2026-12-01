@@ -138,7 +138,6 @@ export function scanContentProject(
           frontmatter: file.frontmatter,
           stats: file.stats,
         })),
-        linkIndex,
         linkOptions: options.linkOptions,
       })
     : undefined

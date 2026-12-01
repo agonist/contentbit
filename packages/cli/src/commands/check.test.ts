@@ -620,7 +620,7 @@ test('--strict-seo fails on SEO warnings, which exit 0 without it, and --no-seo 
   expect(seo(off.out)).toEqual([])
 })
 
-test("the SEO config's link minimums count content links on the built pages, and --strict-seo fails on them", async () => {
+test("the SEO config's link minimums count content links on the built pages only, and --strict-seo fails on them", async () => {
   const guide = (slug: string, linksTo: string) =>
     `---\nslug: ${slug}\ntitle: ${slug}\ntype: guide\nlinksTo: [${linksTo}]\n---\n\n# ${slug}\n`
   const built = (slug: string, nav: string, content: string) =>
@@ -650,15 +650,33 @@ test("the SEO config's link minimums count content links on the built pages, and
 
   const result = await check(root, ['--json'])
   expect(result.code).toBe(0)
-  expect(contract(result.out)).toEqual([
-    ['/guides/a/', 'CB_PAGE_INCOMING_LINKS_MIN'],
-    ['content/notes/c.md', 'CB_SEO_INCOMING_LINKS_MIN'],
-  ])
+  expect(contract(result.out)).toEqual([['/guides/a/', 'CB_PAGE_INCOMING_LINKS_MIN']])
 
-  await rm(join(root, 'content/notes/c.md'))
   const strict = await check(root, ['--json', '--strict-seo'])
-  expect(contract(strict.out)).toEqual([['/guides/a/', 'CB_PAGE_INCOMING_LINKS_MIN']])
+  expect(contract(strict.out)).toEqual(contract(result.out))
   expect(strict.code).toBe(1)
+})
+
+test('frontmatter links give no finding: translations share a key, and linksTo names nothing check reads', async () => {
+  const built = (path: string, title: string, main: string) =>
+    `<title>${title}</title><meta name="description" content="${title}."><link rel="canonical" href="https://example.com${path}"><main><h1>${title}</h1>${main}</main>`
+  const root = await project({
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { routes: { 'content/en': '/{slug}/', 'content/fr': '/fr/{slug}/' } } }`,
+    'content/en/salt.md':
+      '---\nslug: salt\nkey: salt\nlocale: en\ntitle: Salt\nlinksTo: [pepper]\n---\n\n# Salt\n',
+    'content/fr/sel.md': '---\nslug: sel\nkey: salt\nlocale: fr\ntitle: Sel\n---\n\n# Sel\n',
+    'dist/index.html': built('/', 'Home', '<a href="/salt/">Salt</a> <a href="/fr/sel/">Sel</a>'),
+    'dist/salt/index.html': built('/salt/', 'Salt', '<p>Fine salt.</p>'),
+    'dist/fr/sel/index.html': built('/fr/sel/', 'Sel', '<p>Sel fin.</p>'),
+  })
+
+  const { code, out } = await check(root, ['--json'])
+  expect(code).toBe(0)
+  expect(JSON.parse(out)).toMatchObject({ findings: [], content: { files: 2, findings: [] } })
+
+  const flag = await check(root, ['--link-resolve', 'same-locale-key'])
+  expect(flag.code).toBe(1)
+  expect(flag.err).toContain("Unknown option '--link-resolve'")
 })
 
 test('the SEO config is read only when a Markdown file matches, so a site without Markdown needs none', async () => {

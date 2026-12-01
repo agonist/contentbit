@@ -47,7 +47,7 @@ Setup:
   agents [--claude] [--check|--dry-run] [--no-agents-md]
 
 Common:
-  check [folder] [--origin <url>] [--watch] [--strict] [--strict-seo] [--json] [--registry <module.ts>] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
+  check [folder] [--origin <url>] [--watch] [--strict] [--strict-seo] [--json] [--registry <module.ts>] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo]
   context [target] [--build <folder>] [--origin <url>] [--json]
   validate [globs...] [--registry <module.ts>] [--no-generic-blocks] [--strict-warnings] [--link-resolve <mode>]
   studio [globs...] [--build <folder>] [--origin <url>] [--registry <module.ts>] [--port <n>] [--host <host>] [--no-open] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
@@ -233,7 +233,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
     .option('--seo-config <module>', 'Load SEO contracts from this module')
     .option('--no-seo', 'Disable SEO config discovery and findings')
-  addLinkOptions(check)
+  addPageFieldOptions(check)
   check.action(async (target: string | undefined, rawOptions: Command | OptionValues) => {
     const options = optionsFrom(rawOptions)
     const { checkCommand } = await import('./commands/check.js')
@@ -449,15 +449,19 @@ function optionsFrom(raw: Command | OptionValues): OptionValues {
 }
 
 function addLinkOptions(command: Command): void {
+  command.addOption(
+    new Option('--link-resolve <mode>', 'Internal-link identity strategy').choices([
+      'global-slug',
+      'same-locale-slug',
+      'same-locale-key',
+      'prefer-same-locale-key-fallback-slug',
+    ]),
+  )
+  addPageFieldOptions(command)
+}
+
+function addPageFieldOptions(command: Command): void {
   command
-    .addOption(
-      new Option('--link-resolve <mode>', 'Internal-link identity strategy').choices([
-        'global-slug',
-        'same-locale-slug',
-        'same-locale-key',
-        'prefer-same-locale-key-fallback-slug',
-      ]),
-    )
     .option('--locale-field <name>', 'Frontmatter field containing the locale')
     .option('--slug-field <name>', 'Frontmatter field containing the page slug')
     .option('--key-field <name>', 'Frontmatter field containing the stable page key')

@@ -8,7 +8,6 @@ import {
   type ContentIntegrityFinding,
   type ContentProjectFinding,
   type LinkResolverOptions,
-  type SeoFindingCode,
   type SeoProjectEvaluation,
 } from '@contentbit/core'
 import {
@@ -110,10 +109,7 @@ const OWNED_BY_BUILT_PAGE: Partial<Record<string, SiteFindingCode>> = {
   CB_DESCRIPTION_DUPLICATE: 'CB_PAGE_DESCRIPTION_DUPLICATE',
   CB_H1_MULTIPLE: 'CB_PAGE_H1_MULTIPLE',
   CB_MARKDOWN_LINK_UNRESOLVED: 'CB_LINK_FILE_MISSING',
-  CB_SEO_LINK_REQUIRED: 'CB_PAGE_LINK_REQUIRED',
-  CB_SEO_OUTGOING_LINKS_MIN: 'CB_PAGE_OUTGOING_LINKS_MIN',
-  CB_SEO_INCOMING_LINKS_MIN: 'CB_PAGE_INCOMING_LINKS_MIN',
-} satisfies Partial<Record<ContentIntegrityFinding['code'] | SeoFindingCode, SiteFindingCode>>
+} satisfies Partial<Record<ContentIntegrityFinding['code'], SiteFindingCode>>
 
 export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   const { cmd, root, linkOptions } = input
@@ -127,7 +123,8 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
   const seo = markdown?.scan.seo
   const origin = resolveOrigin(input.origin, input.site?.origin, site)
   if (!site) {
-    return { root, searched, markdown, seo, origin, contentFindings: markdown?.scan.findings ?? [] }
+    const contentFindings = reportedFindings(markdown?.scan.findings ?? [])
+    return { root, searched, markdown, seo, origin, contentFindings }
   }
 
   const documents = markdown ? await sourceDocuments(markdown) : []
@@ -136,7 +133,7 @@ export async function loadSite(input: LoadSiteInput): Promise<LoadedSite> {
     dateField: input.site?.dateField,
     now: new Date(),
   })
-  const contentFindings = markdown ? notOwnedByBuiltPages(markdown.scan.findings, sources) : []
+  const contentFindings = reportedFindings(markdown?.scan.findings ?? [], sources)
   const { hostRoutes } = linkOptions
   const findings = attributeToSources(
     checkSite(site, { origin: origin?.url, hostRoutes, sources, seo }),
@@ -215,12 +212,17 @@ export function relativeInside(folder: string, file: string): string | undefined
   return outside ? undefined : path
 }
 
-function notOwnedByBuiltPages(
+/** The Markdown findings that check, context and Studio report. The built pages are the one
+ * source of truth for links, so the frontmatter link graph reports nothing here. */
+function reportedFindings(
   findings: ContentProjectFinding[],
-  sources: SiteSources,
+  sources?: SiteSources,
 ): ContentProjectFinding[] {
-  const built = new Set([...sources.pages.values()].map(({ file }) => file))
-  return findings.filter(({ code, file }) => !(OWNED_BY_BUILT_PAGE[code] && built.has(file)))
+  const built = new Set(sources ? [...sources.pages.values()].map(({ file }) => file) : [])
+  return findings.filter(
+    ({ source, code, file }) =>
+      source !== 'links' && !(OWNED_BY_BUILT_PAGE[code] && built.has(file)),
+  )
 }
 
 async function loadMarkdown({

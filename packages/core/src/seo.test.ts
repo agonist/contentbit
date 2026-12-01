@@ -77,7 +77,7 @@ test('parseSeoConfig reports invalid config as SEO errors', () => {
   }
 })
 
-test('scanContentProject folds SEO findings into the repair plan', () => {
+test('scanContentProject folds SEO findings into the repair plan, and leaves links to the built pages', () => {
   const scan = scanContentProject(
     [
       {
@@ -128,9 +128,15 @@ linksTo:
     source: 'existing',
     title: 'Actual title',
   })
-  expect(scan.findings.map((finding) => finding.code)).toContain('CB_SEO_SECTION_MISSING')
-  expect(scan.findings.map((finding) => finding.code)).toContain('CB_SEO_BLOCK_RECOMMENDED')
-  expect(scan.findings.map((finding) => finding.code)).toContain('CB_SEO_OUTGOING_LINKS_MIN')
+  expect(
+    scan.findings
+      .filter((finding) => finding.source === 'seo')
+      .map((finding) => [finding.file, finding.code]),
+  ).toEqual([
+    ['ahrefs.md', 'CB_SEO_SECTION_MISSING'],
+    ['comparison.md', 'CB_SEO_TYPE_MISSING'],
+    ['ahrefs.md', 'CB_SEO_BLOCK_RECOMMENDED'],
+  ])
 })
 
 test('createSeoBrief works for planned pages', () => {

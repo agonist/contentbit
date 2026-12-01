@@ -110,7 +110,7 @@ const MARKDOWN_GROUPS = [
   {
     title: 'Frontmatter links',
     intro:
-      '`validate`, `check`, and Studio report these for the `slug`, `key`, `linksTo`, and `aliases` frontmatter, when at least one file declares a slug.',
+      '`validate` reports these for the `slug`, `key`, `linksTo`, and `aliases` frontmatter, when at least one file declares a slug. `check`, `context`, and Studio read links from the built pages instead.',
     codes: {
       CB_LINK_SHAPE: 'The link frontmatter of a file does not match its schema.',
       CB_SLUG_DUPLICATE: 'Two files declare the same slug in the same locale.',
@@ -158,7 +158,7 @@ const MARKDOWN_GROUPS = [
   {
     title: 'SEO contract findings',
     intro:
-      '`check` and Studio report these when the project has an SEO config. For a file with a built page, `check` counts links on the built page, and reports the three link codes as their `CB_PAGE_` counterparts.',
+      '`check` and Studio report these when the project has an SEO config. The links that a page type asks for are counted on the built pages, and reported with the `CB_PAGE_` codes.',
     codes: {
       CB_SEO_CONFIG_INVALID:
         'The SEO config does not match its schema. No other SEO finding is reported.',
@@ -171,12 +171,6 @@ const MARKDOWN_GROUPS = [
       CB_SEO_SECTION_MISSING: 'The outline has none of the headings of a `requiredSections` entry.',
       CB_SEO_BLOCK_REQUIRED: 'The page does not use a block that `requiredBlocks` names.',
       CB_SEO_BLOCK_RECOMMENDED: 'The page does not use a block that `recommendedBlocks` names.',
-      CB_SEO_LINK_REQUIRED:
-        'The frontmatter `linksTo` lacks a target that `requiredLinksTo` names. With a built page: `CB_PAGE_LINK_REQUIRED`.',
-      CB_SEO_OUTGOING_LINKS_MIN:
-        'The frontmatter `linksTo` has fewer targets than `minOutgoingLinks`. With a built page: `CB_PAGE_OUTGOING_LINKS_MIN`.',
-      CB_SEO_INCOMING_LINKS_MIN:
-        'Fewer pages name this page in `linksTo` than `minIncomingLinks`. With a built page: `CB_PAGE_INCOMING_LINKS_MIN`.',
     },
   },
   {

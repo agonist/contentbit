@@ -85,8 +85,8 @@ concept earns a name, add it here.
   pages, and the template findings. `contentbit context` prints it.
 - **Link contract** — the links a page's SEO page type asks for:
   `requiredLinksTo`, `minOutgoingLinks`, and `minIncomingLinks`. `check` counts
-  them on a built page as content links between built pages; a source document
-  with no built page is held to them through its frontmatter `linksTo`.
+  them on a built page as content links between built pages, and nowhere else:
+  the built pages are the one source of truth for links.
 
 ## CLI
 

@@ -56,14 +56,20 @@ Then review these differences:
   `serializeLinkIndex`, `aliasReplacementsForPage`, `linkGraphSummary`, or the
   `SerializedLinkIndex` and `LinkAliasEntry` types, and a `LinkIndex` has no
   `aliases` or `aliasEntries`. `scanContentProject` still returns the link
-  index and its diagnostics.
+  index and its diagnostics. An `SeoBrief` has no `findings`, an `SeoPage` no
+  `linkedFrom`, and `evaluateSeoProject` takes no `linkIndex`.
 
-## Link minimums count built-page links
+## Links are checked on the built pages
 
-For a Markdown file with a built page, `requiredLinksTo`, `minOutgoingLinks`,
-and `minIncomingLinks` count content links between built pages. A link in the
-header, nav, aside, or footer does not count, and neither does a frontmatter
-`linksTo` the page does not render. The findings change code:
+`check`, `context`, and Studio read links from the built pages only. They no
+longer report the frontmatter link findings, such as `CB_LINK_ORPHAN`,
+`CB_LINK_UNRESOLVED`, or `CB_KEY_DUPLICATE` on translations that share a key,
+and `check` has no `--link-resolve`. `validate` still reports them.
+
+`requiredLinksTo`, `minOutgoingLinks`, and `minIncomingLinks` count content
+links between built pages. A link in the header, nav, aside, or footer does
+not count, and neither does a frontmatter `linksTo` the page does not render.
+The findings change code:
 
 | Markdown finding | Built-page finding |
 | --- | --- |
@@ -71,8 +77,9 @@ header, nav, aside, or footer does not count, and neither does a frontmatter
 | `CB_SEO_OUTGOING_LINKS_MIN` | `CB_PAGE_OUTGOING_LINKS_MIN` |
 | `CB_SEO_INCOMING_LINKS_MIN` | `CB_PAGE_INCOMING_LINKS_MIN` |
 
-A file with no built page, and a run without a build, keep the Markdown
-findings. `--strict-seo` fails on both.
+A Markdown file with no built page, and a run without a build, get no link
+finding. In `context --json`, `contract` no longer carries `findings`: the
+page's findings are in `findings` and `contentFindings`.
 
 ## Removed Markdown findings
 

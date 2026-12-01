@@ -60,7 +60,7 @@ This second page closes the loop and keeps the graph free of dangling links.
   expect(project.linkGraph).toMatchObject({ pages: 2, links: 2, orphans: 0 })
 })
 
-test('scanProject ranks validation, link, and stats findings', async () => {
+test('scanProject ranks validation findings before stats findings, and lists no frontmatter link finding, as check does', async () => {
   const dir = await fixture({
     'content/a.md': `---
 slug: alpha
@@ -94,9 +94,9 @@ ${Array.from({ length: 260 }, (_, index) => `word${index}`).join(' ')}
   const codes = project.findings.map((finding) => finding.code)
 
   expect(codes).toContain('CB_PROPS_INVALID')
-  expect(codes).toContain('CB_LINK_UNRESOLVED')
   expect(codes).toContain('CB_IMAGE_ALT_MISSING')
-  expect(codes.indexOf('CB_PROPS_INVALID')).toBeLessThan(codes.indexOf('CB_LINK_UNRESOLVED'))
+  expect(codes).not.toContain('CB_LINK_UNRESOLVED')
+  expect(codes.indexOf('CB_PROPS_INVALID')).toBeLessThan(codes.indexOf('CB_IMAGE_ALT_MISSING'))
 })
 
 test('scanProject reads seoKeywords as keyword data', async () => {

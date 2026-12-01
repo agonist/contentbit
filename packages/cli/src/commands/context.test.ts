@@ -157,6 +157,26 @@ test('a page context says what the page serves, declares and says, and how it li
   )
 })
 
+test('a page context reports what check reports: its links come from the built pages only', async () => {
+  const root = await project({
+    ...bakery,
+    'contentbit.seo.config.ts': `export default {
+      pageTypes: { recipe: { minIncomingLinks: 1 } },
+      pageDefaults: [{ pathPrefix: 'content/blog/', type: 'recipe' }],
+    }`,
+  })
+
+  const result = JSON.parse((await context(root, ['/blog/sourdough/', '--json'])).out)
+  expect(
+    result.linksIn.filter(({ placement }: { placement: string }) => placement === 'content'),
+  ).toHaveLength(2)
+  expect(result.findings).toEqual([])
+  expect(result.contentFindings).toEqual([])
+  expect(result.contract.acceptanceChecks).toEqual(['At least 1 other page links to the document.'])
+  expect(result.contract).not.toHaveProperty('findings')
+  expect(result.contract.target).not.toHaveProperty('linkedFrom')
+})
+
 test('a page context in JSON carries the links in with their placement', async () => {
   const root = await project(bakery)
 

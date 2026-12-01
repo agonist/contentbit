@@ -58,7 +58,7 @@ a document to inspect:
 - outgoing links and backlinks
 - keywords
 - the SEO brief when `contentbit.seo.config.ts` is loaded
-- validation, link, and content-health findings
+- its Markdown findings, as `check` reports them
 - the built page it is the source of
 
 A site with no Markdown gets every built-page view. A project with no build
@@ -74,7 +74,7 @@ as a labelled fallback with its body as Markdown.
 ## Options
 
 `--build` and `--origin` work as they do for `contentbit context`, and the link
-resolver options match `contentbit check`:
+resolver options match `contentbit validate`:
 
 ```bash
 contentbit studio "content/**/*.md" \
