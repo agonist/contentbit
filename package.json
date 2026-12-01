@@ -7,7 +7,7 @@
     "check:starters": "pnpm --dir starter/astro install --frozen-lockfile && pnpm --dir starter/astro check && pnpm --dir starter/tanstack install --frozen-lockfile && pnpm --dir starter/tanstack check",
     "test": "pnpm -r test",
     "build": "pnpm -r build",
-    "lint": "oxlint --type-aware",
+    "lint": "oxlint --type-aware --disable-nested-config",
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
     "version:sync": "node scripts/sync-version.mjs",
