@@ -46,21 +46,21 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@clack/prompts": "^1.5.1",
+    "@clack/prompts": "^1.9.0",
     "@contentbit/blocks": "workspace:*",
     "@contentbit/core": "workspace:*",
-    "commander": "^15.0.0",
+    "commander": "^15.1.0",
     "import-meta-resolve": "^4.2.0",
-    "tinyglobby": "^0.2.10"
+    "tinyglobby": "^0.2.17"
   },
   "devDependencies": {
     "@contentbit/built-site": "workspace:*",
     "@contentbit/project": "workspace:*",
     "@contentbit/studio": "workspace:*",
-    "@types/node": "^25.0.9",
-    "esbuild": "^0.28.0",
+    "@types/node": "^25.9.12",
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.3",
-    "vitest": "^4.0.17"
+    "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=22.18"

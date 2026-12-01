@@ -22,9 +22,9 @@
     "check:packed": "pnpm --filter contentbit... --filter @contentbit/studio... --filter @contentbit/astro... build && pnpm test:packed"
   },
   "devDependencies": {
-    "@changesets/cli": "^2.31.0",
+    "@changesets/cli": "^2.31.1",
     "oxfmt": "^0.54.0",
-    "oxlint": "^1.69.0"
+    "oxlint": "^1.96.0"
   },
   "packageManager": "pnpm@11.5.0"
 }

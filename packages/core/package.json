@@ -39,12 +39,12 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "mdast-util-from-markdown": "^2.0.3"
+    "mdast-util-from-markdown": "^2.1.0"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
-    "vitest": "^4.0.17",
-    "zod": "^4.0.0"
+    "vitest": "^4.1.12",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "zod": "^4.0.0"

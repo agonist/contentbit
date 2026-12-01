@@ -45,10 +45,10 @@
   },
   "devDependencies": {
     "@contentbit/blocks": "workspace:*",
-    "@types/node": "^25.9.2",
-    "astro": "^7.0.0",
+    "@types/node": "^25.9.12",
+    "astro": "^7.4.13",
     "typescript": "^5.9.3",
-    "vitest": "^4.0.17"
+    "vitest": "^4.1.12"
   },
   "peerDependencies": {
     "astro": "^5.0.0 || ^6.0.0 || ^7.0.0"
