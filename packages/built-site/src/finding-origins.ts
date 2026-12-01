@@ -65,7 +65,7 @@ type TemplateMember = SiteFinding & { origin: { kind: 'page' }; element: Finding
  * and so does a mismatch whose rendered value the layout repeats. A finding left that its
  * source document writes then points at that line, and the rest stay on their page. A source
  * document writes only what Markdown can render: a link or image in the page content, a
- * heading, or a frontmatter fact. A finding with no element never groups. A finding at a
+ * heading, or a frontmatter fact. A finding with no element never groups. An error at a
  * document changed after the build, or on its page, is a warning, since a rebuild may clear it.
  */
 export function locateFindings(findings: SiteFinding[], sources: SiteSources): SiteFinding[] {
@@ -118,7 +118,8 @@ export function locateFindings(findings: SiteFinding[], sources: SiteSources): S
 }
 
 function rebuildFirst(finding: SiteFinding): SiteFinding {
-  return { ...finding, severity: 'warning', message: `${finding.message}${CHANGED_AFTER_BUILD}` }
+  const severity = finding.severity === 'error' ? 'warning' : finding.severity
+  return { ...finding, severity, message: `${finding.message}${CHANGED_AFTER_BUILD}` }
 }
 
 function sourceLocation(
@@ -186,14 +187,14 @@ export function templateReach(element: FindingElement, pages: number): string {
 
 function templateFinding(group: TemplateMember[], pages: PagePath[]): SiteFinding {
   const [first] = group
-  const { code, element, message, hint } = first
+  const { code, element, message, hint, severity } = first
   return {
     ...siteFinding(
       code,
       { kind: 'template', element, pages },
       `${templateReach(element, pages.length)} On ${first.origin.page}: ${message}`,
       hint,
-      { element },
+      { element, severity },
     ),
     occurrences: group.map(({ origin: { page }, target }) => ({
       page,

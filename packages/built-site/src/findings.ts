@@ -1,6 +1,6 @@
-import type { ElementContext, Landmark, PagePath } from './model.js'
+import type { Severity } from '@contentbit/core'
 
-export type SiteFindingSeverity = 'error' | 'warning'
+import type { ElementContext, Landmark, PagePath } from './model.js'
 
 export const DEFAULT_SEVERITY_BY_CODE = {
   CB_PAGE_TITLE_MISSING: 'error',
@@ -31,7 +31,7 @@ export const DEFAULT_SEVERITY_BY_CODE = {
   CB_SITE_SITEMAP_PAGE_MISSING: 'warning',
   CB_SITE_SITEMAP_NOINDEX: 'warning',
   CB_SITE_SOURCE_NOT_BUILT: 'error',
-} as const satisfies Record<string, SiteFindingSeverity>
+} as const satisfies Record<string, Severity>
 
 export type SiteFindingCode = keyof typeof DEFAULT_SEVERITY_BY_CODE
 
@@ -59,7 +59,7 @@ export interface SiteFindingOccurrence {
 
 export interface SiteFinding extends SiteFindingSubject {
   code: SiteFindingCode
-  severity: SiteFindingSeverity
+  severity: Severity
   message: string
   hint?: string
   origin: SiteFindingOrigin
@@ -80,7 +80,7 @@ export function siteFinding(
     target,
     element,
     severity = DEFAULT_SEVERITY_BY_CODE[code],
-  }: SiteFindingSubject & { severity?: SiteFindingSeverity } = {},
+  }: SiteFindingSubject & { severity?: Severity } = {},
 ): SiteFinding {
   return {
     code,
