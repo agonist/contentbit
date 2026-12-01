@@ -32,6 +32,7 @@
     "typescript/no-misused-promises": "error",
     "typescript/await-thenable": "error",
     "typescript/switch-exhaustiveness-check": "error",
+    "typescript/consistent-return": "off",
     "typescript/no-unnecessary-type-assertion": "error",
     "typescript/no-unnecessary-condition": "off",
     "typescript/no-base-to-string": "error",
