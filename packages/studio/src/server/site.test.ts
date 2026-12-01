@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
+import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
@@ -307,6 +308,32 @@ test('startStudio serves the site and page context endpoints from the build fold
   expect(await missing.json()).toEqual({ error: 'The build has no page /blog/lost/.' })
   expect(noPath.status).toBe(400)
 })
+
+test('a request whose URL Studio cannot parse gets an error, and Studio keeps serving', async () => {
+  const dir = await fixture(bakery)
+  const server = await startStudio({ ...options(dir), port: 0, open: false })
+  runningServers.push(server)
+
+  const malformed = await statusLine(server.url, '//[')
+  const site = await fetch(new URL('/api/site', server.url))
+
+  expect(malformed).toBe('HTTP/1.1 500 Internal Server Error')
+  expect(site.status).toBe(200)
+})
+
+function statusLine(url: string, path: string): Promise<string> {
+  const { hostname, host, port } = new URL(url)
+  return new Promise((resolve, reject) => {
+    let response = ''
+    const socket = connect(Number(port), hostname, () =>
+      socket.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`),
+    )
+    socket.setEncoding('utf8')
+    socket.on('data', (chunk: string) => (response += chunk))
+    socket.on('error', reject)
+    socket.on('close', () => resolve(response.split('\r\n')[0]))
+  })
+}
 
 function withoutBuild(files: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(files).filter(([path]) => !path.startsWith('dist/')))
