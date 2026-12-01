@@ -97,6 +97,7 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
     alternates: [],
     structuredData: [],
     headings: [],
+    outline: [],
     ids: [],
     links: [],
     images: [],
@@ -283,6 +284,7 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
       heading.body = body
       heading.words += countWords(body)
       facts.words += heading.words
+      facts.outline.push(heading)
     }
   }
 

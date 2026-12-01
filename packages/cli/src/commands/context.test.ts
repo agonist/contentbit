@@ -139,6 +139,18 @@ test('a Markdown file resolves against the current folder, not the project root'
   expect(out).toMatch(/^# Page context: \/blog\/rye\/\n/)
 })
 
+test('on a page with a main element, the outline holds the headings inside it, and its sections add up to the total', async () => {
+  const root = await project({
+    'dist/index.html':
+      '<!doctype html><html lang="en"><head><title>Guide</title></head><body><nav><a href="/">Home</a></nav><article role="main"><h1>Guide</h1><p>One two.</p><h2 id="steps">Steps</h2><p>Three.</p></article><div class="toc"><h3 id="toc-title">On this page</h3><a href="#steps">Steps</a></div></body></html>',
+  })
+
+  const { out } = await context(root, ['/'])
+  expect(out).toContain(
+    '## Outline, 5 words\n\n- h1 Guide, 3 words\n  One two.\n  - h2 Steps #steps, 2 words\n    Three.\n\n## Links in',
+  )
+})
+
 test('a page context says what the page serves, declares and says, and how it links', async () => {
   const root = await project(bakery)
 

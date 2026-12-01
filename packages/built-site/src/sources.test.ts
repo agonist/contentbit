@@ -12,6 +12,7 @@ const site: BuiltSite = {
       alternates: [],
       structuredData: [],
       headings: [],
+      outline: [],
       ids: [],
       links: [],
       images: [],

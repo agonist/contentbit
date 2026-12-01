@@ -103,6 +103,8 @@ export interface RenderedPageFacts {
   structuredData: StructuredDataBlock[]
   /** h1-h6 in document order. text: the decoded text content, whitespace collapsed. */
   headings: RenderedHeading[]
+  /** The content headings, the headings of the content region (see intro) not nested in another, in document order. */
+  outline: RenderedHeading[]
   /** Every id attribute on the page, in order, deduplicated. */
   ids: string[]
   /** Every <a href>. */
@@ -117,7 +119,7 @@ export interface RenderedPageFacts {
    * whitespace collapsed; a content heading is a heading in the region not nested in another.
    */
   intro: string
-  /** countWords from @contentbit/core over the intro, plus the words of every content heading. */
+  /** countWords from @contentbit/core over the intro, plus the words of each heading in outline. */
   words: number
   /** Characters of visible text outside <head>, excluding script, style, template and noscript, whitespace collapsed. */
   textLength: number

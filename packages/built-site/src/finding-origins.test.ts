@@ -26,6 +26,7 @@ function builtPage(path: string, facts: Partial<RenderedPageFacts> = {}): BuiltP
       alternates: [],
       structuredData: [],
       headings: [{ level: 1, text: `Heading of ${path}`, body: '', words: 0 }],
+      outline: [],
       ids: [],
       links: [],
       images: [],

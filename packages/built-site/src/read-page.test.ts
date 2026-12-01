@@ -319,6 +319,8 @@ test('a heading inside a layout landmark does not end the section around it', ()
     { text: 'Title', body: 'One two three.', words: 4 },
     { text: 'Related', body: '', words: 1 },
   ])
+  expect(facts.outline.map(({ text }) => text)).toEqual(['Title'])
+  expect(facts.words).toBe(3 + 4)
 })
 
 test.each([
@@ -334,6 +336,7 @@ test.each([
     { text: 'Title', body: 'One two.', words: 3 },
     { text: 'Steps', body: 'Three.', words: 2 },
   ])
+  expect(facts.outline.map(({ text }) => text)).toEqual(['Title', 'Steps'])
   expect(facts.words).toBe(5)
   expect(facts.links.map(({ text }) => text)).toEqual(['Skip to content', 'Steps'])
 })
