@@ -166,6 +166,49 @@ test('--claude forces skill install without a .claude/ directory', async () => {
   expect(io.out.join('\n')).toContain('restart your Claude Code session so skills are picked up.')
 })
 
+test('--claude writes a CLAUDE.md that imports AGENTS.md, since Claude Code reads only CLAUDE.md', async () => {
+  const dir = await project()
+  const io = fakeIo()
+  await run(['agents', '--claude', '--cwd', dir], io)
+  await expect(readFile(join(dir, 'CLAUDE.md'), 'utf8')).resolves.toBe('@AGENTS.md\n')
+  expect(io.out.join('\n')).toContain('created: CLAUDE.md (@AGENTS.md import)')
+})
+
+test("--claude adds the import to the end of a person's CLAUDE.md once, and keeps their text", async () => {
+  const mine = '# Bakery\n\nUse British spelling in posts.'
+  const dir = await project({ 'CLAUDE.md': mine })
+  const io = fakeIo()
+  await run(['agents', '--claude', '--cwd', dir], io)
+  await run(['agents', '--claude', '--cwd', dir], io)
+  await expect(readFile(join(dir, 'CLAUDE.md'), 'utf8')).resolves.toBe(`${mine}\n\n@AGENTS.md\n`)
+  expect(io.out.filter((line) => line.includes('CLAUDE.md'))).toEqual([
+    'updated: CLAUDE.md (@AGENTS.md import)',
+  ])
+})
+
+test.each([
+  ['imports AGENTS.md already', 'Read the rules.\nSee @./AGENTS.md for the site.\n'],
+  ['holds the contentbit block', '<!-- contentbit:start -->\nold\n<!-- contentbit:end -->\n'],
+])('--claude leaves a CLAUDE.md that %s as it is', async (_, text) => {
+  const dir = await project({ 'CLAUDE.md': text })
+  await run(['agents', '--claude', '--cwd', dir], fakeIo())
+  await expect(readFile(join(dir, 'CLAUDE.md'), 'utf8')).resolves.toBe(text)
+})
+
+test('without the AGENTS.md block, --claude writes no CLAUDE.md', async () => {
+  const dir = await project()
+  await run(['agents', '--claude', '--no-agents-md', '--cwd', dir], fakeIo())
+  await expect(readFile(join(dir, 'CLAUDE.md'), 'utf8')).rejects.toThrow()
+})
+
+test('init --claude writes the CLAUDE.md import with the AGENTS.md block', async () => {
+  const dir = await project({ 'package.json': scripts })
+  const io = fakeIo()
+  expect(await run(['init', '-y', '--no-install', '--claude', '--cwd', dir], io)).toBe(0)
+  await expect(readFile(join(dir, 'CLAUDE.md'), 'utf8')).resolves.toBe('@AGENTS.md\n')
+  await expect(readFile(join(dir, 'AGENTS.md'), 'utf8')).resolves.toContain('contentbit:start')
+})
+
 test('--no-agents-md leaves AGENTS.md alone', async () => {
   const dir = await project()
   await run(['agents', '--claude', '--no-agents-md', '--cwd', dir], fakeIo())
@@ -186,7 +229,7 @@ test('agents --help describes agent-specific flags', async () => {
   const io = fakeIo()
   expect(await run(['agents', '--help'], io)).toBe(0)
   const out = io.out.join('\n')
-  expect(out).toContain('create .claude/ if needed and install Claude Code skills')
+  expect(out).toContain('install Claude Code skills and CLAUDE.md')
   expect(out).toContain('show agent integration status without writing files')
   expect(out).toContain('alias for --check')
   expect(out).toContain('skip writing the AGENTS.md contentbit block')
@@ -201,7 +244,9 @@ test('agents --check reports planned writes without changing files', async () =>
   expect(out).toContain('would create: AGENTS.md (contentbit block)')
   expect(out).toContain('would install: .claude/skills/contentbit-author/SKILL.md')
   expect(out).toContain('would create: .claude/')
+  expect(out).toContain('would create: CLAUDE.md (@AGENTS.md import)')
   await expect(readFile(join(dir, 'AGENTS.md'), 'utf8')).rejects.toThrow()
+  await expect(readFile(join(dir, 'CLAUDE.md'), 'utf8')).rejects.toThrow()
   await expect(
     readFile(join(dir, '.claude/skills/contentbit-author/SKILL.md'), 'utf8'),
   ).rejects.toThrow()

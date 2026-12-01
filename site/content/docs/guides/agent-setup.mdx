@@ -26,7 +26,8 @@ npx contentbit@latest init -y --ci github
 `pnpm dlx`, `yarn dlx` and `bunx` work too: `init` installs with the package
 manager of the project's lockfile either way. Leave out `--ci github` when the
 repository is not on GitHub. If you are Claude Code, add `--claude` to install
-the `contentbit-author` and `contentbit-audit` skills.
+the `contentbit-author` and `contentbit-audit` skills, and a `CLAUDE.md` that
+imports `AGENTS.md`.
 
 `init` installs `contentbit` as a dev dependency. It finds the site's Markdown
 and its build folder, and writes `contentbit.config.ts` with them, the

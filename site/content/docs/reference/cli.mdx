@@ -88,7 +88,7 @@ It writes `contentbit.config.ts` with what `check` needs:
 The config imports only a type, so `check` loads it with nothing but
 `contentbit` installed. `init` adds the `content:check` and `content:context`
 scripts, and writes the `AGENTS.md` block and, when `.claude/` exists, the
-Claude Code skills.
+Claude Code skills and a `CLAUDE.md` that imports `AGENTS.md`.
 
 `init` never overwrites a file. Run again on a project that has a config, it
 prints the `site.build`, `links.routes` and `content` that config lacks, for
@@ -103,7 +103,7 @@ Options:
 | `--cwd <path>` | Run setup in another directory. |
 | `--no-install` | Write files without installing packages. |
 | `--no-agents` | Skip `AGENTS.md` and Claude Code skills. |
-| `--claude` | Create `.claude/` and install Claude Code skills. |
+| `--claude` | Create `.claude/`, install Claude Code skills, and import `AGENTS.md` from `CLAUDE.md`. |
 | `--seo` | Scaffold `contentbit.seo.config.ts`. |
 | `--ci github` | Write a GitHub Actions workflow that installs, builds the site with its `build` script and runs `content:check`. See [Run check in CI](/docs/guides/ci). |
 | `--blocks` | Also set up typed blocks. See below. |
@@ -369,7 +369,7 @@ Options:
 
 | Option | Meaning |
 | --- | --- |
-| `--claude` | Install Claude Code skills even when `.claude/` is absent. |
+| `--claude` | Install Claude Code skills and import `AGENTS.md` from `CLAUDE.md`, even when `.claude/` is absent. |
 | `--check` | Show what would be created, refreshed, or skipped without writing files. |
 | `--dry-run` | Alias for `--check`. |
 | `--no-agents-md` | Skip `AGENTS.md` updates. |
