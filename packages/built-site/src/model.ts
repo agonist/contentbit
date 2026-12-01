@@ -39,11 +39,11 @@ export const LAYOUT_LANDMARKS: ReadonlySet<string> = new Set<Landmark>([
 export interface ElementContext {
   /** The tag plus its classes in document order, e.g. 'a.content-toc-link'. */
   selector: string
-  /** The nearest landmark ancestor element, by tag or by its ARIA role. */
+  /** The nearest landmark ancestor element, by tag or by its ARIA role. As in HTML, a header or footer inside an article, aside, main, nav or section is not one. */
   landmark?: Landmark
 }
 
-/** `layout` for a link whose nearest landmark (ElementContext.landmark) is a header, nav, aside or footer, an article's header included; `content` anywhere else. */
+/** `layout` for a link whose nearest landmark (ElementContext.landmark) is a header, nav, aside or footer; `content` anywhere else. */
 export type LinkPlacement = 'content' | 'layout'
 
 export function linkPlacement({ landmark }: ElementContext): LinkPlacement {
