@@ -370,6 +370,55 @@ test('a key that only the SEO config plans gives the contract of the page before
   expect(written.page).toBe('/blog/sourdough/')
 })
 
+test('an invalid SEO config heads the page and site contexts, and names itself when a key matches nothing', async () => {
+  const root = await project({
+    ...bakery,
+    'contentbit.seo.config.ts': `export default {
+      pageTypes: { recipe: { requiredFrontmatter: ['title'] } },
+      pageDefaults: { 'content/blog/': { type: 'recipe' } },
+      pages: { 'bread/focaccia': { type: 'recipe', slug: 'focaccia', title: 'Focaccia' } },
+    }`,
+    'valid.seo.mjs': `export default {
+      pageTypes: { recipe: { requiredFrontmatter: ['title'] } },
+      pageDefaults: [{ pathPrefix: 'content/blog/', type: 'recipe' }],
+    }`,
+  })
+  const notice = [
+    'The SEO config is invalid, so this context leaves out its page types, planned pages and contracts. Fix it, then run context again:',
+    '',
+    '- contentbit.seo.config.ts: pageDefaults: Invalid input: expected array, received object',
+  ].join('\n')
+
+  const page = await context(root, ['/blog/sourdough/'])
+  expect(page.code).toBe(0)
+  expect(page.out.startsWith(`# Page context: /blog/sourdough/\n\n${notice}\n`)).toBe(true)
+  const site = await context(root)
+  expect(site.out.startsWith(`# Site context\n\n${notice}\n`)).toBe(true)
+
+  const invalid = {
+    code: 'CB_SEO_CONFIG_INVALID',
+    file: 'contentbit.seo.config.ts',
+    message: 'pageDefaults: Invalid input: expected array, received object',
+  }
+  for (const args of [['/blog/sourdough/'], []]) {
+    const json = JSON.parse((await context(root, ['--json', ...args])).out)
+    expect(Object.keys(json).slice(0, 2)).toEqual(['schemaVersion', 'seoConfigFindings'])
+    expect(json.seoConfigFindings).toEqual([expect.objectContaining(invalid)])
+  }
+
+  const planned = await context(root, ['focaccia'])
+  expect(planned.code).toBe(2)
+  expect(planned.err).toContain(
+    'context: no built page, Markdown file, key or slug matches focaccia. The SEO config is invalid, so context cannot see the pages it plans. contentbit.seo.config.ts: pageDefaults: Invalid input: expected array, received object.',
+  )
+
+  const ignored = await context(root, ['--no-seo', '/blog/sourdough/'])
+  expect(ignored.out).not.toContain('The SEO config is invalid')
+  const valid = await context(root, ['--seo-config', 'valid.seo.mjs', '/blog/sourdough/'])
+  expect(valid.out).not.toContain('The SEO config is invalid')
+  expect(valid.out).toContain('Page type: recipe. Acceptance checks:')
+})
+
 test('with prefixDefaultLocale false, the default locale attaches without a locale prefix', async () => {
   const root = await project({
     'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { defaultLocale: 'en', prefixDefaultLocale: false, routes: { 'content/blog': '/{locale}/blog/{slug}/' } } }`,

@@ -50,7 +50,7 @@ Setup:
 
 Common:
   check [folder] [--origin <url>] [--watch] [--strict] [--strict-seo] [--json] [--seo-config <module.ts>] [--no-seo]
-  context [target] [--build <folder>] [--origin <url>] [--json]
+  context [target] [--build <folder>] [--origin <url>] [--seo-config <module.ts>] [--no-seo] [--json]
   validate [globs...] [--registry <module.ts>] [--no-generic-blocks] [--strict-warnings] [--link-resolve <mode>]
   studio [globs...] [--build <folder>] [--origin <url>] [--registry <module.ts>] [--port <n>] [--host <host>] [--no-open] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
   render <file> [--target markdown] [--registry <module.ts>] [--no-generic-blocks] [--out <file>]
@@ -266,13 +266,22 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     )
     .option('--build <folder>', 'Build folder; defaults to site.build or a detected build folder')
     .option('--origin <url>', "Site origin; defaults to site.origin or the pages' canonicals")
+    .option('--seo-config <module>', 'Load SEO contracts from this module')
+    .option('--no-seo', 'Disable SEO config discovery and contracts')
     .option('--json', 'Print stable machine-readable JSON')
     .action(async (target: string | undefined, rawOptions: Command | OptionValues) => {
       const options = optionsFrom(rawOptions)
       const { contextCommand } = await import('./commands/context.js')
       setExitCode(
         await contextCommand(
-          { target, build: options.build, origin: options.origin, json: Boolean(options.json) },
+          {
+            target,
+            build: options.build,
+            origin: options.origin,
+            seoConfig: options.seoConfig,
+            noSeo: options.seo === false ? true : undefined,
+            json: Boolean(options.json),
+          },
           io,
         ),
       )
