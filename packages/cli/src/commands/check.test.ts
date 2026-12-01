@@ -538,6 +538,25 @@ test('site.build resolves against the config file, not the current directory', a
   )
 })
 
+test('a folder passed from a monorepo root is checked with the config of the app around it', async () => {
+  const root = await project({
+    'package.json': JSON.stringify({ private: true }),
+    'apps/web/package.json': '{}',
+    'apps/web/contentbit.config.mjs': `export default { content: 'content/*.md', links: { routes: { content: '/{path}' } } }`,
+    'apps/web/content/post.md': '# Post\n\nA [missing page](/gone/).\n',
+    'apps/web/out/index.html': page(),
+    'apps/web/out/post/index.html': page(
+      'https://example.com/post/',
+      '<h1>Post</h1><p>A <a href="/gone/">missing page</a>.</p>',
+    ),
+  })
+
+  const { code, out } = await check(root, ['apps/web/out'])
+  expect(code).toBe(1)
+  expect(out).toMatch(/Markdown\s+1 file/)
+  expect(out).toContain('apps/web/content/post.md:3:18  The link /gone/ points to no built page')
+})
+
 test('a configured build folder that holds no HTML page fails, and says how to build it', async () => {
   const root = await project({
     'package.json': JSON.stringify({ dependencies: { astro: '^5.0.0' } }),
