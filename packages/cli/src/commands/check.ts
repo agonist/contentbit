@@ -157,7 +157,7 @@ function watchCheck(rerun: () => Promise<CheckRun>, folders: string[], io: Io): 
   }
   const schedule = () => {
     clearTimeout(timer)
-    timer = setTimeout(runAgain, 100)
+    timer = setTimeout(() => void runAgain(), 100)
   }
   const runAgain = async () => {
     if (running) {

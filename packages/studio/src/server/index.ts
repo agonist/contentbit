@@ -186,7 +186,9 @@ async function freePort(host: string): Promise<number> {
     server.listen(0, host, resolve)
   })
   const { port } = server.address() as AddressInfo
-  await new Promise((resolve) => server.close(resolve))
+  await new Promise((resolve) => {
+    server.close(resolve)
+  })
   return port
 }
 

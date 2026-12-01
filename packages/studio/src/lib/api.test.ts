@@ -26,7 +26,12 @@ function serve(): Request[] {
 }
 
 function settle(): Promise<void> {
-  return act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+  return act(
+    () =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      }),
+  )
 }
 
 afterEach(() => {

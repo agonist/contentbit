@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { expect, test } from 'vitest'
 
@@ -51,7 +52,7 @@ async function waitFor(condition: () => boolean, timeoutMs = 5_000): Promise<voi
   const started = Date.now()
   while (!condition()) {
     if (Date.now() - started > timeoutMs) throw new Error('Timed out waiting for a check rerun.')
-    await new Promise((resolve) => setTimeout(resolve, 25))
+    await sleep(25)
   }
 }
 

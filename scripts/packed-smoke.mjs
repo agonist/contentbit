@@ -124,9 +124,9 @@ async function candidateRegistry() {
   return {
     url: `http://127.0.0.1:${server.address().port}/`,
     close: () =>
-      new Promise((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve())),
-      ),
+      new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()))
+      }),
   }
 }
 
