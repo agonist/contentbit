@@ -153,7 +153,7 @@ async function starter(name) {
   // the candidate checks their build and Markdown here. It exits 1 on errors.
   await cli(dir, ['check'])
   // The TanStack starter renders on the server, so its build has no HTML to read.
-  await studio(dir, name === 'tanstack' ? ['--styled', '--quote'] : ['--built'])
+  await studio(dir, name === 'tanstack' ? ['--built', '--styled', '--quote'] : ['--built'])
 }
 
 async function nextProject() {

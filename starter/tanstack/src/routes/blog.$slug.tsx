@@ -10,8 +10,17 @@ import {
   titleFor,
   wordCount,
 } from '@/lib/blog'
+import { pageHead } from '@/lib/seo'
 
-export const Route = createFileRoute('/blog/$slug')({ component: BlogArticlePage })
+export const Route = createFileRoute('/blog/$slug')({
+  head: ({ params }) => {
+    const article = articleBySlug(params.slug)
+    return article
+      ? pageHead(`/blog/${params.slug}/`, titleFor(params.slug), article.description)
+      : {}
+  },
+  component: BlogArticlePage,
+})
 
 function BlogArticlePage() {
   const { slug } = Route.useParams()
