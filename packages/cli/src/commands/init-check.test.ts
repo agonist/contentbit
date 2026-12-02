@@ -1,15 +1,15 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
 
 import { run } from '../run'
 import { fakeIo } from '../run.test'
+import { tempDir } from '../../../../test/temp-dir.js'
 
 async function project(pkg: object, files: Record<string, string> = {}): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-init-check-'))
+  const dir = await tempDir('cb-init-check-')
   await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'site', ...pkg }), 'utf8')
   await writeFiles(dir, files)
   return dir
@@ -699,7 +699,7 @@ test('--ci github runs on the branch origin/HEAD names', async () => {
 })
 
 async function workspace(root: object, app: object, files: Record<string, string> = {}) {
-  const repo = await mkdtemp(join(tmpdir(), 'cb-init-repo-'))
+  const repo = await tempDir('cb-init-repo-')
   await mkdir(join(repo, '.git'))
   await writeFile(join(repo, 'package.json'), JSON.stringify({ name: 'repo', ...root }), 'utf8')
   const dir = join(repo, 'apps/web')

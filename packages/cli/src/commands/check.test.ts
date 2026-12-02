@@ -1,5 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, utimes, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, realpath, rm, utimes, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -7,12 +6,13 @@ import { expect, test } from 'vitest'
 
 import { run } from '../run.js'
 import { fakeIo } from '../run.test.js'
+import { tempDir } from '../../../../test/temp-dir.js'
 
 const fixture = (name: string) =>
   fileURLToPath(new URL(`../../../built-site/fixtures/${name}`, import.meta.url))
 
 async function project(files: Record<string, string> = {}): Promise<string> {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'cb-check-')))
+  const root = await realpath(await tempDir('cb-check-'))
   for (const [name, content] of Object.entries(files)) {
     await mkdir(dirname(join(root, name)), { recursive: true })
     await writeFile(join(root, name), content, 'utf8')

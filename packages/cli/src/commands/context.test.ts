@@ -1,13 +1,13 @@
-import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, realpath, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
 
 import { run } from '../run.js'
 import { fakeIo } from '../run.test.js'
+import { tempDir } from '../../../../test/temp-dir.js'
 
 async function project(files: Record<string, string>): Promise<string> {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'cb-context-')))
+  const root = await realpath(await tempDir('cb-context-'))
   for (const [name, content] of Object.entries(files)) {
     await mkdir(dirname(join(root, name)), { recursive: true })
     await writeFile(join(root, name), content, 'utf8')

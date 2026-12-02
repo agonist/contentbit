@@ -51,6 +51,28 @@
       "rules": {
         "typescript/no-floating-promises": "off"
       }
+    },
+    {
+      "files": ["packages/**/*.test.ts", "packages/**/*.test.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "node:fs/promises",
+                "importNames": ["mkdtemp"],
+                "message": "Use tempDir from test/temp-dir.ts: it removes the folder when the test finishes."
+              },
+              {
+                "name": "node:fs",
+                "importNames": ["mkdtempSync"],
+                "message": "Use tempDir from test/temp-dir.ts: it removes the folder when the test finishes."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

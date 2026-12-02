@@ -1,10 +1,10 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
+import { tempDir } from '../../../test/temp-dir.js'
 
 const bin = fileURLToPath(new URL('../dist/bin.js', import.meta.url))
 
@@ -30,7 +30,7 @@ test('the CLI exits quietly when its stdout closes, as a cut pipe stops a Unix t
   if (!existsSync(bin)) {
     execFileSync('pnpm', ['build'], { cwd: fileURLToPath(new URL('..', import.meta.url)) })
   }
-  const dir = await mkdtemp(join(tmpdir(), 'cb-bin-'))
+  const dir = await tempDir('cb-bin-')
   await writeFile(join(dir, 'package.json'), '{ "name": "x" }\n', 'utf8')
 
   const { code, stderr } = await runWithClosedStdout(['init', '-y', '--no-install'], dir)

@@ -1,10 +1,10 @@
-import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, realpath, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { assert, expect, test, vi } from 'vitest'
 
 import { run } from '../run'
 import { fakeIo } from '../run.test'
+import { tempDir } from '../../../../test/temp-dir.js'
 
 const studioMock = vi.hoisted(() => ({
   startStudio: vi.fn(),
@@ -40,7 +40,7 @@ async function withCwd<T>(cwd: string, fn: () => Promise<T>): Promise<T> {
 }
 
 test('studio exits 2 with neither Markdown nor a build to show', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-studio-cli-'))
+  const dir = await tempDir('cb-studio-cli-')
   const io = fakeIo()
   const starts = studioMock.startStudio.mock.calls.length
   expect(await withCwd(dir, () => run(['studio', '--no-open'], io))).toBe(2)
@@ -56,7 +56,7 @@ test('studio starts on a build with no Markdown, and forwards --build and --orig
     close: async () => {},
     closed: Promise.resolve(),
   })
-  const dir = await realpath(await mkdtemp(join(tmpdir(), 'cb-studio-cli-')))
+  const dir = await realpath(await tempDir('cb-studio-cli-'))
   await writeFixture(dir, { 'dist/index.html': '<title>Home</title>', 'site/index.html': '' })
 
   await withCwd(dir, async () => {
@@ -85,7 +85,7 @@ test('studio forwards the site section of the contentbit config', async () => {
     close: async () => {},
     closed: Promise.resolve(),
   })
-  const dir = await realpath(await mkdtemp(join(tmpdir(), 'cb-studio-cli-')))
+  const dir = await realpath(await tempDir('cb-studio-cli-'))
   await writeFixture(dir, {
     'contentbit.config.mjs':
       "export default { content: 'content/*.md', site: { build: 'site', draftField: 'hidden' } };\n",
@@ -105,7 +105,7 @@ test('studio forwards the site section of the contentbit config', async () => {
 })
 
 test('studio exits 2 when no files match', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-studio-cli-'))
+  const dir = await tempDir('cb-studio-cli-')
   const io = fakeIo()
   expect(await run(['studio', join(dir, '*.md'), '--no-open'], io)).toBe(2)
   expect(io.err.join('\n')).toContain('no files matched')
@@ -123,7 +123,7 @@ test('studio warns when it listens beyond the loopback interface', async () => {
     close: async () => {},
     closed: Promise.resolve(),
   })
-  const dir = await mkdtemp(join(tmpdir(), 'cb-studio-cli-'))
+  const dir = await tempDir('cb-studio-cli-')
   await writeFile(join(dir, 'a.md'), 'Prose.\n', 'utf8')
   // Run in the folder: an absolute glob from elsewhere lists the system temp folder, which holds
   // the folders of every test run, and took about 130 ms a run on a machine that runs the tests.
@@ -147,7 +147,7 @@ test('studio forwards page field and generic block flags, and has no --link-reso
     close: async () => {},
     closed: Promise.resolve(),
   })
-  const dir = await mkdtemp(join(tmpdir(), 'cb-studio-cli-'))
+  const dir = await tempDir('cb-studio-cli-')
   await writeFile(join(dir, 'a.md'), '---\nslug: a\n---\n\nProse.\n', 'utf8')
 
   const io = fakeIo()
@@ -179,7 +179,7 @@ test('studio with no globs reuses package script defaults from nested cwd', asyn
     close: async () => {},
     closed: Promise.resolve(),
   })
-  const dir = await mkdtemp(join(tmpdir(), 'cb-studio-cli-'))
+  const dir = await tempDir('cb-studio-cli-')
   await writeFixture(dir, {
     'package.json': JSON.stringify({
       scripts: {
@@ -214,7 +214,7 @@ test('studio forwards an explicit SEO config when project defaults disable SEO',
     close: async () => {},
     closed: Promise.resolve(),
   })
-  const dir = await mkdtemp(join(tmpdir(), 'cb-studio-cli-'))
+  const dir = await tempDir('cb-studio-cli-')
   await writeFixture(dir, {
     'contentbit.config.mjs': 'export default { content: ["content/*.md"], seo: false };\n',
     'explicit-seo.mjs': 'export default { pageTypes: {} };\n',

@@ -1,13 +1,13 @@
-import { mkdtemp, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 
 import { loadContentProject, resolveContentFiles } from './content-project'
 import { CliError } from './run'
+import { tempDir } from '../../../test/temp-dir.js'
 
 async function fixture(files: Record<string, string>): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-cp-'))
+  const dir = await tempDir('cb-cp-')
   for (const [name, content] of Object.entries(files)) {
     await writeFile(join(dir, name), content, 'utf8')
   }

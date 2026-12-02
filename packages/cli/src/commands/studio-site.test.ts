@@ -1,5 +1,4 @@
-import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, realpath, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { afterEach, assert, expect, test, vi } from 'vitest'
 
@@ -8,6 +7,7 @@ import type { StudioServer } from '@contentbit/studio'
 
 import { run } from '../run'
 import { fakeIo } from '../run.test'
+import { tempDir } from '../../../../test/temp-dir.js'
 
 const servers = vi.hoisted((): StudioServer[] => [])
 
@@ -59,7 +59,7 @@ const bakery = {
 }
 
 async function project(files: Record<string, string>): Promise<string> {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'cb-studio-site-')))
+  const root = await realpath(await tempDir('cb-studio-site-'))
   for (const [name, content] of Object.entries(files)) {
     await mkdir(dirname(join(root, name)), { recursive: true })
     await writeFile(join(root, name), content, 'utf8')
