@@ -80,16 +80,19 @@ has no page types, planned pages, or contracts from the SEO config.
 ## Name the page
 
 The target is a page path or a URL on the site's origin, a Markdown file, or a
-page key or slug, tried in that order. The key of a page that the SEO config
-plans and no Markdown file has yet prints its declared facts and its contract,
-so an agent can write the page to it. See
+page key or slug, tried in that order. A Markdown file is its path from the
+current folder, or its name, such as `first-loaf.md`, when one file has it. A
+key or slug comes from the frontmatter or the SEO config. The key of a page
+that the SEO config plans and no Markdown file has yet prints its declared
+facts and its contract, so an agent can write the page to it. See
 [Plan a page before it exists](/docs/guides/seo-contracts#plan-a-page-before-it-exists).
 
 When nothing matches, `context` exits 2 and suggests the closest page path,
 file, key, or slug. A Markdown file with no built page exits 2 and says why:
 `links.routes` gives the file no route, the build has no page at its route, or
 the file is a draft. A slug that several pages share, such as one slug in two
-locales, exits 2 and lists the pages.
+locales, exits 2 and lists the pages, and a file name that several files have
+exits 2 and lists the files.
 
 ## Print the context of the site
 

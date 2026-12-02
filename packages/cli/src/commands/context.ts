@@ -96,6 +96,11 @@ function targetPage(
         2,
         `context: ${target} names ${found.pages.length} built pages: ${found.pages.join(', ')}. Pass the path of one of them.`,
       )
+    case 'ambiguous-file':
+      throw new CliError(
+        2,
+        `context: ${target} names ${found.files.length} Markdown files: ${found.files.map(displayPath).join(', ')}. Pass the path of one of them.`,
+      )
     case 'unbuilt': {
       const { file, route } = found.document
       const reason = context.sources.unpublished.has(found.document)

@@ -195,8 +195,9 @@ agent to read.
 contentbit context [target] [--build <folder>] [--origin <url>] [--seo-config <module>] [--no-seo] [--json]
 ```
 
-The target is a page path or a URL on the site's origin, a Markdown file
-relative to the current folder, or a page key or slug, tried in that order.
+The target is a page path or a URL on the site's origin, a Markdown file, or a
+page key or slug, tried in that order. A Markdown file is its path from the
+current folder, or its name or the end of its path when one file has it.
 `context` reads the build folder from `--build`, `site.build` from the config,
 or the first folder with an `index.html` among the one the framework in
 `package.json` builds to, then `dist/client`, `dist`, `out`, `build`, `_site`,
