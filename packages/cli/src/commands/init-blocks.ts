@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
 import type { Io } from '../run.js'
 
@@ -8,7 +8,14 @@ import { loadRegistry } from '../content-project.js'
 import { writeFileAtomic } from '../write-file.js'
 import type { PackageManager } from './init-ci.js'
 import { runInstall } from './package-manager.js'
-import { detectTarget, TARGET_ADAPTERS, TARGETS, type Md, type Target } from './init-targets.js'
+import {
+  detectTarget,
+  installedManifest,
+  TARGET_ADAPTERS,
+  TARGETS,
+  type Md,
+  type Target,
+} from './init-targets.js'
 
 export interface BlocksFlags {
   target?: string
@@ -151,7 +158,7 @@ export async function prepareBlocks(
     target = detectTarget(deps)
   }
 
-  const choices = TARGET_ADAPTERS[target].markdownChoices
+  const choices = TARGET_ADAPTERS[target].markdownChoices(cwd, deps)
   let md: Md
   if (input.md) {
     if (!choices.includes(input.md as Md)) {
@@ -191,7 +198,7 @@ export async function prepareBlocks(
       '@contentbit/core',
       '@contentbit/blocks',
       ...(zod === undefined ? ['zod@^4'] : []),
-      ...TARGET_ADAPTERS[target].runtimeDependencies(md),
+      ...TARGET_ADAPTERS[target].runtimeDependencies(md, cwd),
     ],
     dev: ['@contentbit/studio'],
   }
@@ -271,15 +278,8 @@ export async function writeBlockGuide(cwd: string, io: Io): Promise<void> {
 
 /** The major version of the zod the project resolves, or names in package.json. */
 function zodMajor(cwd: string, deps: Record<string, string>): number | undefined {
-  for (let dir = cwd; ; dir = dirname(dir)) {
-    const manifest = join(dir, 'node_modules/zod/package.json')
-    if (existsSync(manifest)) {
-      const { version } = JSON.parse(readFileSync(manifest, 'utf8')) as { version: string }
-      return Number(version.split('.')[0])
-    }
-    if (dirname(dir) === dir) break
-  }
-  const major = deps.zod === undefined ? undefined : /(\d+)/.exec(deps.zod)?.[1]
+  const version = installedManifest(cwd, 'zod')?.version ?? deps.zod
+  const major = version === undefined ? undefined : /(\d+)/.exec(version)?.[1]
   return major === undefined ? undefined : Number(major)
 }
 

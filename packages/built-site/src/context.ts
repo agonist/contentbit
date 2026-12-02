@@ -1,4 +1,4 @@
-import { relative, resolve } from 'node:path'
+import { basename, relative, resolve } from 'node:path'
 
 import {
   closest,
@@ -142,6 +142,7 @@ export type ContextTarget =
   | { kind: 'page'; page: BuiltPage }
   | { kind: 'planned'; page: SeoPage; seo: SeoProjectEvaluation }
   | { kind: 'ambiguous'; pages: PagePath[] }
+  | { kind: 'ambiguous-file'; files: string[] }
   | { kind: 'unbuilt'; document: SourceDocument }
   | { kind: 'missing'; suggestion?: string }
 
@@ -150,8 +151,8 @@ const MARKDOWN_FILE = /\.mdx?$/i
 
 /**
  * Finds the built page a target names, trying in turn a page path or URL, a Markdown file
- * relative to cwd, a source document key, then a source document slug. A key or slug comes from
- * the document's page facts or its SEO page.
+ * relative to cwd or by its name or the end of its path, a source document key, then a source
+ * document slug. A key or slug comes from the document's page facts or its SEO page.
  */
 export function findContextPage(input: ContextInput, target: string, cwd: string): ContextTarget {
   const index = siteIndex(input)
@@ -176,6 +177,14 @@ export function findContextPage(input: ContextInput, target: string, cwd: string
     const file = resolve(cwd, target)
     const document = input.documents.find((candidate) => candidate.file === file)
     if (document) return attached([document])
+    const end = `/${target.replaceAll('\\', '/')}`
+    const named = input.documents.filter((candidate) =>
+      candidate.file.replaceAll('\\', '/').endsWith(end),
+    )
+    if (named.length > 1) {
+      return { kind: 'ambiguous-file', files: named.map((candidate) => candidate.file) }
+    }
+    if (named.length === 1) return attached(named)
   }
   const seoPages = new Map(input.seo?.pages.map((page) => [page.path, page]))
   const names = ({ file, facts }: SourceDocument, field: 'key' | 'slug') =>
@@ -193,7 +202,7 @@ export function findContextPage(input: ContextInput, target: string, cwd: string
 
   const candidates = [
     ...input.site.pages.map(({ path }) => path),
-    ...input.documents.map(({ file }) => relative(cwd, file)),
+    ...input.documents.flatMap(({ file }) => [relative(cwd, file), basename(file)]),
     ...input.documents.flatMap((document) => [
       ...names(document, 'key'),
       ...names(document, 'slug'),
