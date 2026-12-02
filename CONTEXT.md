@@ -81,9 +81,12 @@ concept earns a name, add it here.
 - **Link placement** — where a link on a built page sits: `content` in the
   page content outside the header, nav, aside and footer landmarks, `layout`
   anywhere else. As in HTML, a header inside an article, aside, main, nav or
-  section belongs to that element and is not a landmark. A footer is one
-  wherever it sits: it holds what the site says about the content, such as
-  its author, dates, tags, edit link and pagination. An
+  section belongs to that element and is not a landmark. A footer is layout as
+  the footer of the page, of main or of the article that is the page content,
+  where it holds the edit link, dates and pagination; inside a blockquote, a
+  card or a comment it is content. An aside is layout when at least half of
+  its words are link text, as in a sidebar or a table of contents, and a
+  callout or a pull quote is content. An
   **unlinked page** is an indexable page, other than the home page, that no
   content link on another built page points to.
 - **Page context** — what an agent needs before it writes or audits one built

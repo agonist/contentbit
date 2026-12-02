@@ -39,11 +39,11 @@ export const LAYOUT_LANDMARKS: ReadonlySet<string> = new Set<Landmark>([
 export interface ElementContext {
   /** The tag plus its classes in document order, e.g. 'a.content-toc-link'. */
   selector: string
-  /** The nearest landmark ancestor element, by tag or by its ARIA role. As in HTML, a header inside an article, aside, main, nav or section is not one. A footer is one wherever it sits. */
+  /** The nearest landmark ancestor element, by tag or by its ARIA role. As in HTML, a header inside an article, aside, main, nav or section is not one. A footer is one as the footer of the page or of main, and an aside when at least half of its words are link text. */
   landmark?: Landmark
 }
 
-/** `content` for a link in the page content (see RenderedPageFacts.intro) outside the header, nav, aside and footer landmarks; `layout` anywhere else. */
+/** `content` for a link in the page content (see RenderedPageFacts.intro), outside its layout landmarks and its article's footer; `layout` anywhere else. */
 export type LinkPlacement = 'content' | 'layout'
 
 export interface RenderedLink extends ElementContext {
@@ -112,9 +112,9 @@ export interface RenderedPageFacts {
    * The content text before the first content heading, all of it when there is none. The page
    * content is the main landmark when the page has one and no h1 outside it, narrowed to the
    * article in main that holds every h1 of main, and the whole page otherwise, outside head,
-   * title, script, style, template, noscript, pre and the layout landmarks (header, nav, aside,
-   * footer). Content text is its text outside headings, whitespace collapsed; a content heading is
-   * a heading in it not nested in another.
+   * title, script, style, template, noscript, pre, the layout landmarks (header, nav, aside,
+   * footer) and the footer of that article. Content text is its text outside headings, whitespace
+   * collapsed; a content heading is a heading in it not nested in another.
    */
   intro: string
   /** countWords from @contentbit/core over the intro, plus the words of each heading in outline. */
