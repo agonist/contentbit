@@ -1,5 +1,5 @@
 import { countWords } from '@contentbit/core'
-import { Parser } from 'htmlparser2'
+import { Parser, type Handler } from 'htmlparser2'
 
 import {
   LAYOUT_LANDMARKS,
@@ -113,6 +113,8 @@ function openSection(region: Region, heading: RenderedHeading): void {
   region.sections.push(region.open)
 }
 
+type ElementHandler = Pick<Handler, 'onopentag' | 'ontext' | 'onclosetag'>
+
 interface Capture {
   depth: number
   parts: string[]
@@ -159,6 +161,8 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   // A link to the content heading just before it, with no text between them, is that heading's
   // permalink, as Starlight renders it beside each heading with a hidden label.
   let permalink: string | undefined
+  const layoutAsides: boolean[] = []
+  let asides = 0
 
   const capture = (finish: Capture['finish'], { visibleOnly = false, imageAlts = false } = {}) =>
     captures.push({ depth: stack.length - 1, parts: [], visibleOnly, imageAlts, finish })
@@ -180,11 +184,11 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   }
 
   const parser = new Parser(
-    {
+    deferAsides(layoutAsides, {
       onopentag(name, attribs) {
         const parent = stack.at(-1)
         const role = attribs.role?.trim().toLowerCase().split(WHITESPACE)[0]
-        const own = landmarkOf(name, role, parent)
+        const own = landmarkOf(name, role, parent, name === 'aside' && layoutAsides[asides++])
         const landmark = own ?? parent?.landmark
         const visible = (parent?.visible ?? true) && !HIDDEN_TEXT_TAGS.has(name)
         const level = HEADING_LEVELS.get(name)
@@ -329,7 +333,7 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
           open.finish(open.parts.join(''))
         }
       },
-    },
+    }),
     { decodeEntities: true },
   )
   parser.write(html)
@@ -361,15 +365,15 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
  * As HTML maps it, a header inside sectioning content or main is that element's, not the page's.
  * A footer is layout as the footer of the page or of main, and stays content in a blockquote, a
  * card or a comment. The footer of the article in main is layout only when that article is the
- * page content (see Frame.articleFooter).
+ * page content (see Frame.articleFooter). An aside is layout as a sidebar or a table of contents.
  */
 function landmarkOf(
   name: string,
   role: string | undefined,
   parent: Frame | undefined,
+  layoutAside: boolean | undefined,
 ): Landmark | undefined {
   switch (name) {
-    case 'aside':
     case 'main':
     case 'nav':
       return name
@@ -379,8 +383,76 @@ function landmarkOf(
     case 'footer':
       if (parent === undefined || parent.scope === 'page' || parent.scope === 'main') return name
       break
+    case 'aside':
+      if (layoutAside) return name
+      break
   }
   return role === undefined ? undefined : LANDMARK_ROLES.get(role)
+}
+
+/**
+ * Holds back the events inside each aside until it closes, then sends them on, so that the reader
+ * knows at its start whether it is layout, and pushes each verdict to layout in document order. An
+ * aside is layout as a sidebar or a table of contents is, when at least half of its words are link
+ * text, and not as a callout or a pull quote is. One with no words is layout too.
+ */
+function deferAsides(layout: boolean[], reader: ElementHandler): ElementHandler {
+  const held: (() => void)[] = []
+  const open: { index: number; depth: number; text: string[]; linkText: string[] }[] = []
+  const stack: { visible: boolean; link: boolean }[] = []
+  const breakText = () => {
+    for (const aside of open) {
+      aside.text.push(' ')
+      aside.linkText.push(' ')
+    }
+  }
+  return {
+    onopentag(name, attribs, implied) {
+      if (name === 'aside') {
+        open.push({ index: layout.length, depth: stack.length, text: [], linkText: [] })
+        layout.push(true)
+      }
+      if (open.length === 0) {
+        reader.onopentag(name, attribs, implied)
+        return
+      }
+      held.push(() => reader.onopentag(name, attribs, implied))
+      if (!INLINE_TAGS.has(name)) breakText()
+      const parent = stack.at(-1)
+      stack.push({
+        visible: (parent?.visible ?? true) && !HIDDEN_TEXT_TAGS.has(name),
+        link: (parent?.link ?? false) || (name === 'a' && attribs.href !== undefined),
+      })
+    },
+    ontext(text) {
+      if (open.length === 0) {
+        reader.ontext(text)
+        return
+      }
+      held.push(() => reader.ontext(text))
+      const frame = stack.at(-1)
+      if (frame?.visible === false) return
+      for (const aside of open) {
+        aside.text.push(text)
+        if (frame?.link) aside.linkText.push(text)
+      }
+    },
+    onclosetag(name, implied) {
+      if (open.length === 0) {
+        reader.onclosetag(name, implied)
+        return
+      }
+      held.push(() => reader.onclosetag(name, implied))
+      stack.pop()
+      if (!INLINE_TAGS.has(name)) breakText()
+      const aside = open.at(-1)
+      if (aside?.depth !== stack.length) return
+      open.pop()
+      const words = countWords(aside.text.join(''))
+      layout[aside.index] = countWords(aside.linkText.join('')) * 2 >= words
+      if (open.length === 0) for (const event of held.splice(0)) event()
+    },
+  }
 }
 
 function isLayout(landmark: Landmark | undefined): boolean {

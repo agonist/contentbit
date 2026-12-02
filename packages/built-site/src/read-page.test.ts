@@ -206,6 +206,55 @@ test("the footer of the page content is layout, and a testimonial's or a card's 
   ])
 })
 
+test.each([
+  [
+    'Starlight',
+    '<main><h1 id="_top">Getting Started</h1><div class="sl-markdown-content"><p>Starlight is a documentation theme.</p><aside aria-label="See it in action" class="starlight-aside starlight-aside--tip"><p class="starlight-aside__title" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M1 1h2"/></svg>See it in action</p><div class="starlight-aside__content"><p>Try Starlight in your browser: <a href="https://stackblitz.com/github/withastro/starlight">open the template on StackBlitz</a>.</p></div></aside></div></main>',
+    'Starlight is a documentation theme. See it in action Try Starlight in your browser: open the template on StackBlitz.',
+  ],
+  [
+    "the starters' callout block",
+    '<main><article><h1>Grinder notes</h1><p>Write every change down.</p><aside data-cb-styled class="bg-card my-6 border"><div class="flex items-center gap-2"><svg aria-hidden="true"></svg><span class="font-mono">Tip</span><span class="ml-1">Move in one language</span></div><div class="px-4 py-3"><p>Record each change in <a href="/blog/dialing-in-espresso/">one unit</a>.</p></div></aside></article></main>',
+    'Write every change down. Tip Move in one language Record each change in one unit.',
+  ],
+])('a callout as %s renders it is content', (_, html, body) => {
+  const facts = readRenderedPageFacts(html)
+  expect(facts.outline.map((heading) => heading.body)).toStrictEqual([body])
+  expect(facts.links.map(({ landmark, placement }) => [landmark, placement])).toStrictEqual([
+    ['main', 'content'],
+  ])
+})
+
+test.each([
+  [
+    'a table of contents in a nav, as Starlight, VitePress, Docusaurus and MDN render it',
+    '<aside class="right-sidebar"><nav aria-labelledby="toc-title"><h2 id="toc-title">On this page</h2><ul><li><a href="#steps">Steps</a></li><li><a href="#notes">Notes</a></li></ul></nav></aside>',
+    'nav',
+  ],
+  [
+    'a sidebar of links with no nav, as Nextra and Fumadocs render it',
+    '<aside class="nextra-sidebar"><ul><li><a href="/docs/">Introduction</a></li><li><button>Guide</button><ul><li><a href="/docs/guide/markdown/">Markdown</a></li></ul></li></ul></aside>',
+    'aside',
+  ],
+  [
+    'a list of related posts',
+    '<aside><h2>Related</h2><ul><li><a href="/blog/rye/">Rye bread at home</a></li><li><a href="/blog/spelt/">Baking with spelt</a></li></ul></aside>',
+    'aside',
+  ],
+])('%s is layout, even inside the page content', (_, aside, landmark) => {
+  const facts = readRenderedPageFacts(
+    `<main><h1>Title</h1><p>One two.</p>${aside}<h2 id="steps">Steps</h2><p>Three.</p></main>`,
+  )
+  expect(facts.outline.map(({ text, body }) => [text, body])).toStrictEqual([
+    ['Title', 'One two.'],
+    ['Steps', 'Three.'],
+  ])
+  expect(facts.links.map((link) => [link.landmark, link.placement])).toStrictEqual([
+    [landmark, 'layout'],
+    [landmark, 'layout'],
+  ])
+})
+
 const DOCS_PAGES = {
   Docusaurus: [
     '<nav aria-label="Main" class="navbar"><a href="/">My Site</a></nav>',
@@ -470,7 +519,7 @@ test('links set side by side keep their words apart, and code blocks are not sec
 
 test('a heading inside a layout landmark does not end the section around it', () => {
   const facts = readRenderedPageFacts(
-    '<header><h1>Site</h1></header><main><p>Before the title.</p><h1>Title</h1><p>One two</p><aside><h2>Related</h2><p>Skipped</p></aside><p>three.</p><script>var x = "not text"</script></main><footer><p>Footer</p></footer>',
+    '<header><h1>Site</h1></header><main><p>Before the title.</p><h1>Title</h1><p>One two</p><aside><h2>Related</h2><a href="/rye/">Skipped</a></aside><p>three.</p><script>var x = "not text"</script></main><footer><p>Footer</p></footer>',
   )
   expect(facts.intro).toBe('Before the title.')
   expect(facts.headings.map(({ text, body, words }) => ({ text, body, words }))).toStrictEqual([
@@ -530,7 +579,7 @@ test('a main element that does not render leaves the whole page as content', () 
 
 test("the page's words are its intro and its content headings with their sections", () => {
   const facts = readRenderedPageFacts(
-    '<header><h1>Site</h1></header><main><p>Before the title.</p><h1>Title</h1><p>One two</p><aside><h2>Related</h2><p>Skipped</p></aside><p>three.</p><h2>Empty</h2></main><footer><h2>Footer</h2></footer>',
+    '<header><h1>Site</h1></header><main><p>Before the title.</p><h1>Title</h1><p>One two</p><aside><h2>Related</h2><a href="/rye/">Skipped</a></aside><p>three.</p><h2>Empty</h2></main><footer><h2>Footer</h2></footer>',
   )
   expect(facts.words).toBe(8)
   expect(readRenderedPageFacts('<main><p>Only an intro here.</p></main>').words).toBe(4)
