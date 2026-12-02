@@ -178,8 +178,9 @@ Exit codes:
 - `1` when warnings are found and `--strict` is passed.
 - `1` when SEO warnings are found and `--strict-seo` is passed.
 - `2` for command input problems: nothing to check, a build folder that is
-  missing or holds no HTML page, a URL in place of a folder, an unknown option,
-  or an invalid option value.
+  missing or holds no HTML page, a URL in place of a folder, a registry module
+  that is missing or does not default-export an array of block definitions, an
+  unknown option, or an invalid option value.
 
 Every code that `check` can report is in [Finding codes](/docs/reference/finding-codes).
 Use [Check a site](/docs/guides/check) for workflow guidance.
@@ -215,7 +216,9 @@ Exit codes:
 
 - `0` when the context prints.
 - `2` for command input problems: no build folder, a missing build folder, a
-  target that matches no built page or several, or an invalid `--origin`.
+  registry module that is missing or does not default-export an array of block
+  definitions, a target that matches no built page or several, or an invalid
+  `--origin`.
 
 Use [Give an agent a page's context](/docs/guides/context) for workflow
 guidance.
@@ -243,7 +246,8 @@ Exit codes:
 - `1` when errors are found.
 - `1` when warnings are found and `--strict-warnings` is passed.
 - `2` for command input problems such as missing or unmatched globs, or a
-  missing registry module.
+  registry module that is missing or does not default-export an array of
+  block definitions.
 
 ## adopt
 

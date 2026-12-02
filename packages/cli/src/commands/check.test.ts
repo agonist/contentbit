@@ -1,5 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, utimes, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, realpath, rm, utimes, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -7,12 +6,13 @@ import { expect, test } from 'vitest'
 
 import { run } from '../run.js'
 import { fakeIo } from '../run.test.js'
+import { tempDir } from '../../../../test/temp-dir.js'
 
 const fixture = (name: string) =>
   fileURLToPath(new URL(`../../../built-site/fixtures/${name}`, import.meta.url))
 
 async function project(files: Record<string, string> = {}): Promise<string> {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'cb-check-')))
+  const root = await realpath(await tempDir('cb-check-'))
   for (const [name, content] of Object.entries(files)) {
     await mkdir(dirname(join(root, name)), { recursive: true })
     await writeFile(join(root, name), content, 'utf8')
@@ -866,6 +866,32 @@ test('--strict-seo fails on SEO warnings, which exit 0 without it, and --no-seo 
   const off = await check(root, ['--json', '--strict-seo', '--no-seo'])
   expect(off.code).toBe(0)
   expect(seo(off.out)).toEqual([])
+})
+
+test('check reports a page type the SEO config does not define, and the frontmatter and blocks a page type requires', async () => {
+  const root = await project({
+    'contentbit.config.mjs': `export default { content: 'content/*.md', seo: './seo.mjs' }`,
+    'seo.mjs': `export default {
+      pageTypes: { recipe: { requiredFrontmatter: ['author'], requiredBlocks: ['steps'] } },
+    }`,
+    'content/bread.md': '---\nslug: bread\ntype: recipe\n---\n\n# Bread\n',
+    'content/rye.md':
+      '---\nslug: rye\ntype: recipe\nauthor: Ana\n---\n\n# Rye\n\n:::steps\n1. Mix\n2. Bake\n:::\n',
+    'content/news.md': '---\nslug: news\ntype: news\n---\n\n# News\n',
+  })
+
+  const result = await check(root, ['--json'])
+  expect(result.code).toBe(0)
+  expect(
+    JSON.parse(result.out)
+      .content.findings.filter(({ source }: { source: string }) => source === 'seo')
+      .map(({ file, code, severity }: Record<string, string>) => [file, code, severity]),
+  ).toEqual([
+    ['content/bread.md', 'CB_SEO_BLOCK_REQUIRED', 'warning'],
+    ['content/bread.md', 'CB_SEO_FRONTMATTER_MISSING', 'warning'],
+    ['content/news.md', 'CB_SEO_TYPE_UNKNOWN', 'warning'],
+  ])
+  expect((await check(root, ['--strict-seo'])).code).toBe(1)
 })
 
 test("the SEO config's link minimums count content links on the built pages only, and --strict-seo fails on them", async () => {

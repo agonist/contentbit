@@ -1,6 +1,5 @@
-import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
+import { mkdir, realpath, writeFile } from 'node:fs/promises'
 import { connect } from 'node:net'
-import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, assert, expect, test } from 'vitest'
 
@@ -8,6 +7,7 @@ import { startStudio, type StudioServer } from './index'
 import { scanDocument, scanProject } from './scan'
 import { scanPage, scanSite } from './site'
 import type { StudioOptions } from './types'
+import { tempDir } from '../../../../test/temp-dir.js'
 
 const runningServers: StudioServer[] = []
 
@@ -345,7 +345,7 @@ function withoutMarkdown(files: Record<string, string>): Record<string, string> 
 }
 
 async function fixture(files: Record<string, string>): Promise<string> {
-  const dir = await realpath(await mkdtemp(join(tmpdir(), 'cb-studio-site-')))
+  const dir = await realpath(await tempDir('cb-studio-site-'))
   for (const [path, content] of Object.entries(files)) {
     const fullPath = join(dir, path)
     await mkdir(dirname(fullPath), { recursive: true })

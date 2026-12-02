@@ -2,13 +2,13 @@ import type * as ChildProcess from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type * as Core from '@contentbit/core'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { initCommand } from './init'
+import { tempDir } from '../../../../test/temp-dir.js'
 
 vi.mock('@contentbit/core', async (importOriginal) => ({
   ...(await importOriginal<typeof Core>()),
@@ -33,14 +33,10 @@ async function withProject(
   files: Record<string, string>,
   body: (cwd: string) => Promise<void>,
 ): Promise<void> {
-  const cwd = await mkdtemp(join(tmpdir(), 'cb-init-install-'))
-  try {
-    await writeFile(join(cwd, 'package.json'), JSON.stringify({ name: 'rc-consumer', ...pkg }))
-    for (const [name, content] of Object.entries(files)) await writeFile(join(cwd, name), content)
-    await body(cwd)
-  } finally {
-    await rm(cwd, { recursive: true, force: true })
-  }
+  const cwd = await tempDir('cb-init-install-')
+  await writeFile(join(cwd, 'package.json'), JSON.stringify({ name: 'rc-consumer', ...pkg }))
+  for (const [name, content] of Object.entries(files)) await writeFile(join(cwd, name), content)
+  await body(cwd)
 }
 
 test('init installs contentbit alone, as a dev dependency at the CLI version', async () => {
@@ -56,22 +52,18 @@ test('init installs contentbit alone, as a dev dependency at the CLI version', a
 })
 
 test('in a workspace folder, init installs with the package manager of the lockfile at the root', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'cb-init-install-root-'))
-  try {
-    await mkdir(join(root, '.git'))
-    await writeFile(join(root, 'pnpm-lock.yaml'), '')
-    const cwd = join(root, 'apps/web')
-    await mkdir(cwd, { recursive: true })
-    await writeFile(join(cwd, 'package.json'), JSON.stringify({ name: 'web' }))
-    expect(await initCommand({ cwd, yes: true, noAgents: true }, io)).toBe(0)
-    expect(spawn).toHaveBeenCalledWith(
-      'pnpm',
-      ['add', '-D', 'contentbit@1.0.0-rc.0'],
-      expect.objectContaining({ cwd }),
-    )
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
+  const root = await tempDir('cb-init-install-root-')
+  await mkdir(join(root, '.git'))
+  await writeFile(join(root, 'pnpm-lock.yaml'), '')
+  const cwd = join(root, 'apps/web')
+  await mkdir(cwd, { recursive: true })
+  await writeFile(join(cwd, 'package.json'), JSON.stringify({ name: 'web' }))
+  expect(await initCommand({ cwd, yes: true, noAgents: true }, io)).toBe(0)
+  expect(spawn).toHaveBeenCalledWith(
+    'pnpm',
+    ['add', '-D', 'contentbit@1.0.0-rc.0'],
+    expect.objectContaining({ cwd }),
+  )
 })
 
 test.each(['react', 'astro', 'markdown'])(
