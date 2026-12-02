@@ -1,4 +1,5 @@
 import { VERSION } from '@contentbit/core'
+import { ProjectLoadError } from '@contentbit/project'
 import { Command, CommanderError, Option, type OptionValues } from 'commander'
 
 import { color, section } from './cli-format.js'
@@ -96,7 +97,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     await program.parseAsync(argv, { from: 'user' })
     return exitCode
   } catch (err) {
-    if (err instanceof CliError) {
+    if (err instanceof CliError || err instanceof ProjectLoadError) {
       io.stderr(err.message)
       return err.exitCode
     }

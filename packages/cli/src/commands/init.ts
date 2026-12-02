@@ -108,6 +108,7 @@ export interface InitCommandInput extends BlocksFlags {
 }
 
 interface PackageJson {
+  type?: string
   scripts?: Record<string, string>
   dependencies?: Record<string, string>
   devDependencies?: Record<string, string>
@@ -167,6 +168,10 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
   }
 
   const markdown = await findMarkdown(cwd)
+  // The configs are written with import and export. Node reads a .ts file as CommonJS in a
+  // package that declares it, which is what npm init writes, so there they are .mts files.
+  const extension = pkg.type === 'commonjs' ? 'mts' : 'ts'
+  const seoConfigName = `contentbit.seo.config.${extension}`
   const existing = await existingConfig(cwd, io)
   const configured = existing?.config.content
   const contentFiles = configured
@@ -194,16 +199,17 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
     const fields = [
       ...contentConfig(examples ? [EXAMPLE_CONTENT_GLOB] : markdown.globs),
       ...(blocks ? BLOCKS_CONFIG : []),
-      ...(input.seo ? ["  seo: './contentbit.seo.config.ts',"] : []),
+      ...(input.seo ? [`  seo: './${seoConfigName}',`] : []),
       ...(site.proposal ? linksConfig(site.proposal) : []),
       ...(site.siteBuild ? siteBuildConfig(site.siteBuild) : []),
     ]
-    const result = await scaffold(join(cwd, 'contentbit.config.ts'), configFile(fields))
-    io.stdout(`${result}: contentbit.config.ts`)
+    const configName = `contentbit.config.${extension}`
+    const result = await scaffold(join(cwd, configName), configFile(fields))
+    io.stdout(`${result}: ${configName}`)
   }
   if (input.seo) {
-    const result = await scaffold(join(cwd, 'contentbit.seo.config.ts'), SEO_CONFIG_TEMPLATE)
-    io.stdout(`${result}: contentbit.seo.config.ts`)
+    const result = await scaffold(join(cwd, seoConfigName), SEO_CONFIG_TEMPLATE)
+    io.stdout(`${result}: ${seoConfigName}`)
   }
 
   const blockSteps = blocks
