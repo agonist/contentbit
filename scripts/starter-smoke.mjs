@@ -12,13 +12,13 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const dir = join(root, 'starter', starter)
 const expectedSlugs = ['dialing-in-espresso', 'grinder-setting-notes', 'espresso-recipe-log']
 const expectedScripts = {
+  // check reads the built pages, so it runs after the build.
   check:
-    'pnpm lint && pnpm format:check && pnpm content:check && pnpm typecheck && pnpm build && pnpm smoke',
-  'content:check': 'contentbit validate "content/**/*.md" --registry ./blocks/registry.ts',
-  studio: 'contentbit studio "content/**/*.md" --registry ./blocks/registry.ts',
+    'pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm content:check && pnpm smoke',
+  'content:check': 'contentbit check',
+  'content:context': 'contentbit context',
+  studio: 'contentbit studio',
   smoke: `node ../../scripts/starter-smoke.mjs ${starter}`,
-  // contentbit context reads built HTML pages, which only the Astro build writes.
-  ...(starter === 'astro' && { 'content:context': 'contentbit context' }),
 }
 const REMOVED_COMMAND = /contentbit (links|stats|snapshot|brief)\b/
 
@@ -136,6 +136,12 @@ if (starter === 'astro') {
   assert(existsSync(join(dir, 'dist/server/server.js')), 'TanStack server build output is missing')
   const routeTree = read('src/routeTree.gen.ts')
   assert(routeTree.includes('/blog'), 'route tree is missing /blog routes')
+  for (const slug of expectedSlugs) {
+    assert(
+      existsSync(join(dir, `dist/client/blog/${slug}/index.html`)),
+      `${slug} page was not prerendered, so check has no built page to read`,
+    )
+  }
 }
 
 console.log(`[${starter}] starter smoke passed`)
