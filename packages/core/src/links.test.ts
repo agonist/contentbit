@@ -143,10 +143,10 @@ test('indexes and validates thousands of pages in linear time', () => {
     data: { slug: `p${i}`, linksTo: [`p${(i + 1) % size}`] },
   }))
 
-  const started = performance.now()
+  const started = Date.now()
   const index = linkIndex(inputs)
   const rows = linkDiagnostics(inputs)
-  const elapsed = performance.now() - started
+  const elapsed = Date.now() - started
 
   expect(index.pages.get('p0')?.linkedFrom).toEqual([`p${size - 1}`])
   expect(rows).toEqual([])
@@ -163,9 +163,9 @@ test('indexes a page linked from every other page in linear time', () => {
   }))
   inputs.push({ path: 'hub.md', data: { slug: 'hub', linksTo: [] } })
 
-  const started = performance.now()
+  const started = Date.now()
   const hub = linkIndex(inputs).pages.get('hub')
-  const elapsed = performance.now() - started
+  const elapsed = Date.now() - started
 
   expect(hub?.linkedFrom).toHaveLength(size)
   expect(hub?.linkedFrom[size - 1]).toBe(`p${size - 1}`)
@@ -282,9 +282,9 @@ test('hints for a broken link on every one of a thousand pages', () => {
     data: { slug, linksTo: [slugs[(i + 1) % slugs.length], brokenTarget(slugs, random)] },
   }))
 
-  const started = performance.now()
+  const started = Date.now()
   const rows = linkDiagnostics(inputs)
-  const elapsed = performance.now() - started
+  const elapsed = Date.now() - started
 
   const unresolved = rows.filter((r) => r.diagnostic.code === 'CB_LINK_UNRESOLVED')
   expect(unresolved.length).toBeGreaterThan(900)

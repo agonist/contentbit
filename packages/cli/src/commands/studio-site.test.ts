@@ -91,7 +91,23 @@ interface Findings {
 interface Report {
   summary: unknown
   findings: Array<Finding & { origin: { kind: string; file?: string } }>
-  content: Findings & { findings: Array<Finding & { file: string }> }
+  content: { findings: Array<Finding & { file: string }> }
+}
+
+interface SiteResponse {
+  summary: unknown
+  agentGuidanceFindings: Array<Finding & { file: string }>
+  configFindings: Finding[]
+}
+
+interface ProjectResponse {
+  summary: unknown
+  agentGuidanceFindings: Array<Finding & { file: string }>
+  files: Array<{ relativePath: string; findings: unknown }>
+}
+
+interface DocumentResponse extends Findings {
+  file: { status: string }
 }
 
 const codes = ({ findings }: Findings) => findings.map(({ code }) => code)
@@ -113,14 +129,14 @@ async function studio(root: string) {
   const server = servers.at(-1)
   assert(server, 'contentbit studio started no server')
   const { url } = server
-  const get = async (path: string) => (await fetch(new URL(path, url))).json()
+  const get = async <Response>(path: string) =>
+    (await (await fetch(new URL(path, url))).json()) as Response
   return {
     get,
-    summary: async () => ((await get('/api/site')) as Report).summary,
+    summary: async () => (await get<SiteResponse>('/api/site')).summary,
     pageFindings: async (path: string) =>
       codes(
-        ((await get(`/api/page?path=${encodeURIComponent(path)}`)) as { context: Findings })
-          .context,
+        (await get<{ context: Findings }>(`/api/page?path=${encodeURIComponent(path)}`)).context,
       ),
   }
 }
@@ -151,13 +167,15 @@ test('Studio lists the stale Claude Code skill finding in both views that count 
   const report = await checkJson(root)
   const served = await studio(root)
   const drift = report.content.findings.filter(({ source }) => source === 'agents')
-  const documents = await served.get('/api/project')
+  const documents = await served.get<ProjectResponse>('/api/project')
 
   const fromRoot = (findings: Array<{ file: string }>) =>
     findings.map((finding) => ({ ...finding, file: relative(root, finding.file) }))
 
   expect(drift.map(({ code }) => code)).toEqual(['CB_SKILL_DRIFT'])
-  expect(fromRoot((await served.get('/api/site')).agentGuidanceFindings)).toEqual(drift)
+  expect(fromRoot((await served.get<SiteResponse>('/api/site')).agentGuidanceFindings)).toEqual(
+    drift,
+  )
   expect(fromRoot(documents.agentGuidanceFindings)).toEqual(drift)
   expect(documents.summary).toMatchObject(
     counts([...report.content.findings, ...report.findings.filter(atSource)]),
@@ -180,7 +198,7 @@ test('A document in Studio counts and lists the findings check puts at its file,
 
   const report = await checkJson(root)
   const served = await studio(root)
-  const documents = await served.get('/api/project')
+  const documents = await served.get<ProjectResponse>('/api/project')
   const atFile = (file: string) => [
     ...report.findings.filter((finding) => atSource(finding) && finding.origin.file === file),
     ...report.content.findings.filter((finding) => finding.file === file),
@@ -197,7 +215,7 @@ test('A document in Studio counts and lists the findings check puts at its file,
   expect(documents.summary).toMatchObject(
     counts([...report.content.findings, ...report.findings.filter(atSource)]),
   )
-  const bread = await served.get('/api/document?path=content/bread.md')
+  const bread = await served.get<DocumentResponse>('/api/document?path=content/bread.md')
   expect(bread.file.status).toBe('error')
   expect(codes(bread)).toEqual(['CB_LINK_PAGE_MISSING', 'CB_SEO_SECTION_MISSING'])
   expect(bread.findings[0]).toMatchObject({
@@ -225,13 +243,13 @@ test('Studio ignores what the check settings ignore and lists an unused ignore e
 
   const report = await checkJson(root)
   const served = await studio(root)
-  const site = await served.get('/api/site')
+  const site = await served.get<SiteResponse>('/api/site')
 
   expect(report.summary).toMatchObject({ warnings: 2, ignored: 1 })
   expect(await served.summary()).toEqual(report.summary)
   expect(await served.pageFindings('/bread/')).toEqual([])
   expect(await served.pageFindings('/rye/')).toEqual(['CB_PAGE_IMAGE_ALT_MISSING'])
-  expect(site.configFindings.map(({ code }: Finding) => code)).toEqual(['CB_CONFIG_IGNORE_UNUSED'])
+  expect(site.configFindings.map(({ code }) => code)).toEqual(['CB_CONFIG_IGNORE_UNUSED'])
 }, 30_000)
 
 test('Studio reads an edited SEO config on the next request, as check does', async () => {

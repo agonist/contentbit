@@ -177,7 +177,7 @@ test('a leading byte order mark is not part of line 1', () => {
   const { document } = parseDocument('﻿:::callout{title="Hi"}\nBody.\n:::\n')
   const block = document.children[0] as BlockNode
   expect(block.openPosition.end.column).toBe(23)
-  expect(block.propPositions.title.start.column).toBe(12)
+  expect(block.propPositions?.title?.start.column).toBe(12)
 
   const heading = parseDocument('﻿# Title\n').document.children[0] as MarkdownNode
   expect(heading.value).toBe('# Title\n')

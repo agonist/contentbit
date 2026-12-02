@@ -55,6 +55,7 @@ const contentFinding = (severity: ContentProjectFinding['severity']): ContentPro
 test('a site check lists the built pages without their facts and counts errors and warnings from both parts', () => {
   const content = {
     files: 1,
+    attached: 1,
     findings: [contentFinding('error'), contentFinding('warning'), contentFinding('info')],
   }
   const check = createSiteCheck({
@@ -83,7 +84,7 @@ test('a site check without a build has no pages and says where it looked', () =>
   const check = createSiteCheck({
     input: { kind: 'none', searched: ['/site/dist', '/site/out'] },
     findings: [],
-    content: { files: 2, findings: [contentFinding('warning')] },
+    content: { files: 2, attached: 0, findings: [contentFinding('warning')] },
   })
 
   expect(check.pages).toEqual([])
@@ -94,7 +95,7 @@ test('a site check without a build has no pages and says where it looked', () =>
     summary: { pages: 0, errors: 0, warnings: 1, ignored: 0 },
     pages: [],
     findings: [],
-    content: { files: 2, findings: [contentFinding('warning')] },
+    content: { files: 2, attached: 0, findings: [contentFinding('warning')] },
   })
 })
 
