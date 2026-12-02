@@ -1,11 +1,11 @@
-import { mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterEach, expect, test } from 'vitest'
 
 import { scanDocument, scanProject } from './scan'
 import { startStudio, type StudioServer } from './index'
+import { tempDir } from '../../../../test/temp-dir.js'
 
 const root = fileURLToPath(new URL('../../../..', import.meta.url))
 const runningServers: StudioServer[] = []
@@ -523,7 +523,7 @@ export function Callout() { return createElement('aside', { 'data-project-styled
 })
 
 async function fixture(files: Record<string, string>): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-studio-'))
+  const dir = await tempDir('cb-studio-')
   for (const [path, content] of Object.entries(files)) {
     const fullPath = join(dir, path)
     await mkdir(dirname(fullPath), { recursive: true })

@@ -1,15 +1,15 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
 
 import { run } from '../run'
 import { fakeIo } from '../run.test'
+import { tempDir } from '../../../../test/temp-dir.js'
 
 async function project(pkg: object, files: Record<string, string> = {}): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-init-check-'))
+  const dir = await tempDir('cb-init-check-')
   await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'site', ...pkg }), 'utf8')
   await writeFiles(dir, files)
   return dir
@@ -476,6 +476,29 @@ test('init keeps a content:check script the project already has, and says when i
   )
 })
 
+test('init keeps the scripts a 1.x init wrote and names each one that runs a removed command', async () => {
+  const scripts = {
+    'content:check': 'contentbit validate',
+    'content:links': 'contentbit links',
+    'content:doctor': 'contentbit doctor',
+    'seo:ci': 'pnpm build && contentbit doctor --strict-warnings',
+    studio: 'contentbit studio',
+  }
+  const dir = await project({ scripts })
+
+  const { code, out } = await init(dir)
+
+  expect(code).toBe(0)
+  const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'))
+  expect(pkg.scripts).toEqual({ ...scripts, 'content:context': 'contentbit context' })
+  expect(out.split('\n').filter((line) => line.startsWith('kept script'))).toEqual([
+    'kept script: content:check, which runs "contentbit validate". Change it to "contentbit check" to check the built pages.',
+    'kept script: content:links, which runs "contentbit links", a command 2.0 removed. Remove it: contentbit check and contentbit context replace the removed commands.',
+    'kept script: content:doctor, which runs "contentbit doctor", a command 2.0 removed. Remove it: contentbit check and contentbit context replace the removed commands.',
+    'kept script: seo:ci, which runs "contentbit doctor", a command 2.0 removed. Remove it: contentbit check and contentbit context replace the removed commands.',
+  ])
+})
+
 test('re-running init on a config of its own prints what check needs instead of skipping it', async () => {
   const dir = await project(
     { dependencies: { astro: '^6.0.0' } },
@@ -699,7 +722,7 @@ test('--ci github runs on the branch origin/HEAD names', async () => {
 })
 
 async function workspace(root: object, app: object, files: Record<string, string> = {}) {
-  const repo = await mkdtemp(join(tmpdir(), 'cb-init-repo-'))
+  const repo = await tempDir('cb-init-repo-')
   await mkdir(join(repo, '.git'))
   await writeFile(join(repo, 'package.json'), JSON.stringify({ name: 'repo', ...root }), 'utf8')
   const dir = join(repo, 'apps/web')

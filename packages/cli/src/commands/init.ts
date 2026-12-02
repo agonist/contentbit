@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import { VERSION } from '@contentbit/core'
 
-import type { Io } from '../run.js'
+import { REMOVED_COMMANDS, type Io } from '../run.js'
 
 import { resolveContentFiles } from '../content-project.js'
 import { addCommand, packageManagerSetup, runInstall } from './package-manager.js'
@@ -82,6 +82,7 @@ const SCRIPTS = {
   'content:check': 'contentbit check',
   'content:context': 'contentbit context',
 }
+const REMOVED_COMMAND = new RegExp(`\\bcontentbit (?:${[...REMOVED_COMMANDS.keys()].join('|')})\\b`)
 
 /** Write a file unless it already exists; returns what happened for the summary. */
 async function scaffold(path: string, content: string): Promise<'created' | 'skipped'> {
@@ -247,6 +248,14 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
     } else if (name === 'content:check' && !/\bcontentbit check\b/.test(current)) {
       io.stdout(
         `kept script: content:check, which runs "${current}". Change it to "${command}" to check the built pages.`,
+      )
+    }
+  }
+  for (const [name, command] of Object.entries(scripts)) {
+    const removed = name === 'content:check' ? undefined : REMOVED_COMMAND.exec(command)?.[0]
+    if (removed) {
+      io.stdout(
+        `kept script: ${name}, which runs "${removed}", a command 2.0 removed. Remove it: contentbit check and contentbit context replace the removed commands.`,
       )
     }
   }

@@ -1,7 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { cp, mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { cp, mkdir, readdir, readFile, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { VERSION } from '@contentbit/core'
@@ -9,9 +8,10 @@ import { expect, test } from 'vitest'
 
 import { run } from '../run'
 import { fakeIo } from '../run.test'
+import { tempDir } from '../../../../test/temp-dir.js'
 
 async function project(pkg: object): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-init-'))
+  const dir = await tempDir('cb-init-')
   await writeFile(join(dir, 'package.json'), JSON.stringify(pkg, null, 2), 'utf8')
   return dir
 }
@@ -293,7 +293,7 @@ test('init rejects an unknown target', async () => {
 })
 
 test('init fails cleanly without a package.json', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-init-empty-'))
+  const dir = await tempDir('cb-init-empty-')
   const io = fakeIo()
   expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], io)).toBe(1)
   expect(io.err.join('\n')).toContain('No package.json')
@@ -426,7 +426,7 @@ async function initDyingAfter(
   source: string,
   line?: number,
 ): Promise<{ files: Map<string, string>; lines: number }> {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-init-dies-'))
+  const dir = await tempDir('cb-init-dies-')
   await cp(source, dir, { recursive: true })
   const runJs = pathToFileURL(fileURLToPath(new URL('../../dist/run.js', import.meta.url))).href
   const script = `import { run } from ${JSON.stringify(runJs)}
@@ -448,7 +448,7 @@ test('init leaves every file it writes whole when it dies after any line it prin
   if (!existsSync(fileURLToPath(new URL('../../dist/run.js', import.meta.url)))) {
     execFileSync('pnpm', ['build'], { cwd: fileURLToPath(new URL('../..', import.meta.url)) })
   }
-  const monorepo = await mkdtemp(join(tmpdir(), 'cb-init-monorepo-'))
+  const monorepo = await tempDir('cb-init-monorepo-')
   const write = async (path: string, content: string) => {
     await mkdir(dirname(join(monorepo, path)), { recursive: true })
     await writeFile(join(monorepo, path), content, 'utf8')

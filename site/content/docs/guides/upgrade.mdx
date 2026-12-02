@@ -6,12 +6,37 @@ description: Move a 1.x project from doctor to check, and from links, stats, sna
 Contentbit 2.0 [checks the pages your build wrote](/docs/guides/why-contentbit).
 `contentbit check` replaces `doctor`, and `contentbit context` replaces
 `links`, `stats`, `snapshot`, and `brief`. Both commands read a build folder.
-Checking a running server comes later. This page lists every breaking change,
-in the words of the package changelogs.
+Checking a running server comes later.
 
-Move every contentbit package to 2.0 at once. `@contentbit/react`,
-`@contentbit/astro` and `@contentbit/blocks` have no changes of their own, but
-the packages share one version and must match.
+## Upgrade step by step
+
+1. Move every contentbit package in `package.json` to 2.0 at once.
+   `@contentbit/react`, `@contentbit/astro` and `@contentbit/blocks` have no
+   changes of their own, but the packages share one version and must match,
+   and `contentbit studio` starts only the Studio of its own version. Name the
+   packages your project has, and with npm run `npm install` in place of
+   `pnpm add`:
+
+   ```bash
+   pnpm add -D contentbit@latest @contentbit/studio@latest
+   pnpm add @contentbit/core@latest @contentbit/blocks@latest @contentbit/astro@latest
+   ```
+
+2. Build the site. `check` and `context` read its build folder.
+3. Run `contentbit init`. It keeps your files, prints the `site.build` and
+   `links.routes` that the config lacks, names each script that runs a removed
+   command, and replaces the agent guidance that 1.x installed.
+4. Add the printed fields to `contentbit.config.ts`. Change the
+   `content:check` script to `contentbit check`, and remove the scripts that
+   run removed commands. In CI, build the site before `content:check` runs.
+5. Delete `.contentbit/link-index.json`. Nothing reads or writes it any more.
+6. Run `content:check` and fix what it reports. If you kept the example that
+   1.x `init` wrote, `check` reports it: `content/related.md` has no built
+   page, and the example page has no title. Delete the two files and the
+   example page, or give each a page with a title and a description.
+
+The sections below list every breaking change, in the words of the package
+changelogs.
 
 ## Replace doctor with check
 
@@ -89,8 +114,7 @@ the packages share one version and must match.
 
 ## Set up with init, adopt and agents
 
-After the build, run `contentbit init` again. It keeps your files and prints
-the `site.build` and `links.routes` that the config lacks. See
+`init` prints the config fields that `check` needs. See
 [Site fields](/docs/reference/configuration#site-fields) and
 [Page routes](/docs/reference/configuration#page-routes). `content` is optional
 in the config, but `validate` still needs it or explicit globs.
@@ -101,16 +125,19 @@ in the config, but `validate` still needs it or explicit globs.
   need `--blocks`.
 - The `content:check` script that `init` writes runs `contentbit check`, not
   `contentbit validate`. `init` keeps an existing `content:check` script and
-  prints a note, and writes no `content:links` or `content:doctor` script.
-  Remove the scripts that run removed commands.
+  prints a note, and writes no `content:links` or `content:doctor` script. It
+  keeps every other script too, and names each one that runs a removed command
+  for you to remove.
 - `adopt` has no `--dry-run`, which did nothing, since `adopt` changes no file.
   It proposes a frontmatter `title` only where one is missing, and no `slug`.
   `adopt --json` prints a `contentbit.adoption.v2`, where 1.x printed a
   `contentbit.adoption.v1`. Its finding and proposal paths are relative to the
   project root, and it has no `dryRun` field.
 - The agent guidance that 1.x installed tells agents to run removed commands.
-  Run `contentbit agents` to replace it. `check` warns with `CB_SKILL_DRIFT`
-  while an installed skill is older than version 10.
+  `init` replaces it as `contentbit agents` does: the `AGENTS.md` block, and
+  the Claude Code skills when `.claude/` exists. With `init --no-agents`, run
+  `contentbit agents`. `check` warns with `CB_SKILL_DRIFT` while an installed
+  skill is older than version 10.
 
 ## Studio
 
@@ -118,6 +145,9 @@ in the config, but `validate` still needs it or explicit globs.
   document lists no frontmatter links or backlinks, since its built page lists
   the links in and out.
 - `contentbit studio` has no `--link-resolve` or `--min-section-words`.
+- `contentbit studio` starts only the `@contentbit/studio` of its own version.
+  With a 1.x Studio still installed, it exits 2 and prints the command that
+  installs the right one.
 - `startStudio`, `scanProject` and `scanDocument` take `loadSeo`, a function
   that reads the SEO config, in place of `seoConfig` and `seoConfigPath`, and
   take no `minSectionWords`. `scanGraph` and the `StudioGraph` type are

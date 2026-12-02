@@ -1,11 +1,11 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, test } from 'vitest'
 
 import { run } from '../run'
 import { fakeIo } from '../run.test'
+import { tempDir } from '../../../../test/temp-dir.js'
 
 test('instructions emits the LLM authoring guide', async () => {
   const io = fakeIo()
@@ -44,7 +44,7 @@ test('--out writes to a file', async () => {
 })
 
 test('instructions loads the custom registry from contentbit config', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-guides-config-'))
+  const dir = await tempDir('cb-guides-config-')
   const coreUrl = pathToFileURL(
     join(new URL('../../..', import.meta.url).pathname, 'core/dist/index.js'),
   ).href
