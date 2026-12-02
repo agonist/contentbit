@@ -47,10 +47,11 @@ the dependency baseline, and overrides every Contentbit dependency with a fresh
 tarball. Only those temporary lockfiles change.
 
 It runs both complete starter checks, initializes and builds a fresh Next.js
-`src/app` consumer, and checks the installed Studio dashboard, graph, and document
-previews. TanStack previews must use the copied styled renderers. Each consumer
-asserts that its installed entry points match the candidate build. Temporary
-projects and local servers are removed when the checks finish.
+`src/app` consumer, and checks the installed Studio's built pages, document
+dashboard and document previews. TanStack previews must use the copied styled
+renderers. Each consumer asserts that its installed entry points match the
+candidate build. Temporary projects and local servers are removed when the
+checks finish.
 
 The Next.js consumer exercises init's actual package installation against a
 temporary local registry serving the candidate tarballs. Third-party packages
@@ -89,7 +90,8 @@ After it publishes:
    `next` must point to the prerelease and `latest` must still point to 1.x.
 2. Try the 2.0 product from the registry on a site that builds to static
    HTML: once with npm in a project new to contentbit, once with pnpm in a
-   project on 1.x.
+   project on 1.x. When npm says "No matching version" for the new
+   prerelease, its cache is stale: pass `--prefer-online`.
 
    ```bash
    npx contentbit@next init
@@ -97,16 +99,25 @@ After it publishes:
    npm run content:check
    npm run content:context
    npx contentbit context <page path>
+   npm install -D @contentbit/studio@next
+   npx contentbit studio --no-open
    ```
 
    `init` must find the build and attach the Markdown to its pages, and install
    packages at its own version. `check` must name the build, its pages and the
    origin, and point each finding at a Markdown line, a template element or a
-   page. `context` must list every built page, and `context <page path>` must
-   print the page's outline, links and findings. In the 1.x project, add every contentbit
-   package at the same `next` version, then follow
-   [Upgrade from 1.x](https://contentbit.dev/docs/guides/upgrade). Open
-   `pnpm run studio` and look at the built pages.
+   page. Plant a broken link in a Markdown file, a nav link to a missing page
+   and a page without a description, rebuild, and see each one reported at its
+   Markdown line, at `nav a` and at its Markdown file. `context` must list
+   every built page, and `context <page path>` must print the page's outline,
+   links and findings. Studio must answer `curl localhost:4377/api/site` with
+   the built pages.
+
+   Set the 1.x project up with `pnpm dlx contentbit@1.0.0 init`, then follow
+   [Upgrade from 1.x](https://github.com/agonist/contentbit/blob/v2/site/content/docs/guides/upgrade.mdx)
+   step by step, with every contentbit package at the same `next` version.
+   `contentbit.dev` serves the 1.x docs until 2.0.0, so it has no such page.
+   Open `pnpm run studio` and look at the built pages.
 3. Record regressions as GitHub issues, including the package version,
    framework, Node version, reproduction, and expected behavior. Add a
    changeset for each fix: the next version pull request prepares the next
@@ -165,25 +176,25 @@ pnpm install --frozen-lockfile
 pnpm check
 ```
 
-The smoke checks assert the `/blog` and `/blog/{slug}` demo, contentbit metadata,
-keyword usage, generated backlinks, first-run script names, contentbit dependency
-versions, and starter build output. They are not a replacement for visual
-review, but they catch broken demo wiring quickly.
+A starter's `check` lints, type-checks and builds it, runs `contentbit check`
+on the build, then the smoke checks. They assert the `/blog` and `/blog/{slug}`
+demo, contentbit metadata, keyword usage, the links between the demo articles,
+the script names, one version for every contentbit package, and the built
+pages, which the TanStack starter prerenders to `dist/client`. They are not a
+replacement for visual review, but they catch broken demo wiring quickly.
 
 For visual review, run `pnpm studio` in the starter and open
 `http://localhost:4377`, then stop the server before continuing.
 
 ## After 2.0 is published
 
-The starters install the published CLI, which has no `check` or `context`
-command before 2.0. Their `check` script runs `validate` without `check`, and
-the Astro starter's `content:context` script waits for 2.0. The packed checks
-run the candidate's `check` on their build.
+The starters pin the prerelease that `pnpm starter:sync` last wrote, such as
+`2.0.0-next.0`. Their `content:check` script runs `contentbit check` after the
+build, and both have a `content:context` script. The packed checks also run
+the candidate's `check` on their build.
 
-After 2.0 is published, run `pnpm starter:sync <version>`, then add
-`contentbit check` after the build to both starters and to
-`scripts/starter-smoke.mjs`. The TanStack starter renders on the server, so its
-build has no HTML pages for `check` or `context` to read.
+After 2.0.0 is published, run `pnpm starter:sync 2.0.0` so the starters
+install it with `^2.0.0` ranges, then run the starter gates.
 
 ## Content and docs
 

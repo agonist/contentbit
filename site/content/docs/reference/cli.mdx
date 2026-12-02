@@ -99,7 +99,8 @@ Claude Code skills and a `CLAUDE.md` that imports `AGENTS.md`.
 `init` never overwrites a file. Run again on a project that has a config, it
 prints the `site.build`, `links.routes` and `content` that config lacks, for
 you to add. It keeps an existing `content:check` script, and says so when the
-script does not run `contentbit check`.
+script does not run `contentbit check`. It keeps every other script too, and
+names each one that runs a [removed command](#removed-commands).
 
 Options:
 
@@ -288,8 +289,10 @@ contentbit studio [globs...] [--build <folder>] [--origin <url>] [--registry <mo
 ```
 
 Studio is a separate package, `@contentbit/studio`. `init --blocks` installs
-it. Otherwise, add it as a dev dependency. Without it, `contentbit studio`
-exits 2 and prints the install command for the project's package manager.
+it. Otherwise, add it as a dev dependency, at the same version as
+`contentbit`. Without it, or with another version, `contentbit studio` exits 2
+and prints the command that installs its own version with the project's
+package manager.
 
 Options:
 
