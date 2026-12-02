@@ -16,12 +16,20 @@
   },
   "changesets": [
     "agents-and-adopt-leftovers",
+    "astro-example-renders",
     "check-reads-built-pages",
+    "context-by-file-name",
     "context-for-agents",
     "core-api",
     "init-and-adopt-set-up-check",
+    "noindex-link-is-a-suggestion",
+    "reader-docs-chrome",
+    "registry-extension-message",
+    "registry-input-errors",
     "renderers-move-together",
+    "seo-type-missing-place",
     "studio-reads-built-pages",
+    "studio-same-version",
     "usage-errors-exit-2"
   ]
 }

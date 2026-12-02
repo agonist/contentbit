@@ -1,5 +1,24 @@
 # contentbit
 
+## 2.0.0-next.1
+
+### Patch Changes
+
+- 5b8e0ba: The example page that `init --blocks` writes in an Astro project renders as an article. Its prose went through the escaped-paragraph fallback, so `# Hello` showed as a paragraph, and its valid `callout` and `steps` blocks showed as invalid-block boxes, since the page passed no component for them. `init` now writes `blocks/markdown.ts`, which renders prose with Astro's own Markdown processor, and installs that processor at the version the project's Astro uses: `@astrojs/markdown-satteri` from Astro 7, `@astrojs/markdown-remark` before it. Without the styled pack, it also writes `blocks/CalloutBlock.astro` and `blocks/StepsBlock.astro` for the example page. `--md none` skips the processor.
+- c33efe4: `contentbit context <page>` takes a Markdown file by its name, such as `first-loaf.md`, or by the end of its path, when one file has it. It took a Markdown file only by its path from the current folder, so a file name found nothing unless the frontmatter's `slug` matched it. A name that several files have exits 2 and lists them, and a target that matches nothing suggests a file name too.
+- e60de7f: A link to a page marked `noindex` (`CB_LINK_NOINDEX_TARGET`) is an `info` finding. It was a warning, so a site whose footer links to a `noindex` privacy or legal page had a warning on every page and failed `check --strict`. Set `check.severity` in the config to get the warning back.
+- 612d890: `check`, `context` and Studio leave a docs theme's table of contents, breadcrumbs, edit link, last-updated date and pagination out of a built page's content, so they no longer add to its words, its outline or its content links, and count a callout as content. On a Docusaurus or Fumadocs page, where the table of contents sits in `main` beside the page's `article`, the page content is that `article` when it holds the `h1`. A `footer` is layout as the footer of the page, of `main` or of that `article`, where Starlight and Docusaurus put the edit link and pagination; a testimonial's attribution in a `blockquote` and a card's footer stay content. An `aside` is layout when at least half of its words are link text, as in a sidebar or a table of contents, and content otherwise: the text and links of a callout, such as Starlight's asides and the callout block of the starters, now count. A link outside the page content, such as a skip link or the breadcrumbs that Nextra renders around `main`, is a layout link, so it no longer counts toward a link contract or makes a page linked.
+- 65552f8: A registry module with an extension Node cannot import, such as `blocks/registry.tsx`, is an input error that exits 2 and says to use a `.ts`, `.mts`, `.js` or `.mjs` file. The message said that a TypeScript registry needs Node 22.18 or later, even on a Node that already runs TypeScript, and the command exited 1.
+- 60cde4e: A registry module that does not default-export an array of block definitions is an input error: `validate`, `check`, `context` and the other commands that load it exit 2, as they do when the module is missing. They exited 1, the code `check` uses for a site with errors, and the message named `--registry` even when the registry came from the config.
+- f49c869: `CB_SEO_TYPE_MISSING` points at line 1 of the Markdown file, as the other frontmatter findings do, and its hint says where a page type comes from: `type` in the frontmatter, a `pages` entry of the SEO config, or a `pageDefaults` entry whose `pathPrefix` holds the file. It named the file alone, with no hint.
+- 0d2f492: `contentbit studio` starts only the `@contentbit/studio` of its own version. With another version installed, such as a 1.x Studio left after an upgrade, it exits 2 and prints the install command for the right one; it started that Studio, which showed no built pages. The command it prints when Studio is missing names the version too, so it no longer installs the Studio that `latest` points to.
+
+  `contentbit init` names each package script that runs a command 2.0 removed, such as the `content:doctor` and `content:links` scripts that 1.x `init` wrote, and says to remove it.
+
+- Updated dependencies [f49c869]
+  - @contentbit/core@2.0.0-next.1
+  - @contentbit/blocks@2.0.0-next.1
+
 ## 2.0.0-next.0
 
 ### Major Changes
