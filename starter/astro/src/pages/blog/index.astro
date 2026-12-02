@@ -5,7 +5,10 @@ import Layout from "@/layouts/main.astro"
 const articles = await getBlogArticles()
 ---
 
-<Layout>
+<Layout
+  title="Blog | contentbit Astro starter"
+  description="Three espresso articles that show contentbit's blocks and internal links."
+>
   <main class="mx-auto max-w-2xl px-6 py-12">
     <div class="mb-8">
       <p class="font-mono text-xs tracking-wider text-muted-foreground uppercase">

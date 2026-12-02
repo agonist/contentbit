@@ -38,7 +38,10 @@ const keywordTags = [
 ].filter(Boolean)
 ---
 
-<Layout>
+<Layout
+  title={titleFor(article.meta.slug, articles)}
+  description={String(article.entry.data.description)}
+>
   <div class="border-b border-border/60">
     <header class="mx-auto flex max-w-2xl items-center justify-between px-6 py-4">
       <a href="/blog" class="text-xs text-muted-foreground transition-colors hover:text-foreground">
