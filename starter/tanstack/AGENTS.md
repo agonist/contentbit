@@ -1,54 +1,23 @@
 <!-- contentbit:start -->
 
-## contentbit content (generated — edits inside this block are overwritten)
+## contentbit (generated, edits inside this block are overwritten)
 
-This project validates Markdown content with contentbit. Documents are plain
-Markdown plus directive blocks (`:::name{props} ... :::`), each with a schema.
-Find the nearest `contentbit.config.*` or workspace package that declares
-contentbit (it may be nested in a monorepo), and run commands from that
-directory. The config holds the canonical content glob, registry, link fields,
-page routes, and SEO config, so commands normally need no repeated project flags.
-`contentbit check` and `contentbit context` read the site's build folder, so
-build the site first.
+contentbit checks the pages that this site's build writes for SEO and link problems, and points each finding at a Markdown line, a template element or a page. Run the commands below from the folder that holds the contentbit config.
 
-When writing or editing content:
+1. **Check.** Run `pnpm run content:check`. It reads the built pages. When it finds no build folder, or says that the content changed after the build, rebuild with `pnpm run build` and run it again.
+2. **Read the context** of a page before you edit it: `pnpm run content:context <page>`, where `<page>` is its path, URL, Markdown file, key or slug. It prints what the page serves, its outline with heading ids, its links in and out, its findings, and the contract of its SEO page type. When the page has a contract, meet each of its acceptance checks. For a new page, run `pnpm run content:context` alone. It lists the site's pages with their primary keywords. Link to related pages, and choose a primary keyword that no other page of the same locale declares. When the SEO config plans the new page, `pnpm run content:context <key>` prints its contract before the file exists.
+3. **Fix the source** of each error and warning:
+   - A finding at `file:line` comes from that Markdown file. Fix it there.
+   - A finding on an element across pages, such as `nav a on 6 pages`, comes from the layout or a shared component. Fix it once, in that template.
+   - A finding on a page path alone has no Markdown file. Fix the template or the data that renders that page.
+   - A link to a missing page or id gets a target that exists, or goes. Write a new page only when you are asked to.
+   - A finding that is there on purpose, such as a page short by design or a link to a path another app serves, stays as it is. Report it with the `check.ignore` entry you propose and its reason, and add the entry only when you are asked to.
+4. **Rebuild and check again.** Rebuild with `pnpm run build`, then run `pnpm run content:check`. Repeat until no error or warning that you can fix remains, and report the ones left. Info findings are suggestions, so leave them unless you are asked to act on them.
 
-1. Fetch the live authoring guide first — never guess block syntax:
-   `contentbit instructions --audience llm`
-2. Read the context before writing. For an existing page, run
-   `contentbit context <page>` with its path, URL, Markdown file, key or slug:
-   it prints what the page serves, its outline, its links in and out, its
-   findings, and the contract of its SEO page type. For a new page that the
-   SEO config plans, `contentbit context <key>` prints its contract before the
-   file exists. For any new page, run `contentbit context` for the site: pick
-   link targets from its pages, and check that no other page of the same
-   locale declares your primary keyword.
-3. Write plain Markdown; use blocks where the guide's use-when guidance fits,
-   and treat the contract as the structure brief: satisfy its acceptance checks.
-4. Link to related pages from the content. The SEO config's link minimums
-   count content links on the built pages, not links in the header, nav,
-   aside or footer. If sibling documents use `slug` / `linksTo`, author
-   frontmatter links with existing slugs, and give a new page
-   `keywords.primary` and `keywords.secondary`.
-5. Validate until clean (exit 0): `contentbit validate <file>`.
-   Diagnostics print as `file:line:col severity CODE message` with fix hints.
-   For link frontmatter, validate the full content glob so cross-file checks run.
+Write links as ordinary Markdown links to the page's URL, with `#id` for a heading. The context of the target page lists its heading ids. A contract's link minimums count the links in a page's content, not the links in the header, nav, aside or footer.
 
-When auditing content health:
+To audit the site, run `pnpm run content:check` and `pnpm run content:context`, then report each finding with the place to fix it, and leave the files as they are.
 
-- `contentbit check` prints a read-only report on the pages in the site's
-  build folder and on the Markdown content: built-page findings, validation
-  issues, link issues, SEO contract findings, thin sections, block-less long
-  documents, and missing image alt text. Without a build folder, only the
-  Markdown checks run.
-- `contentbit check --json` prints the
-  same findings as one JSON report for agents and CI.
-- `contentbit context` prints every built page with its primary keyword and
-  links in, the keywords several pages declare, the unlinked pages, and the
-  template findings. `contentbit context <page>` prints one page, and
-  `--json` adds every link.
-
-If `contentbit` is unavailable, suggest `npx contentbit@latest init` instead
-of inventing block syntax.
+This project defines typed blocks (`:::name{props}`). Read `contentbit-guide.md` before you write or change one.
 
 <!-- contentbit:end -->

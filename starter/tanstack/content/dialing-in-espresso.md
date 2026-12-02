@@ -1,6 +1,7 @@
 ---
 slug: dialing-in-espresso
 title: Dialing in espresso
+description: "How to dial in an espresso shot: set the dose, change one variable at a time, and judge the cup by taste."
 linksTo:
   - grinder-setting-notes
   - espresso-recipe-log
