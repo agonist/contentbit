@@ -10,6 +10,7 @@ import {
   type BuiltPage,
   type BuiltSite,
   type Landmark,
+  type RenderedLink,
   type RenderedPageFacts,
   type SiteSources,
 } from './index.js'
@@ -42,9 +43,10 @@ function builtSite(pages: BuiltPage[]): BuiltSite {
   return { root: '/site/dist', pages, files: pages.map(({ file }) => file), redirects: [] }
 }
 
-const link = (href: string, landmark?: Landmark, selector = 'a') => ({
+const link = (href: string, landmark?: Landmark, selector = 'a'): RenderedLink => ({
   href,
   selector,
+  placement: landmark === 'main' || landmark === undefined ? 'content' : 'layout',
   text: '',
   ...(landmark && { landmark }),
 })

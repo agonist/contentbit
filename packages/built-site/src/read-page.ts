@@ -1,5 +1,5 @@
 import { countWords } from '@contentbit/core'
-import { Parser } from 'htmlparser2'
+import { Parser, type Handler } from 'htmlparser2'
 
 import {
   LAYOUT_LANDMARKS,
@@ -19,11 +19,9 @@ const HEADING_LEVELS = new Map<string, RenderedHeading['level']>([
   ['h5', 5],
   ['h6', 6],
 ])
-const LANDMARK_TAGS = new Set(['header', 'nav', 'main', 'aside', 'footer'])
-// As HTML maps them, a header or footer inside sectioning content or main belongs to that element
-// rather than to the page, so it is not a landmark.
 const SECTIONING_TAGS = new Set(['article', 'aside', 'main', 'nav', 'section'])
 const SECTIONING_ROLES = new Set(['article', 'complementary', 'main', 'navigation', 'region'])
+const SECTIONING_ROOTS = new Set(['blockquote', 'details', 'dialog', 'fieldset', 'figure', 'td'])
 const LANDMARK_ROLES = new Map<string, Landmark>([
   ['banner', 'header'],
   ['navigation', 'nav'],
@@ -72,10 +70,24 @@ interface Frame {
   landmark?: Landmark
   /** Inside, or itself, an element of SECTIONING_TAGS or SECTIONING_ROLES. */
   sectioning: boolean
+  /**
+   * The nearest element of SECTIONING_TAGS, SECTIONING_ROLES or SECTIONING_ROOTS that holds this
+   * element or is it, as a footer belongs to it: none, main, the outermost article in main, or
+   * another one.
+   */
+  scope: 'page' | 'main' | 'article' | 'other'
   visible: boolean
   svg: boolean
   content: boolean
   main: boolean
+  /** The outermost article in main that holds this element, or is it. */
+  article?: Region
+  /**
+   * Inside the footer of that article. Its text and links are the article's only when the page
+   * content is main: a card's footer is content, the footer of the article that is the page
+   * content is layout.
+   */
+  articleFooter: boolean
   heading: boolean
 }
 
@@ -100,6 +112,8 @@ function openSection(region: Region, heading: RenderedHeading): void {
   region.open = { heading, parts: [] }
   region.sections.push(region.open)
 }
+
+type ElementHandler = Pick<Handler, 'onopentag' | 'ontext' | 'onclosetag'>
 
 interface Capture {
   depth: number
@@ -129,16 +143,26 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   const captures: Capture[] = []
   let pendingSpace = false
   // The page's content is its main landmark when it has one, unless the page's h1 sits outside
-  // it, as in a hero above main. That is known only at the end, so the text inside main is kept
-  // apart as well as with the rest.
+  // it, as in a hero above main. Within main, it is the article that holds every h1 of main, as
+  // docs layouts set a table of contents beside that article. That is known only at the end, so
+  // the text inside main and inside each article in it is kept apart as well as with the rest,
+  // and so is each link's placement.
   const page = emptyRegion()
   const main = emptyRegion()
   let hasMain = false
   let h1OutsideMain = false
-  const regions = (frame: Frame | undefined) => (frame?.main ? [page, main] : [page])
+  const h1Articles = new Set<Region | undefined>()
+  const regions = (frame: Frame | undefined): Region[] => [
+    page,
+    ...(frame?.main ? [main] : []),
+    ...(frame?.article && !frame.articleFooter ? [frame.article] : []),
+  ]
+  const pendingLinks: { link: RenderedLink; within: Region[] }[] = []
   // A link to the content heading just before it, with no text between them, is that heading's
   // permalink, as Starlight renders it beside each heading with a hidden label.
   let permalink: string | undefined
+  const layoutAsides: boolean[] = []
+  let asides = 0
 
   const capture = (finish: Capture['finish'], { visibleOnly = false, imageAlts = false } = {}) =>
     captures.push({ depth: stack.length - 1, parts: [], visibleOnly, imageAlts, finish })
@@ -148,7 +172,8 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   let closed = false
   const breakText = () => {
     for (const open of captures) if (open.parts.at(-1) !== ' ') open.parts.push(' ')
-    for (const region of [page, main]) {
+    const article = stack.at(-1)?.article
+    for (const region of article ? [page, main, article] : [page, main]) {
       const { parts } = region.open
       if (parts.at(-1) !== ' ') parts.push(' ')
     }
@@ -159,31 +184,45 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   }
 
   const parser = new Parser(
-    {
+    deferAsides(layoutAsides, {
       onopentag(name, attribs) {
         const parent = stack.at(-1)
         const role = attribs.role?.trim().toLowerCase().split(WHITESPACE)[0]
-        const own = landmarkOf(name, role, parent?.sectioning ?? false)
+        const own = landmarkOf(name, role, parent, name === 'aside' && layoutAsides[asides++])
         const landmark = own ?? parent?.landmark
         const visible = (parent?.visible ?? true) && !HIDDEN_TEXT_TAGS.has(name)
         const level = HEADING_LEVELS.get(name)
+        const sectioning =
+          SECTIONING_TAGS.has(name) || (role !== undefined && SECTIONING_ROLES.has(role))
         const frame: Frame = {
           name,
           landmark,
-          sectioning:
-            (parent?.sectioning ?? false) ||
-            SECTIONING_TAGS.has(name) ||
-            (role !== undefined && SECTIONING_ROLES.has(role)),
+          sectioning: sectioning || (parent?.sectioning ?? false),
+          scope:
+            own === 'main'
+              ? 'main'
+              : sectioning || SECTIONING_ROOTS.has(name)
+                ? 'other'
+                : (parent?.scope ?? 'page'),
           visible,
           svg: name === 'svg' || (parent?.svg ?? false),
           content:
             visible &&
             name !== 'pre' &&
             (parent?.content ?? true) &&
-            !(landmark && LAYOUT_LANDMARKS.has(landmark)) &&
+            !isLayout(landmark) &&
             !(name === 'a' && attribs.href !== undefined && attribs.href === permalink),
           main: own === 'main' || (parent?.main ?? false),
+          article: parent?.article,
+          articleFooter:
+            (parent?.articleFooter ?? false) ||
+            (name === 'footer' && own === undefined && parent?.scope === 'article'),
           heading: level !== undefined || (parent?.heading ?? false),
+        }
+        const isArticle = role ? role === 'article' : name === 'article'
+        if (isArticle && frame.main && frame.content && !frame.article) {
+          frame.article = emptyRegion()
+          frame.scope = 'article'
         }
         if (own === 'main' && frame.content) hasMain = true
         if (name !== 'a' && !INLINE_TAGS.has(name)) breakText()
@@ -199,7 +238,10 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
             for (const region of regions(frame)) openSection(region, heading)
             permalink = attribs.id === undefined ? undefined : `#${attribs.id}`
           }
-          if (level === 1 && frame.content && !frame.main) h1OutsideMain = true
+          if (level === 1 && frame.content) {
+            if (frame.main) h1Articles.add(frame.article)
+            else h1OutsideMain = true
+          }
           capture(
             (text) => {
               heading.text = collapseWhitespace(text)
@@ -236,9 +278,11 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
                 href: attribs.href,
                 ...(attribs.rel !== undefined && { rel: attribs.rel }),
                 ...elementContext(frame, attribs.class),
+                placement: 'layout',
                 text: '',
               }
               facts.links.push(link)
+              if (!isLayout(frame.landmark)) pendingLinks.push({ link, within: regions(frame) })
               const label = attribs['aria-label']
               capture(
                 (text) => (link.text = collapseWhitespace(text) || collapseWhitespace(label ?? '')),
@@ -289,12 +333,18 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
           open.finish(open.parts.join(''))
         }
       },
-    },
+    }),
     { decodeEntities: true },
   )
   parser.write(html)
   parser.end()
-  for (const { heading, parts } of (hasMain && !h1OutsideMain ? main : page).sections) {
+  const [h1Article] = h1Articles
+  const content =
+    !hasMain || h1OutsideMain ? page : h1Articles.size === 1 && h1Article ? h1Article : main
+  for (const { link, within } of pendingLinks) {
+    if (within.includes(content)) link.placement = 'content'
+  }
+  for (const { heading, parts } of content.sections) {
     const body = collapseWhitespace(parts.join(''))
     if (!heading) {
       facts.intro = body
@@ -311,14 +361,102 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   return facts
 }
 
+/**
+ * As HTML maps it, a header inside sectioning content or main is that element's, not the page's.
+ * A footer is layout as the footer of the page or of main, and stays content in a blockquote, a
+ * card or a comment. The footer of the article in main is layout only when that article is the
+ * page content (see Frame.articleFooter). An aside is layout as a sidebar or a table of contents.
+ */
 function landmarkOf(
   name: string,
   role: string | undefined,
-  inSectioning: boolean,
+  parent: Frame | undefined,
+  layoutAside: boolean | undefined,
 ): Landmark | undefined {
-  const scoped = inSectioning && (name === 'header' || name === 'footer')
-  if (LANDMARK_TAGS.has(name) && !scoped) return name as Landmark
+  switch (name) {
+    case 'main':
+    case 'nav':
+      return name
+    case 'header':
+      if (!parent?.sectioning) return name
+      break
+    case 'footer':
+      if (parent === undefined || parent.scope === 'page' || parent.scope === 'main') return name
+      break
+    case 'aside':
+      if (layoutAside) return name
+      break
+  }
   return role === undefined ? undefined : LANDMARK_ROLES.get(role)
+}
+
+/**
+ * Holds back the events inside each aside until it closes, then sends them on, so that the reader
+ * knows at its start whether it is layout, and pushes each verdict to layout in document order. An
+ * aside is layout as a sidebar or a table of contents is, when at least half of its words are link
+ * text, and not as a callout or a pull quote is. One with no words is layout too.
+ */
+function deferAsides(layout: boolean[], reader: ElementHandler): ElementHandler {
+  const held: (() => void)[] = []
+  const open: { index: number; depth: number; text: string[]; linkText: string[] }[] = []
+  const stack: { visible: boolean; link: boolean }[] = []
+  const breakText = () => {
+    for (const aside of open) {
+      aside.text.push(' ')
+      aside.linkText.push(' ')
+    }
+  }
+  return {
+    onopentag(name, attribs, implied) {
+      if (name === 'aside') {
+        open.push({ index: layout.length, depth: stack.length, text: [], linkText: [] })
+        layout.push(true)
+      }
+      if (open.length === 0) {
+        reader.onopentag(name, attribs, implied)
+        return
+      }
+      held.push(() => reader.onopentag(name, attribs, implied))
+      if (!INLINE_TAGS.has(name)) breakText()
+      const parent = stack.at(-1)
+      stack.push({
+        visible: (parent?.visible ?? true) && !HIDDEN_TEXT_TAGS.has(name),
+        link: (parent?.link ?? false) || (name === 'a' && attribs.href !== undefined),
+      })
+    },
+    ontext(text) {
+      if (open.length === 0) {
+        reader.ontext(text)
+        return
+      }
+      held.push(() => reader.ontext(text))
+      const frame = stack.at(-1)
+      if (frame?.visible === false) return
+      for (const aside of open) {
+        aside.text.push(text)
+        if (frame?.link) aside.linkText.push(text)
+      }
+    },
+    onclosetag(name, implied) {
+      if (open.length === 0) {
+        reader.onclosetag(name, implied)
+        return
+      }
+      held.push(() => reader.onclosetag(name, implied))
+      stack.pop()
+      if (!INLINE_TAGS.has(name)) breakText()
+      const aside = open.at(-1)
+      if (aside?.depth !== stack.length) return
+      open.pop()
+      const words = countWords(aside.text.join(''))
+      layout[aside.index] = countWords(aside.linkText.join('')) * 2 >= words
+      if (open.length === 0) for (const event of held.splice(0)) event()
+    },
+  }
+}
+
+function isLayout(landmark: Landmark | undefined): boolean {
+  return landmark !== undefined && LAYOUT_LANDMARKS.has(landmark)
 }
 
 function elementContext(frame: Frame, classes: string | undefined): ElementContext {

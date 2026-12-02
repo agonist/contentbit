@@ -8,6 +8,7 @@ import {
   siteSources,
   type BuiltPage,
   type BuiltSite,
+  type RenderedLink,
   type RenderedPageFacts,
   type SiteSourceOptions,
   type SourceDocument,
@@ -209,7 +210,9 @@ test('site.draftField and site.dateField name the frontmatter fields that hold t
 })
 
 test('every finding at or on the page of a document changed after the build is a warning that says to rebuild', () => {
-  const links = (href: string) => [{ href, selector: 'a', text: 'Gone' }]
+  const links = (href: string): RenderedLink[] => [
+    { href, selector: 'a', placement: 'content', text: 'Gone' },
+  ]
   const site = builtSite(
     [
       builtPage('/post/', { title: 'Old title', links: links('/gone-a/') }),

@@ -20,6 +20,9 @@ importers:
       oxlint-tsgolint:
         specifier: ^7.0.2009
         version: 7.0.2009
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(jsdom@31.0.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   packages/astro:
     dependencies:
@@ -8793,7 +8796,7 @@ snapshots:
       react-refresh: 0.18.0
       remotion: 4.0.548(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       style-loader: 4.0.0(webpack@5.105.0(esbuild@0.28.1)(postcss@8.5.34))
-      webpack: 5.105.0(postcss@8.5.34)
+      webpack: 5.105.0(esbuild@0.28.2)(postcss@8.5.34)
     transitivePeerDependencies:
       - '@minify-html/node'
       - '@module-federation/runtime-tools'
@@ -10411,7 +10414,7 @@ snapshots:
       semver: 7.8.6
     optionalDependencies:
       '@rspack/core': 2.3.0(@swc/helpers@0.5.23)
-      webpack: 5.105.0(postcss@8.5.34)
+      webpack: 5.105.0(esbuild@0.28.2)(postcss@8.5.34)
 
   css-select@6.0.0:
     dependencies:
@@ -12698,7 +12701,7 @@ snapshots:
       ajv-formats: 3.0.1(ajv@8.20.0)
       ajv-keywords: 5.1.0(ajv@8.20.0)
     optionalDependencies:
-      webpack: 5.105.0(postcss@8.5.34)
+      webpack: 5.105.0(esbuild@0.28.2)(postcss@8.5.34)
 
   schema-utils@4.8.5(webpack@5.105.0(esbuild@0.28.2)):
     dependencies:
@@ -12942,7 +12945,7 @@ snapshots:
 
   style-loader@4.0.0(webpack@5.105.0(esbuild@0.28.1)(postcss@8.5.34)):
     dependencies:
-      webpack: 5.105.0(postcss@8.5.34)
+      webpack: 5.105.0(esbuild@0.28.2)(postcss@8.5.34)
 
   style-to-js@1.1.21:
     dependencies:
@@ -12997,7 +13000,7 @@ snapshots:
       jest-worker: 27.5.1
       schema-utils: 4.8.5(webpack@5.105.0(esbuild@0.28.1)(postcss@8.5.34))
       terser: 5.51.4
-      webpack: 5.105.0(postcss@8.5.34)
+      webpack: 5.105.0(esbuild@0.28.2)(postcss@8.5.34)
     optionalDependencies:
       esbuild: 0.28.1
       postcss: 8.5.34
@@ -13332,7 +13335,7 @@ snapshots:
       - uglify-js
     optional: true
 
-  webpack@5.105.0(postcss@8.5.34):
+  webpack@5.105.0(esbuild@0.28.2)(postcss@8.5.34):
     dependencies:
       '@types/eslint-scope': 3.7.7
       '@types/estree': 1.0.11

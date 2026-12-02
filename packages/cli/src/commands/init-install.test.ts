@@ -66,7 +66,7 @@ test('in a workspace folder, init installs with the package manager of the lockf
   )
 })
 
-test.each(['react', 'astro', 'markdown'])(
+test.each(['react', 'astro', 'markdown'] as const)(
   'init --blocks installs matching RC packages for the %s target',
   async (target) => {
     await withProject({}, { 'pnpm-lock.yaml': '' }, async (cwd) => {

@@ -1,9 +1,10 @@
 import { siteFinding, type SiteFinding } from '../findings.js'
-import { linkPlacement, type BuiltPage } from '../model.js'
+import type { BuiltPage } from '../model.js'
 import type { RoutedDocument } from '../sources.js'
 import { forEachLinkBetweenPages, isIndexable, type SiteIndex } from './site-index.js'
 
-const LAYOUT_LINKS = 'Links in the header, nav, aside or footer do not count.'
+const LAYOUT_LINKS =
+  'Links in the header, nav, aside or footer, or outside the page content, do not count.'
 
 interface NamedPage {
   page: BuiltPage
@@ -18,7 +19,7 @@ export function checkLinkContracts(index: SiteIndex): SiteFinding[] {
   const linksOut = new Map<BuiltPage, Set<BuiltPage>>()
   const linksIn = new Map<BuiltPage, Set<BuiltPage>>()
   forEachLinkBetweenPages(index, (from, link, to) => {
-    if (linkPlacement(link) === 'layout') return
+    if (link.placement === 'layout') return
     linksOut.set(from, (linksOut.get(from) ?? new Set()).add(to))
     linksIn.set(to, (linksIn.get(to) ?? new Set()).add(from))
   })

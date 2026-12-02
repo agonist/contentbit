@@ -21,7 +21,6 @@ import {
 import { templateReach } from './finding-origins.js'
 import { findingPages, type SiteFinding } from './findings.js'
 import {
-  linkPlacement,
   type BuiltPage,
   type BuiltSite,
   type HreflangAlternate,
@@ -225,7 +224,7 @@ export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
       from: from.path,
       text: link.text,
       ...(anchor !== undefined && { anchor }),
-      placement: linkPlacement(link),
+      placement: link.placement,
     })
   })
   return {
@@ -253,7 +252,7 @@ export function pageContext(input: ContextInput, page: BuiltPage): PageContext {
     linksOut: facts.links.map((link) => ({
       href: link.href,
       text: link.text,
-      placement: linkPlacement(link),
+      placement: link.placement,
       target: linkOutTarget(index.resolveLink(link.href, page)),
     })),
     findings: input.findings
@@ -291,7 +290,7 @@ export function siteContext(input: ContextInput): SiteContext {
     return counts
   }
   forEachLinkBetweenPages(index, (_from, link, to) => {
-    linksInto(to)[linkPlacement(link)]++
+    linksInto(to)[link.placement]++
   })
 
   const pages = input.site.pages.map((page): SiteContextPage => {
