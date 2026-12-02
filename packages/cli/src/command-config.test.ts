@@ -1,19 +1,12 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { afterEach, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 
 import { resolveContentCommandConfig } from './command-config.js'
-
-const projects: string[] = []
-
-afterEach(async () => {
-  await Promise.all(projects.splice(0).map((path) => rm(path, { recursive: true, force: true })))
-})
+import { tempDir } from '../../../test/temp-dir.js'
 
 async function project(files: Record<string, string>): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), 'cb-command-config-'))
-  projects.push(root)
+  const root = await tempDir('cb-command-config-')
   for (const [name, source] of Object.entries(files)) {
     const path = join(root, name)
     await mkdir(dirname(path), { recursive: true })

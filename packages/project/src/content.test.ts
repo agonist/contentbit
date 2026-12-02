@@ -1,5 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
 
@@ -9,9 +8,10 @@ import {
   ProjectLoadError,
   resolveContentFiles,
 } from './content.js'
+import { tempDir } from '../../../test/temp-dir.js'
 
 async function fixture(files: Record<string, string>): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-project-'))
+  const dir = await tempDir('cb-project-')
   for (const [name, content] of Object.entries(files)) {
     const path = join(dir, name)
     await mkdir(dirname(path), { recursive: true })
@@ -99,4 +99,17 @@ export default []
 
   for (let load = 0; load < 3; load++) await loadRegistry('blocks/registry.mjs', { cwd: dir })
   expect(globals.cbRegistryEvaluations).toBe(1)
+})
+
+test('a registry module that does not default-export a list of blocks is an input error', async () => {
+  const dir = await fixture({
+    'one-block.mjs': "export default { name: 'quote' }\n",
+    'named.mjs': "export const blocks = [{ name: 'quote' }]\n",
+  })
+
+  for (const file of ['one-block.mjs', 'named.mjs']) {
+    const loading = loadRegistry(file, { cwd: dir })
+    await expect(loading).rejects.toBeInstanceOf(ProjectLoadError)
+    await expect(loading).rejects.toMatchObject({ exitCode: 2 })
+  }
 })

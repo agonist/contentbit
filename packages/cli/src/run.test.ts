@@ -1,9 +1,9 @@
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 
 import { run, type Io } from './run'
+import { tempDir } from '../../../test/temp-dir.js'
 
 export function fakeIo(): Io & { out: string[]; err: string[] } {
   const out: string[] = []
@@ -78,7 +78,7 @@ test('render on a missing file exits 1 with a clean error, no stack trace', asyn
 })
 
 test('validate with a bad --registry path exits 2 naming the missing module', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-'))
+  const dir = await tempDir('cb-')
   await writeFile(join(dir, 'a.md'), ':::callout{type="tip"}\nWeigh your flour.\n:::\n', 'utf8')
   const io = fakeIo()
   expect(
