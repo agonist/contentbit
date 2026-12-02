@@ -76,7 +76,11 @@ test.each(['react', 'astro', 'markdown'])(
       )
       expect(code).toBe(0)
       const renderer = target === 'markdown' ? [] : [`@contentbit/${target}@1.0.0-rc.0`]
-      const prose = target === 'react' ? ['react-markdown'] : []
+      const prose = {
+        react: ['react-markdown'],
+        astro: ['@astrojs/markdown-satteri'],
+        markdown: [],
+      }[target]
       expect(spawn).toHaveBeenNthCalledWith(
         1,
         'pnpm',
@@ -98,6 +102,35 @@ test.each(['react', 'astro', 'markdown'])(
       )
       expect(spawn).toHaveBeenCalledTimes(2)
     })
+  },
+)
+
+test.each([
+  ['7.4.14', { '@astrojs/markdown-satteri': '^0.4.10' }, '@astrojs/markdown-satteri@^0.4.10'],
+  ['6.3.0', { '@astrojs/markdown-remark': '7.2.0' }, '@astrojs/markdown-remark@7.2.0'],
+])(
+  'init --blocks on Astro %s installs the Markdown processor Astro renders with',
+  async (version, dependencies, processor) => {
+    await withProject(
+      { dependencies: { astro: `^${version}` } },
+      { 'pnpm-lock.yaml': '' },
+      async (cwd) => {
+        await mkdir(join(cwd, 'node_modules/astro'), { recursive: true })
+        await writeFile(
+          join(cwd, 'node_modules/astro/package.json'),
+          JSON.stringify({ name: 'astro', version, dependencies }),
+        )
+        expect(
+          await initCommand({ cwd, blocks: true, yes: true, noAgents: true, noStyled: true }, io),
+        ).toBe(0)
+        expect(spawn).toHaveBeenNthCalledWith(
+          1,
+          'pnpm',
+          expect.arrayContaining(['@contentbit/astro@1.0.0-rc.0', processor]),
+          expect.objectContaining({ cwd }),
+        )
+      },
+    )
   },
 )
 

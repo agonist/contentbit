@@ -130,6 +130,23 @@ async function candidateRegistry() {
   }
 }
 
+async function version(workspace, name) {
+  return (await json(join(root, workspace, 'node_modules', name, 'package.json'))).version
+}
+
+async function initWithCandidates(dir, flags) {
+  const registry = await candidateRegistry()
+  try {
+    await cli(dir, ['init', ...flags], {
+      // pnpm 11 reads pnpm_config_*; retain npm_config_* for older pnpm versions.
+      pnpm_config_registry: registry.url,
+      npm_config_registry: registry.url,
+    })
+  } finally {
+    await registry.close()
+  }
+}
+
 async function studio(dir, flags = []) {
   await cp(join(root, 'scripts/packed-studio-smoke.mjs'), join(dir, 'packed-studio-smoke.mjs'))
   await run(process.execPath, ['packed-studio-smoke.mjs', ...flags], dir)
@@ -158,8 +175,6 @@ async function starter(name) {
 async function nextProject() {
   const dir = join(temp, 'next')
   await mkdir(join(dir, 'src/app'), { recursive: true })
-  const version = async (workspace, name) =>
-    (await json(join(root, workspace, 'node_modules', name, 'package.json'))).version
   const dependencies = Object.fromEntries(
     [
       'contentbit',
@@ -199,20 +214,15 @@ async function nextProject() {
   // check reads static HTML, so the app exports its pages to out/.
   await writeFile(join(dir, 'next.config.mjs'), "export default { output: 'export' }\n")
   await install(dir)
-  const registry = await candidateRegistry()
-  try {
-    await cli(
-      dir,
-      ['init', '--blocks', '--target', 'react', '--seo', '--no-agents', '--no-styled', '-y'],
-      {
-        // pnpm 11 reads pnpm_config_*; retain npm_config_* for older pnpm versions.
-        pnpm_config_registry: registry.url,
-        npm_config_registry: registry.url,
-      },
-    )
-  } finally {
-    await registry.close()
-  }
+  await initWithCandidates(dir, [
+    '--blocks',
+    '--target',
+    'react',
+    '--seo',
+    '--no-agents',
+    '--no-styled',
+    '-y',
+  ])
   await cli(dir, ['validate'])
   const rendered = await cli(dir, ['render', 'content/example.md'])
   assert(
@@ -230,6 +240,52 @@ async function nextProject() {
   assert(page.includes('Hello, Content Blocks'), 'generated Next page did not render Markdown')
   await studio(dir, ['--quote'])
 }
+
+// A fresh Astro site, as `create astro` makes it, set up with init --blocks.
+async function astroProject() {
+  const dir = join(temp, 'astro-init')
+  await mkdir(join(dir, 'src/pages'), { recursive: true })
+  await writeJson(join(dir, 'package.json'), {
+    name: 'contentbit-packed-astro',
+    private: true,
+    type: 'module',
+    dependencies: { astro: await version('packages/astro', 'astro') },
+    devDependencies: { contentbit: artifacts.get('contentbit').version },
+  })
+  await writeFile(
+    join(dir, 'pnpm-workspace.yaml'),
+    'packages: []\nminimumReleaseAge: 0\nallowBuilds:\n  sharp: true\n  esbuild: true\n',
+  )
+  await writeFile(join(dir, 'astro.config.mjs'), 'export default {}\n')
+  await writeFile(
+    join(dir, 'src/pages/index.astro'),
+    '<html lang="en"><head><title>Home</title></head><body><h1>Home</h1></body></html>\n',
+  )
+  await install(dir)
+  await initWithCandidates(dir, ['--blocks', '--no-agents', '-y'])
+  // pnpm add records the dev dependencies init adds without their tarball overrides, and pnpm
+  // exec refuses a lockfile that disagrees with the manifest.
+  await run(pnpm, ['install', '--no-frozen-lockfile'], dir)
+  await run(pnpm, ['exec', 'astro', 'build'], dir)
+  const page = await readFile(join(dir, 'dist/example/index.html'), 'utf8')
+  assert.match(page, /<h1[^>]*>Hello, Content Blocks<\/h1>/, 'example prose is not Markdown')
+  assert.match(page, /<strong>custom block<\/strong>/, 'example prose is not Markdown')
+  assert(!page.includes('cb-invalid'), 'a valid block in the example rendered as invalid')
+  assert(page.includes('Try breaking this file'), 'the callout title is missing')
+  assert.match(page, /<li>[\s\S]*Edit this file and add or break a block/, 'steps are not a list')
+  assert(page.includes('Ada Lovelace'), 'the custom block is missing')
+  const check = JSON.parse(await cli(dir, ['check', '--json']))
+  assert.equal(check.summary.errors, 0)
+}
+
+const consumers = {
+  'astro-starter': () => starter('astro'),
+  'tanstack-starter': () => starter('tanstack'),
+  'astro-init': astroProject,
+  'next-init': nextProject,
+}
+const only = process.argv.slice(2).filter((arg) => !arg.startsWith('--'))
+for (const name of only) assert(name in consumers, `unknown consumer ${name}`)
 
 try {
   const packDir = join(temp, 'packs')
@@ -257,10 +313,12 @@ try {
   }
   await mkdir(join(temp, 'scripts'))
   await cp(join(root, 'scripts/starter-smoke.mjs'), join(temp, 'scripts/starter-smoke.mjs'))
-  await starter('astro')
-  await starter('tanstack')
-  await nextProject()
-  console.log('[packed] Astro, TanStack, Next init, and installed Studio passed')
+  for (const [name, consumer] of Object.entries(consumers)) {
+    if (only.length === 0 || only.includes(name)) await consumer()
+  }
+  console.log(
+    `[packed] ${only.length === 0 ? Object.keys(consumers).join(', ') : only.join(', ')} passed`,
+  )
 } finally {
   if (process.argv.includes('--keep')) console.log(`[packed] retained consumers: ${temp}`)
   else await rm(temp, { recursive: true, force: true })
