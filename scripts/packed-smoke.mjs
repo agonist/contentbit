@@ -263,9 +263,6 @@ async function astroProject() {
   )
   await install(dir)
   await initWithCandidates(dir, ['--blocks', '--no-agents', '-y'])
-  // pnpm add records the dev dependencies init adds without their tarball overrides, and pnpm
-  // exec refuses a lockfile that disagrees with the manifest.
-  await run(pnpm, ['install', '--no-frozen-lockfile'], dir)
   await run(pnpm, ['exec', 'astro', 'build'], dir)
   const page = await readFile(join(dir, 'dist/example/index.html'), 'utf8')
   assert.match(page, /<h1[^>]*>Hello, Content Blocks<\/h1>/, 'example prose is not Markdown')
