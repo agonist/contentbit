@@ -476,6 +476,29 @@ test('init keeps a content:check script the project already has, and says when i
   )
 })
 
+test('init keeps the scripts a 1.x init wrote and names each one that runs a removed command', async () => {
+  const scripts = {
+    'content:check': 'contentbit validate',
+    'content:links': 'contentbit links',
+    'content:doctor': 'contentbit doctor',
+    'seo:ci': 'pnpm build && contentbit doctor --strict-warnings',
+    studio: 'contentbit studio',
+  }
+  const dir = await project({ scripts })
+
+  const { code, out } = await init(dir)
+
+  expect(code).toBe(0)
+  const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'))
+  expect(pkg.scripts).toEqual({ ...scripts, 'content:context': 'contentbit context' })
+  expect(out.split('\n').filter((line) => line.startsWith('kept script'))).toEqual([
+    'kept script: content:check, which runs "contentbit validate". Change it to "contentbit check" to check the built pages.',
+    'kept script: content:links, which runs "contentbit links", a command 2.0 removed. Remove it: contentbit check and contentbit context replace the removed commands.',
+    'kept script: content:doctor, which runs "contentbit doctor", a command 2.0 removed. Remove it: contentbit check and contentbit context replace the removed commands.',
+    'kept script: seo:ci, which runs "contentbit doctor", a command 2.0 removed. Remove it: contentbit check and contentbit context replace the removed commands.',
+  ])
+})
+
 test('re-running init on a config of its own prints what check needs instead of skipping it', async () => {
   const dir = await project(
     { dependencies: { astro: '^6.0.0' } },

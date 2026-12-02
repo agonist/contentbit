@@ -10,15 +10,17 @@ Markdown attached to its pages, and the findings of both. It lets a person
 browse page by page what `check` and `context` print.
 
 Studio is a separate development package, so the CLI stays light. Install it
-in the site's project:
+in the site's project, at the same version as `contentbit`:
 
 ```bash
 pnpm add -D @contentbit/studio
 pnpm exec contentbit studio
 ```
 
-`contentbit init --blocks` installs it and adds a `studio` script. Studio
-reads `contentbit.config.ts`. Run the command with options for a custom glob,
+`contentbit init --blocks` installs it and adds a `studio` script.
+`contentbit studio` starts only the Studio of its own version, and prints the
+command that installs it when the project has another. Studio reads
+`contentbit.config.ts`. Run the command with options for a custom glob,
 registry, or build folder:
 
 ```bash

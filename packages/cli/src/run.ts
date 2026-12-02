@@ -57,7 +57,7 @@ Common:
   instructions [--audience llm|human] [--no-examples] [--registry <module.ts>] [--no-generic-blocks] [--out <file>]
   docs [--registry <module.ts>] [--no-generic-blocks] [--out <file>]`
 
-const REMOVED_COMMANDS = new Map([
+export const REMOVED_COMMANDS = new Map([
   [
     'doctor',
     'contentbit doctor is now contentbit check, and contentbit check --json replaces contentbit doctor --json.',

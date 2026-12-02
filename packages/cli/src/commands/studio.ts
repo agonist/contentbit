@@ -4,10 +4,12 @@ import {
   resolveContentCommandConfig,
   type ResolvedContentCommandConfig,
 } from '../command-config.js'
+import { VERSION } from '@contentbit/core'
 import type * as Studio from '@contentbit/studio'
 import { resolve as resolveImport } from 'import-meta-resolve'
-import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { displayPath, formatRows, section } from '../cli-format.js'
 import { addCommand, detectPackageManager } from './package-manager.js'
@@ -40,14 +42,21 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
   const build = input.build === undefined ? undefined : resolve(input.build)
   await requireSiteToShow(config, { build, origin })
 
+  const cwd = config.cwd ?? process.cwd()
+  const pm = detectPackageManager(cwd)
+  const install = [pm, ...addCommand(pm, [`@contentbit/studio@${VERSION}`], true)].join(' ')
   let studioUrl: string | undefined
   try {
-    studioUrl = resolveImport(
-      '@contentbit/studio',
-      pathToFileURL(join(config.cwd ?? process.cwd(), 'package.json')).href,
-    )
+    studioUrl = resolveImport('@contentbit/studio', pathToFileURL(join(cwd, 'package.json')).href)
   } catch (error) {
     if (!isMissingStudio(error)) throw error
+  }
+  const studioVersion = studioUrl && installedVersion(studioUrl)
+  if (studioVersion && studioVersion !== VERSION) {
+    throw new CliError(
+      2,
+      `studio: this project has @contentbit/studio ${studioVersion} and contentbit ${VERSION}, and Studio must be the same version as contentbit. Install it with ${install}, then run contentbit studio again.`,
+    )
   }
 
   let startStudio: typeof Studio.startStudio
@@ -57,11 +66,9 @@ export async function studioCommand(input: StudioCommandInput, io: Io): Promise<
       : import('@contentbit/studio'))) as typeof Studio)
   } catch (error) {
     if (!studioUrl && isMissingStudio(error)) {
-      const cwd = config.cwd ?? process.cwd()
-      const name = detectPackageManager(cwd)
       throw new CliError(
         2,
-        `studio: Studio is a separate package, a local web app that the check does not need. Install it in this project with ${[name, ...addCommand(name, ['@contentbit/studio'], true)].join(' ')}, then run contentbit studio again.`,
+        `studio: Studio is a separate package, a local web app that the check does not need. Install it in this project with ${install}, then run contentbit studio again.`,
       )
     }
     throw error
@@ -133,6 +140,16 @@ async function requireSiteToShow(
 function isLoopbackHost(host: string): boolean {
   const name = host.toLowerCase().replace(/^\[(.*)\]$/, '$1')
   return name === 'localhost' || name === '::1' || /^127\.\d+\.\d+\.\d+$/.test(name)
+}
+
+function installedVersion(entryUrl: string): string | undefined {
+  for (let dir = dirname(fileURLToPath(entryUrl)); dir !== dirname(dir); dir = dirname(dir)) {
+    const path = join(dir, 'package.json')
+    if (!existsSync(path)) continue
+    const manifest = JSON.parse(readFileSync(path, 'utf8')) as { name?: string; version?: string }
+    if (manifest.name === '@contentbit/studio') return manifest.version
+  }
+  return undefined
 }
 
 function isMissingStudio(error: unknown): boolean {

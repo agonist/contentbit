@@ -3,7 +3,8 @@
 The local read-only dashboard of [contentbit](https://contentbit.dev), the SEO
 content check for agents.
 
-Studio is launched by the `contentbit` CLI:
+Studio is launched by the `contentbit` CLI, which starts only the Studio of
+its own version. Install the same version as `contentbit`:
 
 ```bash
 pnpm add -D @contentbit/studio
@@ -13,7 +14,7 @@ contentbit studio
 `contentbit.config.ts` supplies the content glob, registry, and build folder.
 Explicit globs and flags still override it for one invocation.
 
-New projects created with `contentbit init` get a shorter script:
+`contentbit init --blocks` adds a shorter script:
 
 ```bash
 pnpm studio
