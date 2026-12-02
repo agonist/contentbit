@@ -868,6 +868,32 @@ test('--strict-seo fails on SEO warnings, which exit 0 without it, and --no-seo 
   expect(seo(off.out)).toEqual([])
 })
 
+test('check reports a page type the SEO config does not define, and the frontmatter and blocks a page type requires', async () => {
+  const root = await project({
+    'contentbit.config.mjs': `export default { content: 'content/*.md', seo: './seo.mjs' }`,
+    'seo.mjs': `export default {
+      pageTypes: { recipe: { requiredFrontmatter: ['author'], requiredBlocks: ['steps'] } },
+    }`,
+    'content/bread.md': '---\nslug: bread\ntype: recipe\n---\n\n# Bread\n',
+    'content/rye.md':
+      '---\nslug: rye\ntype: recipe\nauthor: Ana\n---\n\n# Rye\n\n:::steps\n1. Mix\n2. Bake\n:::\n',
+    'content/news.md': '---\nslug: news\ntype: news\n---\n\n# News\n',
+  })
+
+  const result = await check(root, ['--json'])
+  expect(result.code).toBe(0)
+  expect(
+    JSON.parse(result.out)
+      .content.findings.filter(({ source }: { source: string }) => source === 'seo')
+      .map(({ file, code, severity }: Record<string, string>) => [file, code, severity]),
+  ).toEqual([
+    ['content/bread.md', 'CB_SEO_BLOCK_REQUIRED', 'warning'],
+    ['content/bread.md', 'CB_SEO_FRONTMATTER_MISSING', 'warning'],
+    ['content/news.md', 'CB_SEO_TYPE_UNKNOWN', 'warning'],
+  ])
+  expect((await check(root, ['--strict-seo'])).code).toBe(1)
+})
+
 test("the SEO config's link minimums count content links on the built pages only, and --strict-seo fails on them", async () => {
   const guide = (slug: string, linksTo: string) =>
     `---\nslug: ${slug}\ntitle: ${slug}\ntype: guide\nlinksTo: [${linksTo}]\n---\n\n# ${slug}\n`
