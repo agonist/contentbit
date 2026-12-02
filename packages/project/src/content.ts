@@ -12,7 +12,7 @@ import {
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { extname, isAbsolute, join } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { glob } from 'tinyglobby'
 
@@ -102,7 +102,38 @@ export async function loadRegistry(
  * module, so memory grows by one module per version saved during a session,
  * not per load. Modules the file itself imports stay cached. */
 export async function importFresh(path: string): Promise<unknown> {
-  return import((await versionedUrl(path)).href)
+  const { href } = await versionedUrl(path)
+  try {
+    return await import(href)
+  } catch (err) {
+    if (err instanceof SyntaxError && (await isEsmInCommonJsPackage(path))) {
+      const extension = extname(path)
+      throw new ProjectLoadError(
+        2,
+        `${path} uses import or export, but its package.json sets "type": "commonjs", so Node reads it as CommonJS. Rename it to ${basename(path, extension)}.m${extension.slice(1)}.`,
+      )
+    }
+    throw err
+  }
+}
+
+/** A .ts or .js module written with import or export, in a package that declares CommonJS. Node
+ * detects the module syntax itself only when the package declares no type. */
+async function isEsmInCommonJsPackage(path: string): Promise<boolean> {
+  if (!/\.[jt]s$/.test(path)) return false
+  const source = await readFile(path, 'utf8').catch(() => '')
+  if (!/^\s*(?:import|export)\s/m.test(source)) return false
+  for (let dir = dirname(path); ; dir = dirname(dir)) {
+    const manifest = await readFile(join(dir, 'package.json'), 'utf8').catch(() => undefined)
+    if (manifest !== undefined) {
+      try {
+        return (JSON.parse(manifest) as { type?: unknown }).type === 'commonjs'
+      } catch {
+        return false
+      }
+    }
+    if (dirname(dir) === dir) return false
+  }
 }
 
 async function versionedUrl(path: string): Promise<URL> {

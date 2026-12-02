@@ -10,6 +10,8 @@ import { run } from '../run'
 import { fakeIo } from '../run.test'
 import { tempDir } from '../../../../test/temp-dir.js'
 
+const CLI = fileURLToPath(new URL('../../dist/bin.js', import.meta.url))
+
 async function project(pkg: object): Promise<string> {
   const dir = await tempDir('cb-init-')
   await writeFile(join(dir, 'package.json'), JSON.stringify(pkg, null, 2), 'utf8')
@@ -513,3 +515,27 @@ test('init leaves every file it writes whole when it dies after any line it prin
     expect(broken).toEqual([])
   }
 }, 120_000)
+
+test('init writes configs that load in a package that declares CommonJS', async () => {
+  const dir = await project({ name: 'x', type: 'commonjs' })
+  await mkdir(join(dir, 'content'))
+  await writeFile(join(dir, 'content/a.md'), '---\ntitle: A\n---\n\n# A\n', 'utf8')
+  expect(await run(['init', '-y', '--seo', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
+
+  expect(existsSync(join(dir, 'contentbit.config.mts'))).toBe(true)
+  expect(existsSync(join(dir, 'contentbit.seo.config.mts'))).toBe(true)
+  await expect(readFile(join(dir, 'contentbit.config.mts'), 'utf8')).resolves.toContain(
+    "seo: './contentbit.seo.config.mts'",
+  )
+  const result = spawnSync(process.execPath, [CLI, 'check'], { cwd: dir, encoding: 'utf8' })
+  expect(result.stderr).not.toContain('Unexpected token')
+  expect(result.stdout).toContain('Markdown  1 file')
+})
+
+test('a config written with export in a CommonJS package says to rename it', async () => {
+  const dir = await project({ name: 'x', type: 'commonjs' })
+  await writeFile(join(dir, 'contentbit.config.ts'), "export default { content: '*.md' }\n", 'utf8')
+  const result = spawnSync(process.execPath, [CLI, 'check'], { cwd: dir, encoding: 'utf8' })
+  expect(result.status).toBe(2)
+  expect(result.stderr).toContain('Rename it to contentbit.config.mts')
+})
