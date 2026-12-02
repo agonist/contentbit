@@ -35,7 +35,9 @@ function builtPage(path: string, facts: PageFacts = {}): BuiltPage {
       textLength: 400,
       ...rest,
       links: links.map((link) =>
-        typeof link === 'string' ? { href: link, selector: 'a', text: '' } : link,
+        typeof link === 'string'
+          ? { href: link, selector: 'a', placement: 'content', text: '' }
+          : link,
       ),
     },
   }
@@ -383,8 +385,20 @@ test('broken links give one finding per distinct href and element on each page',
           '/old/#anything',
           '/api/live',
           'https://other.example/nowhere/',
-          { href: '/nowhere/', selector: 'a.link', landmark: 'footer', text: '' },
-          { href: '/nowhere/', selector: 'a.link', landmark: 'footer', text: '' },
+          {
+            href: '/nowhere/',
+            selector: 'a.link',
+            landmark: 'footer',
+            placement: 'layout',
+            text: '',
+          },
+          {
+            href: '/nowhere/',
+            selector: 'a.link',
+            landmark: 'footer',
+            placement: 'layout',
+            text: '',
+          },
         ],
       }),
       builtPage('/post/', { ids: ['intro'], links: ['/nowhere/'] }),
@@ -439,8 +453,14 @@ test('a link finding names its href and element; head findings name a fixed subj
       headings: [],
       structuredData: [{ valid: false, error: 'Bad JSON' }],
       links: [
-        { href: '#gone', selector: 'a.toc-link.active', landmark: 'nav', text: '' },
-        { href: '#gone', selector: 'a', text: '' },
+        {
+          href: '#gone',
+          selector: 'a.toc-link.active',
+          landmark: 'nav',
+          placement: 'layout',
+          text: '',
+        },
+        { href: '#gone', selector: 'a', placement: 'content', text: '' },
       ],
     }),
     builtPage('/a/', { canonical: undefined }),

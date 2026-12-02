@@ -48,9 +48,9 @@ the packages share one version and must match.
 - The SEO config's `requiredLinksTo`, `minOutgoingLinks` and
   `minIncomingLinks` count content links between built pages. A link in the
   page's header, nav, aside or footer landmarks does not count, and neither
-  does a frontmatter `linksTo` that the page does not render. A `header` or
-  `footer` inside `main`, an `article` or a `section` is content, so its links
-  count. `CB_PAGE_LINK_REQUIRED`,
+  does a link outside the page content or a frontmatter `linksTo` that the
+  page does not render. A `header` inside `main`, an `article` or a `section`
+  is content, so its links count. `CB_PAGE_LINK_REQUIRED`,
   `CB_PAGE_OUTGOING_LINKS_MIN` and `CB_PAGE_INCOMING_LINKS_MIN` replace
   `CB_SEO_LINK_REQUIRED`, `CB_SEO_OUTGOING_LINKS_MIN` and
   `CB_SEO_INCOMING_LINKS_MIN`, and a Markdown file with no built page gets none

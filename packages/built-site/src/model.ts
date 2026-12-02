@@ -39,20 +39,17 @@ export const LAYOUT_LANDMARKS: ReadonlySet<string> = new Set<Landmark>([
 export interface ElementContext {
   /** The tag plus its classes in document order, e.g. 'a.content-toc-link'. */
   selector: string
-  /** The nearest landmark ancestor element, by tag or by its ARIA role. As in HTML, a header or footer inside an article, aside, main, nav or section is not one. */
+  /** The nearest landmark ancestor element, by tag or by its ARIA role. As in HTML, a header inside an article, aside, main, nav or section is not one. A footer is one wherever it sits. */
   landmark?: Landmark
 }
 
-/** `layout` for a link whose nearest landmark (ElementContext.landmark) is a header, nav, aside or footer; `content` anywhere else. */
+/** `content` for a link in the page content (see RenderedPageFacts.intro) outside the header, nav, aside and footer landmarks; `layout` anywhere else. */
 export type LinkPlacement = 'content' | 'layout'
-
-export function linkPlacement({ landmark }: ElementContext): LinkPlacement {
-  return landmark !== undefined && LAYOUT_LANDMARKS.has(landmark) ? 'layout' : 'content'
-}
 
 export interface RenderedLink extends ElementContext {
   href: string
   rel?: string
+  placement: LinkPlacement
   /**
    * The link's visible text and the alt of each image inside it, whitespace collapsed, with a
    * space at the edge of every element but inline text markup, and between two elements that touch.
@@ -112,11 +109,12 @@ export interface RenderedPageFacts {
   /** Every <img>. */
   images: RenderedImage[]
   /**
-   * The content text before the first content heading, all of it when there is none. The content
-   * region is the main landmark when the page has one and no h1 outside it, the whole page
-   * otherwise, outside head, title, script, style, template, noscript, pre and the layout
-   * landmarks (header, nav, aside, footer). Content text is the region's text outside headings,
-   * whitespace collapsed; a content heading is a heading in the region not nested in another.
+   * The content text before the first content heading, all of it when there is none. The page
+   * content is the main landmark when the page has one and no h1 outside it, narrowed to the
+   * article in main that holds every h1 of main, and the whole page otherwise, outside head,
+   * title, script, style, template, noscript, pre and the layout landmarks (header, nav, aside,
+   * footer). Content text is its text outside headings, whitespace collapsed; a content heading is
+   * a heading in it not nested in another.
    */
   intro: string
   /** countWords from @contentbit/core over the intro, plus the words of each heading in outline. */
