@@ -169,27 +169,42 @@ test('a landmark ends where its element closes, even when the close is implied',
 })
 
 test.each([
-  ['an article', '<article>', '</article>'],
-  ['a section', '<section>', '</section>'],
-  ['main', '<main>', '</main>'],
-  ['an element with the region role', '<div role="region" aria-label="Post">', '</div>'],
-])(
-  'a header inside %s is its own, so its headings and links are content, and a footer there is layout',
-  (_, open, close) => {
+  ['an article', 'content', '<article>', '</article>'],
+  ['a section', 'content', '<section>', '</section>'],
+  ['main', 'layout', '<main>', '</main>'],
+  ['an element with the region role', 'content', '<div role="region" aria-label="Post">', '</div>'],
+] as const)(
+  'a header inside %s is its own, so its headings and links are content, and a footer there is %s',
+  (_, footer, open, close) => {
     const facts = readRenderedPageFacts(
       `<header><a href="/">Site</a></header>${open}<header><h1>Title</h1><a href="/tags/bread/">Bread</a></header><p>Lead.</p><footer><a href="/edit/">Edit this page</a></footer>${close}<footer><a href="/about/">About</a></footer>`,
     )
     expect(facts.headings.map(({ text, body }) => ({ text, body }))).toStrictEqual([
-      { text: 'Title', body: 'Bread Lead.' },
+      { text: 'Title', body: footer === 'content' ? 'Bread Lead. Edit this page' : 'Bread Lead.' },
     ])
     expect(facts.links.map(({ text, placement }) => [text, placement])).toStrictEqual([
       ['Site', 'layout'],
       ['Bread', 'content'],
-      ['Edit this page', 'layout'],
+      ['Edit this page', footer],
       ['About', 'layout'],
     ])
   },
 )
+
+test("the footer of the page content is layout, and a testimonial's or a card's footer inside it is content", () => {
+  const facts = readRenderedPageFacts(
+    '<main><article><h1>Bakery</h1><blockquote><p>The best rye in town.</p><footer>Ada, <cite>Harbor Notes</cite></footer></blockquote><h2>Breads</h2><section><article class="card"><h3>Rye</h3><p>Dense and sour.</p><footer><a href="/breads/rye/">Read more</a></footer></article></section><footer><a href="https://github.com/x/edit/main/bakery.md">Edit this page</a><p>Last updated on Jul 10, 2026</p></footer></article></main>',
+  )
+  expect(facts.outline.map(({ text, body }) => [text, body])).toStrictEqual([
+    ['Bakery', 'The best rye in town. Ada, Harbor Notes'],
+    ['Breads', ''],
+    ['Rye', 'Dense and sour. Read more'],
+  ])
+  expect(facts.links.map(({ text, placement }) => [text, placement])).toStrictEqual([
+    ['Read more', 'content'],
+    ['Edit this page', 'layout'],
+  ])
+})
 
 const DOCS_PAGES = {
   Docusaurus: [
@@ -301,18 +316,18 @@ test.each([
   },
 )
 
-test('a page that lists articles under its h1 keeps main as its content, and the footer of each article is layout', () => {
+test('a page that lists articles under its h1 keeps main as its content, with the footer of each article', () => {
   const facts = readRenderedPageFacts(
     '<main><h1>Blog</h1><article><h2><a href="/blog/rye/">Rye</a></h2><p>Dense and sour.</p><footer><a href="/blog/rye/">Read more</a></footer></article><article><h2><a href="/blog/spelt/">Spelt</a></h2><p>Nutty.</p></article></main>',
   )
   expect(facts.outline.map(({ text, body }) => [text, body])).toStrictEqual([
     ['Blog', ''],
-    ['Rye', 'Dense and sour.'],
+    ['Rye', 'Dense and sour. Read more'],
     ['Spelt', 'Nutty.'],
   ])
   expect(facts.links.map(({ text, placement }) => [text, placement])).toStrictEqual([
     ['Rye', 'content'],
-    ['Read more', 'layout'],
+    ['Read more', 'content'],
     ['Spelt', 'content'],
   ])
 })

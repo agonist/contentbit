@@ -19,12 +19,9 @@ const HEADING_LEVELS = new Map<string, RenderedHeading['level']>([
   ['h5', 5],
   ['h6', 6],
 ])
-const LANDMARK_TAGS = new Set(['header', 'nav', 'main', 'aside', 'footer'])
-// As HTML maps it, a header inside sectioning content or main belongs to that element rather than
-// to the page, so it is not a landmark. A footer is one wherever it sits: there it holds what the
-// site says about that content, such as its author, dates, tags, edit link and pagination.
 const SECTIONING_TAGS = new Set(['article', 'aside', 'main', 'nav', 'section'])
 const SECTIONING_ROLES = new Set(['article', 'complementary', 'main', 'navigation', 'region'])
+const SECTIONING_ROOTS = new Set(['blockquote', 'details', 'dialog', 'fieldset', 'figure', 'td'])
 const LANDMARK_ROLES = new Map<string, Landmark>([
   ['banner', 'header'],
   ['navigation', 'nav'],
@@ -73,12 +70,24 @@ interface Frame {
   landmark?: Landmark
   /** Inside, or itself, an element of SECTIONING_TAGS or SECTIONING_ROLES. */
   sectioning: boolean
+  /**
+   * The nearest element of SECTIONING_TAGS, SECTIONING_ROLES or SECTIONING_ROOTS that holds this
+   * element or is it, as a footer belongs to it: none, main, the outermost article in main, or
+   * another one.
+   */
+  scope: 'page' | 'main' | 'article' | 'other'
   visible: boolean
   svg: boolean
   content: boolean
   main: boolean
   /** The outermost article in main that holds this element, or is it. */
   article?: Region
+  /**
+   * Inside the footer of that article. Its text and links are the article's only when the page
+   * content is main: a card's footer is content, the footer of the article that is the page
+   * content is layout.
+   */
+  articleFooter: boolean
   heading: boolean
 }
 
@@ -144,7 +153,7 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   const regions = (frame: Frame | undefined): Region[] => [
     page,
     ...(frame?.main ? [main] : []),
-    ...(frame?.article ? [frame.article] : []),
+    ...(frame?.article && !frame.articleFooter ? [frame.article] : []),
   ]
   const pendingLinks: { link: RenderedLink; within: Region[] }[] = []
   // A link to the content heading just before it, with no text between them, is that heading's
@@ -175,17 +184,22 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
       onopentag(name, attribs) {
         const parent = stack.at(-1)
         const role = attribs.role?.trim().toLowerCase().split(WHITESPACE)[0]
-        const own = landmarkOf(name, role, parent?.sectioning ?? false)
+        const own = landmarkOf(name, role, parent)
         const landmark = own ?? parent?.landmark
         const visible = (parent?.visible ?? true) && !HIDDEN_TEXT_TAGS.has(name)
         const level = HEADING_LEVELS.get(name)
+        const sectioning =
+          SECTIONING_TAGS.has(name) || (role !== undefined && SECTIONING_ROLES.has(role))
         const frame: Frame = {
           name,
           landmark,
-          sectioning:
-            (parent?.sectioning ?? false) ||
-            SECTIONING_TAGS.has(name) ||
-            (role !== undefined && SECTIONING_ROLES.has(role)),
+          sectioning: sectioning || (parent?.sectioning ?? false),
+          scope:
+            own === 'main'
+              ? 'main'
+              : sectioning || SECTIONING_ROOTS.has(name)
+                ? 'other'
+                : (parent?.scope ?? 'page'),
           visible,
           svg: name === 'svg' || (parent?.svg ?? false),
           content:
@@ -196,11 +210,16 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
             !(name === 'a' && attribs.href !== undefined && attribs.href === permalink),
           main: own === 'main' || (parent?.main ?? false),
           article: parent?.article,
+          articleFooter:
+            (parent?.articleFooter ?? false) ||
+            (name === 'footer' && own === undefined && parent?.scope === 'article'),
           heading: level !== undefined || (parent?.heading ?? false),
         }
         const isArticle = role ? role === 'article' : name === 'article'
-        if (isArticle && frame.main && frame.content && !frame.article)
+        if (isArticle && frame.main && frame.content && !frame.article) {
           frame.article = emptyRegion()
+          frame.scope = 'article'
+        }
         if (own === 'main' && frame.content) hasMain = true
         if (name !== 'a' && !INLINE_TAGS.has(name)) breakText()
         else if (name === 'a' || closed) wordBreak = true
@@ -338,13 +357,29 @@ export function readRenderedPageFacts(html: string): RenderedPageFacts {
   return facts
 }
 
+/**
+ * As HTML maps it, a header inside sectioning content or main is that element's, not the page's.
+ * A footer is layout as the footer of the page or of main, and stays content in a blockquote, a
+ * card or a comment. The footer of the article in main is layout only when that article is the
+ * page content (see Frame.articleFooter).
+ */
 function landmarkOf(
   name: string,
   role: string | undefined,
-  inSectioning: boolean,
+  parent: Frame | undefined,
 ): Landmark | undefined {
-  const scoped = inSectioning && name === 'header'
-  if (LANDMARK_TAGS.has(name) && !scoped) return name as Landmark
+  switch (name) {
+    case 'aside':
+    case 'main':
+    case 'nav':
+      return name
+    case 'header':
+      if (!parent?.sectioning) return name
+      break
+    case 'footer':
+      if (parent === undefined || parent.scope === 'page' || parent.scope === 'main') return name
+      break
+  }
   return role === undefined ? undefined : LANDMARK_ROLES.get(role)
 }
 
