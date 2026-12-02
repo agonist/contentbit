@@ -82,8 +82,9 @@ export async function loadRegistry(
     throw err
   }
   if (!Array.isArray(mod.default)) {
-    throw new Error(
-      `--registry module must default-export an array of block definitions: ${resolvedPath}`,
+    throw new ProjectLoadError(
+      2,
+      `Registry module must default-export an array of block definitions: ${resolvedPath}`,
     )
   }
   registry.use(mod.default)

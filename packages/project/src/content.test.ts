@@ -100,3 +100,16 @@ export default []
   for (let load = 0; load < 3; load++) await loadRegistry('blocks/registry.mjs', { cwd: dir })
   expect(globals.cbRegistryEvaluations).toBe(1)
 })
+
+test('a registry module that does not default-export a list of blocks is an input error', async () => {
+  const dir = await fixture({
+    'one-block.mjs': "export default { name: 'quote' }\n",
+    'named.mjs': "export const blocks = [{ name: 'quote' }]\n",
+  })
+
+  for (const file of ['one-block.mjs', 'named.mjs']) {
+    const loading = loadRegistry(file, { cwd: dir })
+    await expect(loading).rejects.toBeInstanceOf(ProjectLoadError)
+    await expect(loading).rejects.toMatchObject({ exitCode: 2 })
+  }
+})
