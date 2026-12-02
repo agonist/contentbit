@@ -12,7 +12,7 @@ import {
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { isAbsolute, join } from 'node:path'
+import { extname, isAbsolute, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { glob } from 'tinyglobby'
 
@@ -74,9 +74,12 @@ export async function loadRegistry(
     mod = (await importFresh(resolvedPath)) as typeof mod
   } catch (err) {
     if (err instanceof Error && 'code' in err && err.code === 'ERR_UNKNOWN_FILE_EXTENSION') {
-      throw new Error(
-        `Importing a TypeScript registry needs Node 22.18+ (native type stripping): ${resolvedPath}`,
-        { cause: err },
+      const extension = extname(resolvedPath)
+      throw new ProjectLoadError(
+        2,
+        /^\.[cm]?ts$/.test(extension)
+          ? `Importing a TypeScript registry needs Node 22.18+ (native type stripping): ${resolvedPath}`
+          : `Node cannot import a ${extension} registry module: ${resolvedPath}. Use a .ts, .mts, .js or .mjs file.`,
       )
     }
     throw err
