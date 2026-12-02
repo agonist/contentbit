@@ -70,12 +70,25 @@ test('a Next-like build skips its error pages and falls back to sitemap.xml', as
   ])
   expect(site.redirects).toEqual([])
   expect(site.pages[1]?.facts.links.slice(0, 3)).toStrictEqual([
-    { href: '/', selector: 'a.font-semibold', landmark: 'header', text: 'Ledger' },
-    { href: '/docs/', selector: 'a.block.py-1.text-sm', landmark: 'nav', text: 'Getting started' },
+    {
+      href: '/',
+      selector: 'a.font-semibold',
+      landmark: 'header',
+      placement: 'layout',
+      text: 'Ledger',
+    },
+    {
+      href: '/docs/',
+      selector: 'a.block.py-1.text-sm',
+      landmark: 'nav',
+      placement: 'layout',
+      text: 'Getting started',
+    },
     {
       href: '/docs/import/',
       selector: 'a.block.py-1.text-sm',
       landmark: 'nav',
+      placement: 'layout',
       text: 'Import accounts',
     },
   ])
