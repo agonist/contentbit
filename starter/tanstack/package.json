@@ -18,9 +18,9 @@
     "smoke": "node ../../scripts/starter-smoke.mjs tanstack"
   },
   "dependencies": {
-    "@contentbit/blocks": "2.0.0-next.0",
-    "@contentbit/core": "2.0.0-next.0",
-    "@contentbit/react": "2.0.0-next.0",
+    "@contentbit/blocks": "2.0.0-next.1",
+    "@contentbit/core": "2.0.0-next.1",
+    "@contentbit/react": "2.0.0-next.1",
     "@fontsource-variable/inter": "^5.2.8",
     "@tailwindcss/vite": "^4",
     "@tanstack/react-devtools": "latest",
@@ -43,7 +43,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@contentbit/studio": "2.0.0-next.0",
+    "@contentbit/studio": "2.0.0-next.1",
     "@tanstack/devtools-vite": "latest",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.2",
@@ -51,7 +51,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6",
-    "contentbit": "2.0.0-next.0",
+    "contentbit": "2.0.0-next.1",
     "jsdom": "^28",
     "oxfmt": "^0.54.0",
     "oxlint": "^1.69.0",
