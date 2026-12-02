@@ -997,6 +997,22 @@ test('--seo-config resolves against the shell folder when check is given a build
   expect(err).not.toContain('Cannot find module')
 })
 
+test('a link to a noindex page is a suggestion, so a footer link to a legal page passes --strict', async () => {
+  const root = await project({
+    'dist/index.html': page(
+      'https://example.com/',
+      '<h1>Home</h1><footer><a href="/legal/">Legal</a></footer>',
+    ),
+    'dist/legal/index.html':
+      '<!doctype html><html><head><title>Legal</title><meta name="robots" content="noindex"></head><body><h1>Legal</h1></body></html>',
+  })
+
+  const { code, out } = await check(root, ['--strict'])
+
+  expect(out).toContain('info CB_LINK_NOINDEX_TARGET')
+  expect(code).toBe(0)
+})
+
 const withCheckSettings = (settings: string, content = "'content/*.md'") =>
   `export default { content: ${content}, links: { routes: { content: '/{path}/' } }, check: ${settings} }`
 
