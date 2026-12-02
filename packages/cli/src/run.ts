@@ -158,6 +158,8 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     .addOption(
       new Option('--md <library>', 'With --blocks, the Markdown prose adapter to wire').choices([
         'react-markdown',
+        '@astrojs/markdown-satteri',
+        '@astrojs/markdown-remark',
         'none',
       ]),
     )

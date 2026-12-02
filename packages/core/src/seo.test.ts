@@ -551,6 +551,33 @@ Ship it.
   expect(scan.seo?.findings).toEqual([])
 })
 
+test('a page with no type is reported at the top of its file, with where a type comes from', () => {
+  const evaluation = evaluateSeoProject({
+    config: defineSeoConfig({ pageTypes: { guide: {} } }),
+    files: [
+      {
+        path: 'content/proofing.md',
+        frontmatter: { slug: 'proofing' },
+        stats: analyzeDocument('# Proofing\n'),
+      },
+    ],
+  })
+
+  expect(evaluation.findings).toEqual([
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_TYPE_MISSING',
+      file: 'content/proofing.md',
+      line: 1,
+      column: 1,
+      message: 'page is missing an SEO page type',
+      hint: 'Set type in the frontmatter, or give the page a type in the SEO config, with a pages entry or a pageDefaults entry whose pathPrefix holds the file.',
+      pageId: 'proofing',
+    },
+  ])
+})
+
 test('blank required frontmatter counts as missing, as in page facts', () => {
   const evaluation = evaluateSeoProject({
     config: {

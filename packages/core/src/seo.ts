@@ -371,9 +371,12 @@ function duplicatePageIdFindings(pages: SeoPage[]): SeoFinding[] {
 function evaluatePage(page: SeoPage, config: SeoConfig): SeoFinding[] {
   const findings: SeoFinding[] = []
   if (!page.type) {
-    findings.push(
-      finding(page, 'warning', 'CB_SEO_TYPE_MISSING', 'page is missing an SEO page type'),
-    )
+    findings.push({
+      ...finding(page, 'warning', 'CB_SEO_TYPE_MISSING', 'page is missing an SEO page type'),
+      line: 1,
+      column: 1,
+      hint: 'Set type in the frontmatter, or give the page a type in the SEO config, with a pages entry or a pageDefaults entry whose pathPrefix holds the file.',
+    })
     return findings
   }
   const contract = config.pageTypes[page.type]

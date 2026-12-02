@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { cp, mkdir, readdir, readFile, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { VERSION } from '@contentbit/core'
+import { parseDocument, stripFrontmatter, VERSION } from '@contentbit/core'
 import { expect, test } from 'vitest'
 
 import { run } from '../run'
@@ -117,7 +117,20 @@ test('init rejects an unknown markdown library', async () => {
   expect(
     await run(['init', '--blocks', '--md', 'remarkable', '--no-install', '--cwd', dir], io),
   ).toBe(2)
-  expect(io.err.join('\n')).toContain('Allowed choices are react-markdown, none')
+  expect(io.err.join('\n')).toContain(
+    'Allowed choices are react-markdown, @astrojs/markdown-satteri, @astrojs/markdown-remark, none',
+  )
+  const astro = await project({ name: 'x', dependencies: { astro: '^7.0.0' } })
+  const astroIo = fakeIo()
+  expect(
+    await run(
+      ['init', '--blocks', '--md', 'react-markdown', '--no-install', '--cwd', astro],
+      astroIo,
+    ),
+  ).toBe(2)
+  expect(astroIo.err.join('\n')).toContain(
+    'Unknown markdown library "react-markdown". Use one of: @astrojs/markdown-satteri, none',
+  )
 })
 
 test('tanstack projects get the component and an example route in src/', async () => {
@@ -319,12 +332,35 @@ test('init scaffolds an astro project non-interactively', async () => {
   await expect(readFile(join(dir, 'blocks/QuoteBlock.astro'), 'utf8')).resolves.toContain(
     'Astro.props',
   )
+  // Astro renders Markdown with remark before Astro 7.
+  await expect(readFile(join(dir, 'blocks/markdown.ts'), 'utf8')).resolves.toContain(
+    "import { createMarkdownProcessor } from '@astrojs/markdown-remark'",
+  )
   await expect(readFile(join(dir, 'content/example.md'), 'utf8')).resolves.toContain(':::quote')
   await expect(readFile(join(dir, 'content/related.md'), 'utf8')).resolves.toContain(
     'related-contentbit-workflows',
   )
   expect(io.out.join('\n')).toContain('@contentbit/astro')
   expect(io.out.join('\n')).toContain('Next steps')
+})
+
+test('the Astro example page has a component for every block of the example, and renders prose with Astro', async () => {
+  const dir = await project({ name: 'x', dependencies: { astro: '^7.0.0' } })
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
+
+  const example = await readFile(join(dir, 'content/example.md'), 'utf8')
+  const blocks = parseDocument(stripFrontmatter(example)).document.children.flatMap((node) =>
+    node.type === 'block' ? [node.name] : [],
+  )
+  expect(blocks).toEqual(['callout', 'steps', 'quote'])
+  const page = await readFile(join(dir, 'src/pages/example.astro'), 'utf8')
+  const components = /components=\{\{ (.*) \}\}/.exec(page)?.[1]
+  for (const name of blocks) expect(components).toContain(`${name}: `)
+  expect(page).toContain("import { renderMarkdown } from '../../blocks/markdown'")
+  expect(page).toContain('renderMarkdown={renderMarkdown}')
+  await expect(readFile(join(dir, 'blocks/markdown.ts'), 'utf8')).resolves.toContain(
+    "import { createSatteriMarkdownProcessor } from '@astrojs/markdown-satteri'",
+  )
 })
 
 test('astro init leaves an existing content config alone and scaffolds an independent page', async () => {

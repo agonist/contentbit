@@ -139,6 +139,30 @@ test('a Markdown file resolves against the current folder, not the project root'
   expect(out).toMatch(/^# Page context: \/blog\/rye\/\n/)
 })
 
+test('a Markdown file name, or the end of its path, names the one file that has it', async () => {
+  const root = await project({
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md', links: { routes: { 'content/posts': '/blog/{path}/', 'content/guides': '/guides/{path}/' } } }`,
+    'content/posts/lac-blanc.md': '---\ntitle: Lac Blanc\n---\n\n# Lac Blanc\n',
+    'content/posts/index.md': '---\ntitle: Posts\n---\n\n# Posts\n',
+    'content/guides/index.md': '---\ntitle: Guides\n---\n\n# Guides\n',
+    'dist/index.html': page('Home', '<h1>Home</h1>'),
+    'dist/blog/lac-blanc/index.html': page('Lac Blanc', '<h1>Lac Blanc</h1>', '/blog/lac-blanc/'),
+  })
+
+  for (const target of ['lac-blanc.md', 'posts/lac-blanc.md']) {
+    const { code, out } = await context(root, [target])
+    expect(code, target).toBe(0)
+    expect(out).toMatch(/^# Page context: \/blog\/lac-blanc\/\n/)
+  }
+  expect(await context(root, ['index.md'])).toMatchObject({
+    code: 2,
+    err: 'context: index.md names 2 Markdown files: content/guides/index.md, content/posts/index.md. Pass the path of one of them.',
+  })
+  expect((await context(root, ['lac-blanc'])).err).toBe(
+    'context: no built page, Markdown file, key or slug matches lac-blanc. Did you mean "lac-blanc.md"?',
+  )
+})
+
 test('on a page with a main element, the outline holds the headings inside it, and its sections add up to the total', async () => {
   const root = await project({
     'dist/index.html':
