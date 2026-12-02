@@ -181,7 +181,9 @@ export function findContextPage(input: ContextInput, target: string, cwd: string
     const named = input.documents.filter((candidate) =>
       candidate.file.replaceAll('\\', '/').endsWith(end),
     )
-    if (named.length > 1) return { kind: 'ambiguous-file', files: named.map(({ file }) => file) }
+    if (named.length > 1) {
+      return { kind: 'ambiguous-file', files: named.map((candidate) => candidate.file) }
+    }
     if (named.length === 1) return attached(named)
   }
   const seoPages = new Map(input.seo?.pages.map((page) => [page.path, page]))
