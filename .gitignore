@@ -37,3 +37,4 @@ pnpm-debug.log*
 
 # QA screenshots
 qa-*.png
+.wrangler/

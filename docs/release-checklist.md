@@ -138,9 +138,10 @@ Then:
    the pull request into `main`. Exiting pre mode on `v2` itself would make its
    workflow open a stable version pull request that `pnpm release` then
    refuses to publish.
-2. Merge it. Railway deploys the 2.0 site from `main`, with the redirects in
-   `site/serve.json`. Its install lines say `contentbit@latest`, which stays
-   1.x until step 3, so do step 3 right away.
+2. Merge it. Cloudflare builds and deploys the 2.0 site from `main`, as the
+   Worker that `wrangler.jsonc` describes, with the redirects in
+   `site/public/_redirects`. Its install lines say `contentbit@latest`, which
+   stays 1.x until step 3, so do step 3 right away.
 3. The release workflow on `main` opens a "Version Packages" pull request.
    Review the 2.0.0 versions and changelogs, and merge it to publish to
    `latest`.
@@ -155,7 +156,7 @@ Then:
    ```
 
 6. On contentbit.dev, `curl -sI` a few of the old doc URLs in
-   `site/serve.json` and expect a 301 to their new page. Check that
+   `site/public/_redirects` and expect a 301 to their new page. Check that
    `/setup.md` and `/docs/guides/check/` return 200.
 7. Update the starters, as [After 2.0 is published](#after-20-is-published)
    says.
