@@ -1,6 +1,7 @@
 ---
 slug: espresso-recipe-log
 title: Espresso recipe log
+description: "A recipe log for espresso: what to write down for each shot so a good cup can be repeated."
 linksTo:
   - dialing-in-espresso
   - grinder-setting-notes

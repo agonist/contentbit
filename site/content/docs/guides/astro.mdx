@@ -11,20 +11,27 @@ files in CI. One validation path, without replacing Astro's Markdown pipeline.
 
 ## Setup
 
-`init` detects Astro from your dependencies (or force it with `-t astro`):
+`init --blocks` detects Astro from your dependencies (or force it with
+`-t astro`):
 
 ```bash
-npx contentbit@latest init
+npx contentbit@latest init --blocks
 ```
 
 It scaffolds the full loop:
 
 - `blocks/registry.ts` — a custom `quote` block, shared with the validate CLI
 - `blocks/QuoteBlock.astro` — its `.astro` component
-- `content/example.md` — a starter document
+- `blocks/markdown.ts` — `renderMarkdown`, which renders prose with Astro's own
+  Markdown processor: `@astrojs/markdown-satteri` from Astro 7,
+  `@astrojs/markdown-remark` before it. `init` installs it at the version your
+  Astro uses. Pass `--md none` to skip it.
+- `content/example.md` — a starter document, when the site has no Markdown yet
 - `src/pages/example.astro` — a rendered example page that imports the starter
-  Markdown as a build-time raw asset
-- the `content:check` script and the [LLM-agent integration](/docs/guides/agents)
+  Markdown as a build-time raw asset, with `blocks/CalloutBlock.astro` and
+  `blocks/StepsBlock.astro` for the generic blocks the starter document uses,
+  or the [styled pack](#styled-components) in a project with `components.json`
+- the `content:check` script and the [agent skills](/docs/guides/agents)
 
 The initializer does not edit `src/content.config.*`. That keeps the first run
 safe in both fresh Astro starters and established applications: `/example`
@@ -47,12 +54,19 @@ import source from '../../content/example.md?raw'
 import { genericBlocks } from '@contentbit/blocks'
 import { assertValidDocument, compileDocument, createBlockRegistry } from '@contentbit/core'
 import { ContentBlocks } from '@contentbit/astro/components'
+import { renderMarkdown } from '../../blocks/markdown'
+import CalloutBlock from '../../blocks/CalloutBlock.astro'
+import StepsBlock from '../../blocks/StepsBlock.astro'
 
 const registry = createBlockRegistry().use(genericBlocks())
 const document = assertValidDocument(compileDocument(source, registry), 'content/example.md')
 ---
 
-<ContentBlocks document={document} />
+<ContentBlocks
+  document={document}
+  components={{ callout: CalloutBlock, steps: StepsBlock }}
+  renderMarkdown={renderMarkdown}
+/>
 ```
 
 When adopting Contentbit into an Astro content collection, keep the same
@@ -78,20 +92,19 @@ const document = assertValidDocument(compileDocument(entry.body, registry), entr
 Static pages render at build time, so this is a real safety net: invalid blocks
 fail the build, not the reader.
 
-For a complete collection architecture—including typed schemas, multilingual
-identity, programmatic datasets, and production routes—start from the
-[`astro-speedrun-seo`](https://github.com/agonist/astro-speedrun-seo) reference
-template.
-
 `ContentBlocks` is intentionally headless. It walks the validated document,
 renders Markdown through `renderMarkdown`, and dispatches blocks to the
-components you pass. The pre-made block UI lives in the shadcn registry as
-editable `.astro` files, not inside the package.
+components you pass. A block with no component renders as the `annotated` box,
+even when it is valid, so pass a component for every block your documents use.
+The pre-made block UI lives in the shadcn registry as editable `.astro` files,
+not inside the package.
 
 ## Use Astro/Sätteri for prose
 
 Astro 7 uses Sätteri for Markdown and MDX. Contentbit can stay complementary by
-delegating Markdown fragments back to that host renderer:
+delegating Markdown fragments back to that host renderer. The
+`blocks/markdown.ts` that `init --blocks` writes does this with the processor's
+default features:
 
 ```astro
 ---
@@ -169,19 +182,20 @@ can use them without defensive parsing. Use `<slot />` for nested content and
   prose). The Astro default is `annotated`, which keeps invalid blocks loud
   during dev.
 
-## Validate in CI
+## Check in CI
 
-`init` adds the gate for you:
+`init` adds the script for you:
 
 ```json
-{ "scripts": { "content:check": "contentbit validate" } }
+{ "scripts": { "content:check": "contentbit check" } }
 ```
 
-The content glob and registry live once in `contentbit.config.ts`.
+Run it after `astro build`, so it reads the pages in `dist`. See
+[Run check in CI](/docs/guides/ci). The content glob and registry live once in
+`contentbit.config.ts`.
 
-The CLI strips frontmatter before validating — the same thing Astro does when
-it hands you `entry.body` — so the CLI and your pages always judge identical
-content.
+The CLI strips frontmatter before it validates a file, as Astro does when it
+hands you `entry.body`, so the CLI and your pages judge the same content.
 
 ## Styled components
 

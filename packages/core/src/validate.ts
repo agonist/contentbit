@@ -147,7 +147,7 @@ function unknownPropHint(prop: string, known: string[]): string {
 
 function reportUnknownProps(
   node: BlockNode,
-  def: BlockDefinition<unknown>,
+  def: BlockDefinition,
   report: (d: Diagnostic) => void,
 ): boolean {
   const known = knownPropNames(def.props)
@@ -233,7 +233,7 @@ export function validateDocument(
       if (def.props) {
         const result = def.props.safeParse(node.props)
         if (result.success) {
-          node.props = result.data as Record<string, unknown>
+          node.props = result.data
         } else {
           valid = false
           for (const issue of result.error.issues) {
@@ -268,7 +268,7 @@ export function validateDocument(
 
       if (valid) {
         ;(node as ValidatedBlockNode).data = data
-        ;(node as ValidatedBlockNode).definition = def as BlockDefinition<unknown>
+        ;(node as ValidatedBlockNode).definition = def
       }
       walk(node.children, node, depth + 1)
     }

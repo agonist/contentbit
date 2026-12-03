@@ -1,5 +1,9 @@
-import type { Diagnostic, Severity } from '@contentbit/core'
-import { isAbsolute, relative } from 'node:path'
+import { relative } from 'node:path'
+
+import type { ContentProjectFinding, Diagnostic, Severity } from '@contentbit/core'
+import { displayPath, pathsFromRoot } from '@contentbit/project'
+
+export { displayPath }
 
 type Tone = 'error' | 'warning' | 'info' | 'success' | 'muted'
 
@@ -24,6 +28,19 @@ export function color(text: string, tone: Tone | 'bold'): string {
   return `${open}${text}${close}`
 }
 
+export function reportJson(value: unknown, root: string, build?: string): string {
+  return JSON.stringify(value, pathsFromRoot(root, build), 2)
+}
+
+/** Every path a command prints is from the project root, so a command run from another folder
+ * says which folder that is. */
+export function projectRootNote(cmd: string, root: string): string | undefined {
+  const path = relative(process.cwd(), root)
+  return path === ''
+    ? undefined
+    : `${cmd}: paths are relative to the project root, ${path}, not to the current folder.`
+}
+
 export function section(title: string): string {
   return color(title, 'bold')
 }
@@ -42,8 +59,8 @@ export function formatCommandList(commands: string[]): string[] {
   return commands.map((command) => `  ${color('$', 'muted')} ${command}`)
 }
 
-export function formatDiagnosticForCli(diagnostic: Diagnostic, file: string): string {
-  const location = `${displayPath(file)}:${diagnostic.position.start.line}:${diagnostic.position.start.column}`
+export function formatDiagnosticForCli(diagnostic: Diagnostic, file: string, root: string): string {
+  const location = `${displayPath(file, root)}:${diagnostic.position.start.line}:${diagnostic.position.start.column}`
   const lines = [
     `${color(location, 'muted')} ${severityLabel(diagnostic.severity)} ${diagnostic.code}`,
     `  ${diagnostic.message}`,
@@ -52,10 +69,22 @@ export function formatDiagnosticForCli(diagnostic: Diagnostic, file: string): st
   return lines.join('\n')
 }
 
-export function displayPath(file: string): string {
-  const path = relative(process.cwd(), file)
-  if (path && !path.startsWith('..') && !isAbsolute(path)) return path
-  return file
+export function formatFinding(
+  index: number,
+  finding: Omit<ContentProjectFinding, 'source'> & { source: string },
+  root: string,
+): string[] {
+  const location =
+    finding.line !== undefined && finding.column !== undefined
+      ? `${displayPath(finding.file, root)}:${finding.line}:${finding.column}`
+      : displayPath(finding.file, root)
+  const lines = [
+    `  ${index}. ${severityLabel(finding.severity)} ${finding.source} ${finding.code}`,
+    `     ${color('at', 'muted')} ${location}`,
+    `     ${finding.message}`,
+  ]
+  if (finding.hint) lines.push(`     ${color('hint', 'muted')} ${finding.hint}`)
+  return lines
 }
 
 export function severityLabel(severity: Severity): string {
@@ -72,5 +101,5 @@ function colorsEnabled(): boolean {
   if (process.env.VITEST || process.env.NODE_ENV === 'test') return false
   if ('NO_COLOR' in process.env || process.env.FORCE_COLOR === '0') return false
   if (process.env.FORCE_COLOR) return true
-  return Boolean(process.stdout.isTTY)
+  return process.stdout.isTTY
 }

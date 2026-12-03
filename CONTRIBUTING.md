@@ -17,15 +17,19 @@ Lint and formatting run from the root: `pnpm lint` (oxlint) and `pnpm fmt`
 
 ## Repo layout
 
-| Path        | What                                                                  |
-| ----------- | --------------------------------------------------------------------- |
-| `packages/core`   | Parser, AST, diagnostics, registry, validation                  |
-| `packages/blocks` | Generic block definitions                                       |
-| `packages/react`  | React renderer                                                  |
-| `packages/astro`  | Astro renderer                                                  |
-| `packages/cli`    | The `contentbit` CLI (init, validate, render, instructions)     |
-| `registry/`       | Source of the shadcn-distributed styled pack                    |
-| `site/`           | contentbit.dev: landing, docs, blog, playground, registry files |
+| Path                  | What                                                                  |
+| --------------------- | --------------------------------------------------------------------- |
+| `packages/cli`        | The `contentbit` CLI: init, adopt, check, context, studio, and the typed-block commands |
+| `packages/built-site` | Reads a build folder and checks its built pages (internal, bundled into the CLI and Studio) |
+| `packages/project`    | Loads the config, the Markdown and the site for the CLI and Studio (internal, bundled) |
+| `packages/core`       | Config, SEO contracts, and the typed-block parser, registry and validation |
+| `packages/blocks`     | Generic block definitions                                             |
+| `packages/react`      | React renderer                                                        |
+| `packages/astro`      | Astro renderer                                                        |
+| `packages/studio`     | The local read-only dashboard behind `contentbit studio`             |
+| `starter/`            | Standalone Astro and TanStack projects that install the published packages |
+| `registry/`           | Source of the shadcn-distributed styled pack                          |
+| `site/`               | contentbit.dev: landing, docs, blog, playground, registry files       |
 
 ## Guidelines
 
@@ -57,7 +61,12 @@ don't need one.
 ## Releasing
 
 All publishable packages share one version (fixed/lockstep mode). On every
-push to main, the release workflow keeps a "Version Packages" PR up to date
-with the pending changesets. Merging that PR bumps versions, updates
-changelogs, publishes to npm, and creates GitHub releases. Nothing publishes
-until that PR is merged.
+push to `main` or `v2`, the release workflow keeps a "Version Packages" PR into
+that branch up to date with the pending changesets. Merging that PR bumps
+versions, updates changelogs, publishes to npm, and creates GitHub releases.
+Nothing publishes until that PR is merged. `main` publishes to the `latest`
+tag; `v2` is in Changesets pre mode and publishes 2.0 prereleases to `next`
+only.
+
+Run the gates in [the release checklist](docs/release-checklist.md) before you
+merge it.

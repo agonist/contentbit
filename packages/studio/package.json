@@ -1,7 +1,16 @@
 {
   "name": "@contentbit/studio",
-  "version": "1.0.0",
-  "description": "Local read-only content studio for contentbit projects.",
+  "version": "2.0.0-next.2",
+  "description": "Local read-only dashboard for contentbit: a site's built pages, page context, template findings, and Markdown.",
+  "keywords": [
+    "contentbit",
+    "dashboard",
+    "markdown",
+    "seo",
+    "static-site"
+  ],
+  "homepage": "https://contentbit.dev",
+  "bugs": "https://github.com/agonist/contentbit/issues",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -33,7 +42,7 @@
     "prepublishOnly": "node ../../scripts/require-pnpm-publish.mjs",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "oxlint",
+    "lint": "oxlint --type-aware",
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
     "typecheck": "tsc --noEmit"
@@ -44,9 +53,9 @@
     "@contentbit/react": "workspace:*",
     "@fontsource-variable/inter": "^5.2.8",
     "@tailwindcss/vite": "^4",
-    "@tanstack/react-router": "1.170.17",
-    "@tanstack/react-start": "1.168.27",
-    "@tanstack/router-plugin": "1.168.19",
+    "@tanstack/react-router": "1.170.41",
+    "@tanstack/react-start": "1.168.60",
+    "@tanstack/router-plugin": "1.168.42",
     "@vitejs/plugin-react": "^6",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -64,14 +73,16 @@
     "vite": "^8"
   },
   "devDependencies": {
-    "@testing-library/dom": "^10.4.1",
-    "@testing-library/react": "^16.3.2",
-    "@types/node": "^22",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "esbuild": "^0.28.0",
-    "jsdom": "^28",
-    "typescript": "^6",
-    "vitest": "^4"
+    "@contentbit/built-site": "workspace:*",
+    "@contentbit/project": "workspace:*",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.0.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   }
 }

@@ -1,13 +1,13 @@
-import { mkdtemp, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 
 import { loadContentProject, resolveContentFiles } from './content-project'
 import { CliError } from './run'
+import { tempDir } from '../../../test/temp-dir.js'
 
 async function fixture(files: Record<string, string>): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-cp-'))
+  const dir = await tempDir('cb-cp-')
   for (const [name, content] of Object.entries(files)) {
     await writeFile(join(dir, name), content, 'utf8')
   }
@@ -24,9 +24,9 @@ test('resolveContentFiles throws CliError exit 2 with no positionals', async () 
 
 test('resolveContentFiles throws CliError exit 2 when nothing matches', async () => {
   const dir = await fixture({})
-  await expect(resolveContentFiles([join(dir, '*.md')], 'doctor')).rejects.toMatchObject({
+  await expect(resolveContentFiles([join(dir, '*.md')], 'check')).rejects.toMatchObject({
     exitCode: 2,
-    message: `doctor: no files matched ${join(dir, '*.md')}`,
+    message: `check: no files matched ${join(dir, '*.md')}`,
   })
 })
 
@@ -68,10 +68,9 @@ test('loadContentProject honors includeGenericBlocks: false', async () => {
 })
 
 test('loadContentProject passes scan options through (includeStatsFindings)', async () => {
-  // a heading with very few words yields a CB_THIN_SECTION stats finding when enabled
-  const dir = await fixture({ 'thin.md': '# Intro\n\ntiny.\n' })
+  const dir = await fixture({ 'image.md': '# Intro\n\n![](/hero.png)\n' })
   const withStats = await loadContentProject({
-    cmd: 'doctor',
+    cmd: 'check',
     positionals: [join(dir, '*.md')],
     includeGenericBlocks: true,
     linkOptions: {},

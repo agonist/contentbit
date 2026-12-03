@@ -41,7 +41,7 @@ Too short.
     registry(),
   )
 
-  expect(scan.summary).toEqual({ errors: 2, warnings: 1, suggestions: 2 })
+  expect(scan.summary).toEqual({ errors: 2, warnings: 1, suggestions: 1 })
   expect(scan.linkGraph).toMatchObject({ pages: 1, links: 1, orphans: 1 })
   expect(scan.files[0].frontmatter).toMatchObject({ slug: 'alpha' })
   expect(scan.files[0].stats.blocks.byName).toEqual({ callout: 1 })
@@ -49,15 +49,16 @@ Too short.
     'CB_PROPS_INVALID',
     'CB_LINK_UNRESOLVED',
     'CB_LINK_ORPHAN',
-    'CB_THIN_SECTION',
     'CB_IMAGE_ALT_MISSING',
   ])
 })
 
 test('scanContentProject can omit stats findings for validation-only adapters', () => {
-  const scan = scanContentProject([{ path: 'thin.md', source: '# Tiny\n\nShort.\n' }], registry(), {
-    includeStatsFindings: false,
-  })
+  const scan = scanContentProject(
+    [{ path: 'image.md', source: '# Tiny\n\nShort.\n\n![](/hero.png)\n' }],
+    registry(),
+    { includeStatsFindings: false },
+  )
 
   expect(scan.summary).toEqual({ errors: 0, warnings: 0, suggestions: 0 })
   expect(scan.findings).toEqual([])
@@ -100,15 +101,13 @@ description: the alpha guide.
     registry(),
   )
 
-  expect(scan.summary).toEqual({ errors: 0, warnings: 9, suggestions: 3 })
+  expect(scan.summary).toEqual({ errors: 0, warnings: 6, suggestions: 0 })
   expect(scan.findings.map((finding) => finding.code)).toEqual(
     expect.arrayContaining([
       'CB_HEADING_LEVEL_SKIPPED',
       'CB_MARKDOWN_LINK_UNRESOLVED',
-      'CB_MARKDOWN_ANCHOR_UNRESOLVED',
       'CB_TITLE_DUPLICATE',
       'CB_DESCRIPTION_DUPLICATE',
-      'CB_H1_MISSING',
     ]),
   )
   expect(scan.findings.find((finding) => finding.code === 'CB_TITLE_DUPLICATE')).toMatchObject({
@@ -118,7 +117,7 @@ description: the alpha guide.
   })
 })
 
-test('scanContentProject checks route links, multiple H1s, and locale/key parity', () => {
+test('scanContentProject checks multiple H1s and locale/key parity', () => {
   const scan = scanContentProject(
     [
       {
@@ -132,9 +131,6 @@ locale: en
 # English
 
 # Another title
-
-[Known page](/shared-en)
-[Unknown page](/not-a-page)
 `,
       },
       {
@@ -163,22 +159,11 @@ locale: es
   )
 
   expect(scan.findings.map((finding) => finding.code)).toEqual(
-    expect.arrayContaining([
-      'CB_H1_MULTIPLE',
-      'CB_INTERNAL_URL_UNRESOLVED',
-      'CB_LOCALE_KEY_MISSING',
-      'CB_LOCALE_KEY_INCOMPLETE',
-    ]),
+    expect.arrayContaining(['CB_H1_MULTIPLE', 'CB_LOCALE_KEY_MISSING', 'CB_LOCALE_KEY_INCOMPLETE']),
   )
-  expect(
-    scan.findings.some(
-      (finding) =>
-        finding.code === 'CB_INTERNAL_URL_UNRESOLVED' && finding.message.includes('/shared-en'),
-    ),
-  ).toBe(false)
 })
 
-test('integrity ignores relative assets and resolves relative page routes', () => {
+test('integrity ignores links that do not name a Markdown file', () => {
   const scan = scanContentProject(
     [
       {
@@ -210,169 +195,103 @@ test('integrity decodes URL-encoded Markdown filenames before resolving them', (
   ])
 })
 
-test('integrity resolves heading anchors the way renderers slug them', () => {
-  const scan = scanContentProject(
-    [
-      {
-        path: '/content/start.md',
-        source: `# Install \`contentbit\` now
-
-## Les tarifs détaillés
-
-## Intro
-
-## Intro
-
-## Intro 1
-
-## C++ & Rust
-
-[Install](#install-contentbit-now)
-[Languages](#c--rust)
-[Prices](#les-tarifs-détaillés)
-[Encoded prices](#les-tarifs-d%C3%A9taill%C3%A9s)
-[Second intro](#intro-1)
-[Intro 1 heading](#intro-1-1)
-`,
-      },
-    ],
-    registry(),
-  )
-
-  expect(scan.findings.filter((finding) => finding.source === 'integrity')).toEqual([])
-})
-
-test('integrity leaves the site root to the host app and checks other routes', () => {
-  const scan = scanContentProject(
-    [
-      {
-        path: '/content/start.md',
-        source:
-          '---\nslug: start\n---\n\n# Start\n\n[Home](/)\n[Home section](/#intro)\n[Contact](/contact)\n',
-      },
-    ],
-    registry(),
-  )
-
-  expect(scan.findings.filter((finding) => finding.source === 'integrity')).toMatchObject([
-    { code: 'CB_INTERNAL_URL_UNRESOLVED', message: expect.stringContaining('"/contact"') },
-  ])
-})
-
 test('integrity reads page identity through configured field names', () => {
   const scan = scanContentProject(
-    [{ path: '/content/start.md', source: '---\npermalink: start\n---\n\nNo heading here.\n' }],
+    [
+      { path: '/content/en.md', source: '---\npermalink: start\nlocale: en\n---\n\n# Start\n' },
+      { path: '/content/fr.md', source: '---\nlocale: fr\n---\n\n# Départ\n' },
+    ],
     registry(),
     { linkOptions: { slugField: 'permalink' }, includeStatsFindings: false },
   )
 
   expect(scan.findings.filter((finding) => finding.source === 'integrity')).toMatchObject([
-    { code: 'CB_H1_MISSING', file: '/content/start.md' },
+    { code: 'CB_LOCALE_KEY_MISSING', file: '/content/en.md' },
   ])
 })
 
-function integrityLinks(scan: ReturnType<typeof scanContentProject>) {
-  return scan.findings
-    .filter((finding) => finding.source === 'integrity')
-    .map((finding) => [finding.code, finding.message.match(/"([^"]+)"/)?.[1]])
-}
-
-test('integrity resolves internal URLs through configured routes', () => {
-  const scan = scanContentProject(
-    [
-      { path: '/site/content/about.md', source: '# About\n' },
-      { path: '/site/content/docs/index.mdx', source: '# Docs\n' },
-      { path: '/site/content/docs/guides/doctor.mdx', source: '# Doctor\n\n## JSON output\n' },
-      { path: '/site/content/blog/2026-01-hello.md', source: '---\nslug: hello\n---\n\n# Hello\n' },
-      {
-        path: '/site/content/start.md',
-        source: `# Start
-
-[About](/about)
-[Docs](/docs)
-[Doctor](/docs/guides/doctor)
-[Doctor with slash](/docs/guides/doctor/)
-[Doctor JSON](/docs/guides/doctor#json-output)
-[Post](/blog/hello)
-[Playground](/playground)
-[Relative](./guides/doctor)
-[Missing guide](/docs/guides/does-not-exist)
-[Missing section](/docs/guides/doctor#missing)
-[Post file name](/blog/2026-01-hello)
-[Bare slug](/hello)
-[Slug in the wrong section](/docs/hello)
-`,
-      },
-    ],
-    registry(),
-    {
-      linkOptions: {
-        routes: {
-          '/site/content': '/{path}',
-          '/site/content/docs': '/docs/{path}',
-          '/site/content/blog': '/blog/{slug}',
-        },
-        hostRoutes: ['/playground'],
-      },
-    },
-  )
-
-  expect(integrityLinks(scan)).toEqual([
-    ['CB_INTERNAL_URL_UNRESOLVED', '/docs/guides/does-not-exist'],
-    ['CB_MARKDOWN_ANCHOR_UNRESOLVED', '/docs/guides/doctor#missing'],
-    ['CB_INTERNAL_URL_UNRESOLVED', '/blog/2026-01-hello'],
-    ['CB_INTERNAL_URL_UNRESOLVED', '/hello'],
-    ['CB_INTERNAL_URL_UNRESOLVED', '/docs/hello'],
-  ])
-})
-
-test('routes fill page facts, and a page without the fact has no URL', () => {
-  const scan = scanContentProject(
-    [
-      { path: '/content/guides/a.md', source: '---\nlocale: fr\nslug: bonjour\n---\n\n# A\n' },
-      { path: '/content/guides/b.md', source: '---\nslug: hello\n---\n\n# B\n' },
-      { path: '/content/guides/c.md', source: '# C\n' },
-      {
-        path: '/content/start.md',
-        source:
-          '# Start\n\n[French](/fr/guides/bonjour)\n[Default locale](/en/guides/hello)\n[No locale](/guides/hello)\n[No slug](/en/guides/c)\n',
-      },
-    ],
-    registry(),
-    {
-      linkOptions: {
-        defaultLocale: 'en',
-        routes: { '/content/guides': '/{locale}/guides/{slug}', '/content': '/{path}' },
-      },
-    },
-  )
-
-  expect(integrityLinks(scan)).toEqual([
-    ['CB_INTERNAL_URL_UNRESOLVED', '/guides/hello'],
-    ['CB_INTERNAL_URL_UNRESOLVED', '/en/guides/c'],
-  ])
-})
-
-test('host routes resolve alongside slug routes', () => {
+test('integrity leaves h1s, internal URLs and anchors to the built pages', () => {
   const scan = scanContentProject(
     [
       {
         path: '/content/start.md',
         source:
-          '---\nslug: start\n---\n\n# Start\n\n[Playground](/playground/)\n[Start](/start)\n[Contact](/contact)\n',
+          '---\nslug: start\n---\n\nNo heading here.\n\n[Contact](/contact)\n[Section](#missing)\n[Other section](./other.md#missing)\n',
+      },
+      { path: '/content/other.md', source: '# Other\n' },
+    ],
+    registry(),
+    { linkOptions: { routes: { '/content': '/{path}' } } },
+  )
+
+  expect(scan.findings.filter((finding) => finding.source === 'integrity')).toEqual([])
+})
+
+test('an unpublished document is read but never checked, and the checks across documents leave it out', () => {
+  const scan = scanContentProject(
+    [
+      {
+        path: 'en/salt.md',
+        source: '---\nslug: salt\nkey: salt\nlocale: en\ntitle: Salt\n---\n\n# Salt\n',
+      },
+      {
+        path: 'fr/sel.md',
+        source: '---\nslug: sel\nkey: salt\nlocale: fr\ntitle: Sel\n---\n\n# Sel\n',
+      },
+      {
+        path: 'de/salz.md',
+        source:
+          '---\nslug: salz\nkey: rye\nlocale: de\ntitle: Salt\ndraft: true\n---\n\n# Salz\n\n#### Skipped\n\n![](/rye.png)\n',
       },
     ],
     registry(),
-    { linkOptions: { hostRoutes: ['/playground'] } },
+    { isUnpublished: ({ frontmatter }) => frontmatter.draft === true },
   )
 
-  expect(integrityLinks(scan)).toEqual([['CB_INTERNAL_URL_UNRESOLVED', '/contact']])
+  expect(scan.findings.filter(({ file }) => file === 'de/salz.md')).toEqual([])
+  expect(scan.files[2].findings).toEqual([])
+  expect(scan.files[2].stats.outline.map(({ text }) => text)).toEqual(['Salz', 'Skipped'])
+  expect(scan.findings.filter(({ source }) => source !== 'links')).toEqual([])
 })
 
-test('routes reject unknown placeholders', () => {
-  expect(() =>
-    scanContentProject([{ path: '/content/a.md', source: '# A\n' }], registry(), {
-      linkOptions: { routes: { '/content': '/{slg}' } },
-    }),
-  ).toThrow('{slg}')
+test('a finding names another file by its path from the project root', () => {
+  const page =
+    '---\ntitle: Bread\ndescription: Flour and water.\nslug: bread\nkey: bread\naliases: [loaf]\n---\n\n# Bread\n'
+  const scan = scanContentProject(
+    [
+      { path: '/site/content/a.md', source: page },
+      { path: '/site/content/b.md', source: page },
+    ],
+    registry(),
+    { root: '/site', seoConfig: { pageTypes: {} } },
+  )
+
+  const at = (code: string, message: string) =>
+    expect.objectContaining({ code, file: '/site/content/b.md', message })
+  expect(scan.findings).toEqual(
+    expect.arrayContaining([
+      at('CB_SLUG_DUPLICATE', 'slug "bread" also used by content/a.md'),
+      at('CB_KEY_DUPLICATE', 'key "bread" also used by content/a.md'),
+      at('CB_ALIAS_CONFLICT', 'alias "loaf" already declared by content/a.md'),
+      at('CB_TITLE_DUPLICATE', 'title "Bread" also appears in content/a.md'),
+      at('CB_DESCRIPTION_DUPLICATE', 'description "Flour and water." also appears in content/a.md'),
+      at('CB_SEO_PAGE_ID_DUPLICATE', 'SEO page id "bread" is also used by content/a.md'),
+    ]),
+  )
+  for (const { message, hint } of scan.findings) {
+    expect(`${message} ${hint ?? ''}`).not.toContain('/site')
+  }
+})
+
+test('a page with no key and no slug has an SEO page id from its path from the project root', () => {
+  const scan = scanContentProject(
+    [
+      { path: '/site/content/bread.md', source: '# Bread\n' },
+      { path: '/site/content/fr/pain.md', source: '---\nlocale: fr\n---\n\n# Pain\n' },
+    ],
+    registry(),
+    { root: '/site', seoConfig: { pageTypes: {} } },
+  )
+
+  expect(scan.seo?.pages.map(({ id }) => id)).toEqual(['content/bread.md', 'content/fr/pain.md:fr'])
 })

@@ -1,11 +1,11 @@
 {
   "name": "@contentbit/astro",
-  "version": "1.0.0",
-  "description": "Astro renderer for Content Blocks: .astro components for rendering validated documents, with per-block component overrides.",
+  "version": "2.0.0-next.2",
+  "description": "Astro renderer for documents written with contentbit's typed Markdown blocks, with per-block component overrides.",
   "keywords": [
     "astro",
     "astro-component",
-    "content-blocks",
+    "contentbit",
     "markdown",
     "renderer",
     "withastro"
@@ -45,10 +45,10 @@
   },
   "devDependencies": {
     "@contentbit/blocks": "workspace:*",
-    "@types/node": "^25.9.2",
-    "astro": "^7.0.0",
+    "@types/node": "^26.6.11",
+    "astro": "^7.4.13",
     "typescript": "^5.9.3",
-    "vitest": "^4.0.17"
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "astro": "^5.0.0 || ^6.0.0 || ^7.0.0"

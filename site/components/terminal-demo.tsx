@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 /*
  * Auto-typing terminal. Renders the full transcript on the server and for
@@ -38,9 +38,25 @@ function lineType(line: TerminalLine) {
   return line.type ?? 'output'
 }
 
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
+
+function subscribeToMotion(onChange: () => void) {
+  const query = window.matchMedia(REDUCED_MOTION)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+
+function motionMode(): 'static' | 'animated' {
+  return window.matchMedia(REDUCED_MOTION).matches ? 'static' : 'animated'
+}
+
+function serverMode(): 'static' | 'animated' {
+  return 'static'
+}
+
 export function TerminalDemo({ title = '~', lines, speed = 25, replayable }: TerminalDemoProps) {
   // 'static' renders everything (server, reduced motion); 'animated' types.
-  const [mode, setMode] = useState<'static' | 'animated'>('static')
+  const mode = useSyncExternalStore(subscribeToMotion, motionMode, serverMode)
   const [started, setStarted] = useState(false)
   const [pos, setPos] = useState({ line: 0, char: 0 })
   const rootRef = useRef<HTMLDivElement>(null)
@@ -48,8 +64,7 @@ export function TerminalDemo({ title = '~', lines, speed = 25, replayable }: Ter
   const done = pos.line >= lines.length
 
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    setMode('animated')
+    if (mode !== 'animated') return
     const root = rootRef.current
     if (!root) return
     const observer = new IntersectionObserver(
@@ -63,7 +78,7 @@ export function TerminalDemo({ title = '~', lines, speed = 25, replayable }: Ter
     )
     observer.observe(root)
     return () => observer.disconnect()
-  }, [])
+  }, [mode])
 
   useEffect(() => {
     if (mode !== 'animated' || !started || done) return
@@ -80,7 +95,7 @@ export function TerminalDemo({ title = '~', lines, speed = 25, replayable }: Ter
   function renderLine(line: TerminalLine, visibleText: string, cursor: boolean, key: number) {
     const type = lineType(line)
     return (
-      <div key={key} className={LINE_CLASS[type]}>
+      <div key={key} className={`${LINE_CLASS[type]} whitespace-pre-wrap`}>
         {type === 'command' && <span className="text-muted-foreground">$ </span>}
         {visibleText === '' && type !== 'command' ? ' ' : visibleText}
         {cursor && <span className="caret" />}

@@ -16,7 +16,7 @@ const manifest = JSON.parse(readFileSync(join(root, 'registry.json'), 'utf8')) a
 }
 
 test('manifest declares all 8 blocks, the renderer, and the pack — for both frameworks', () => {
-  const names = manifest.items.map((i) => i.name).sort()
+  const names = manifest.items.map((i) => i.name).toSorted()
   expect(names).toEqual([
     'astro-callout',
     'astro-comparison',

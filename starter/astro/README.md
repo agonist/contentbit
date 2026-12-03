@@ -8,11 +8,14 @@ instructions.
 
 ```bash
 pnpm install
+pnpm run build
 pnpm run content:check
-pnpm run content:links
-pnpm run content:doctor
 pnpm run studio
 ```
+
+`content:check` runs `contentbit check`. It reads the pages the build wrote and
+reports SEO and link problems before you deploy, each pointed at a Markdown
+line, the layout, or a page. Run it after every build.
 
 Open `http://localhost:4377` to inspect Studio, then stop it and run the app:
 
@@ -30,6 +33,7 @@ pnpm run check
 
 ## What to edit
 
+- `astro.config.mjs` — set `site` to your public origin. Each page's canonical URL is built from it.
 - `content/*.md` — Markdown documents with contentbit blocks and link frontmatter.
 - `blocks/registry.ts` - custom block schemas shared by the CLI, renderer, and LLM agents.
 - `blocks/QuoteBlock.astro` — the Astro renderer for the starter custom block.
@@ -46,8 +50,8 @@ audit my content
 ```
 
 The LLM agent should fetch the live guide with `contentbit instructions`, write
-plain Markdown with registered blocks, run `pnpm run content:check`, and fix
-diagnostics until validation exits 0.
+plain Markdown with registered blocks, rebuild, run `pnpm run content:check`,
+and fix what it reports until it shows no error or warning.
 
 Refresh the generated agent files at any time:
 

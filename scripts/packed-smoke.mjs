@@ -74,7 +74,7 @@ async function install(dir) {
   }
 }
 
-async function cli(dir, args, env) {
+function cli(dir, args, env) {
   return run(
     process.execPath,
     [join(dir, 'node_modules/contentbit/dist/bin.js'), ...args],
@@ -84,7 +84,7 @@ async function cli(dir, args, env) {
 }
 
 // pnpm add resolves explicit package versions before applying file overrides.
-// Serve real candidate metadata so init can install an unpublished RC. Other
+// Serve real candidate metadata so init can install an unpublished prerelease. Other
 // packages still come from npm; nothing is published by this test registry.
 async function candidateRegistry() {
   const server = createServer((request, response) => {
@@ -96,7 +96,7 @@ async function candidateRegistry() {
       response.end(
         JSON.stringify({
           name: path,
-          'dist-tags': { latest: artifact.version, rc: artifact.version },
+          'dist-tags': { latest: artifact.version, next: artifact.version },
           versions: {
             [artifact.version]: {
               ...artifact.manifest,
@@ -124,9 +124,26 @@ async function candidateRegistry() {
   return {
     url: `http://127.0.0.1:${server.address().port}/`,
     close: () =>
-      new Promise((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve())),
-      ),
+      new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()))
+      }),
+  }
+}
+
+async function version(workspace, name) {
+  return (await json(join(root, workspace, 'node_modules', name, 'package.json'))).version
+}
+
+async function initWithCandidates(dir, flags) {
+  const registry = await candidateRegistry()
+  try {
+    await cli(dir, ['init', ...flags], {
+      // pnpm 11 reads pnpm_config_*; retain npm_config_* for older pnpm versions.
+      pnpm_config_registry: registry.url,
+      npm_config_registry: registry.url,
+    })
+  } finally {
+    await registry.close()
   }
 }
 
@@ -146,17 +163,20 @@ async function starter(name) {
       ),
   })
   await install(dir)
-  // Full standalone gates include validation, links, Doctor, types, production
+  // Full standalone gates include validation, links, types, production
   // rendering, and assertions about generated pages and block markup.
   await run(pnpm, ['check'], dir)
-  await studio(dir, name === 'tanstack' ? ['--styled', '--quote'] : [])
+  // The starters' own check runs the published CLI, so the candidate checks
+  // their build and Markdown here too. It exits 1 on errors.
+  await cli(dir, ['check'])
+  await studio(dir, name === 'tanstack' ? ['--built', '--styled', '--quote'] : ['--built'])
 }
 
+// A Next app in a package that declares CommonJS, as npm init writes it, so init has to write
+// configs and blocks that Node imports as ES modules there.
 async function nextProject() {
   const dir = join(temp, 'next')
   await mkdir(join(dir, 'src/app'), { recursive: true })
-  const version = async (workspace, name) =>
-    (await json(join(root, workspace, 'node_modules', name, 'package.json'))).version
   const dependencies = Object.fromEntries(
     [
       'contentbit',
@@ -176,7 +196,7 @@ async function nextProject() {
   await writeJson(join(dir, 'package.json'), {
     name: 'contentbit-packed-next',
     private: true,
-    type: 'module',
+    type: 'commonjs',
     dependencies,
     devDependencies: {
       typescript: await version('site', 'typescript'),
@@ -193,20 +213,19 @@ async function nextProject() {
     join(dir, 'src/app/layout.tsx'),
     'export default function Layout({ children }: { children: React.ReactNode }) { return <html lang="en"><body>{children}</body></html> }\n',
   )
+  // check reads static HTML, so the app exports its pages to out/.
+  await writeFile(join(dir, 'next.config.mjs'), "export default { output: 'export' }\n")
   await install(dir)
-  const registry = await candidateRegistry()
-  try {
-    await cli(dir, ['init', '--target', 'react', '--seo', '--no-agents', '--no-styled', '-y'], {
-      // pnpm 11 reads pnpm_config_*; retain npm_config_* for older pnpm versions.
-      pnpm_config_registry: registry.url,
-      npm_config_registry: registry.url,
-    })
-  } finally {
-    await registry.close()
-  }
+  await initWithCandidates(dir, [
+    '--blocks',
+    '--target',
+    'react',
+    '--seo',
+    '--no-agents',
+    '--no-styled',
+    '-y',
+  ])
   await cli(dir, ['validate'])
-  const doctor = JSON.parse(await cli(dir, ['doctor', '--json', '--strict-seo']))
-  assert.equal(doctor.summary.errors, 0)
   const rendered = await cli(dir, ['render', 'content/example.md'])
   assert(
     rendered.includes('The Analytical Engine weaves algebraic patterns'),
@@ -214,11 +233,62 @@ async function nextProject() {
   )
   assert(!rendered.includes(':::quote'), 'custom block was not rendered')
   await run(pnpm, ['exec', 'next', 'build', '--webpack'], dir)
-  const page = await readFile(join(dir, '.next/server/app/example.html'), 'utf8')
+  const check = JSON.parse(await cli(dir, ['check', '--json', '--strict-seo']))
+  assert.equal(basename(check.input.path), 'out')
+  assert.equal(check.content.files, 2)
+  assert.equal(check.summary.errors, 0)
+  const page = await readFile(join(dir, 'out/example.html'), 'utf8')
   assert(page.includes('Ada Lovelace'), 'generated Next page did not render the custom block')
   assert(page.includes('Hello, Content Blocks'), 'generated Next page did not render Markdown')
+  // The page also carries the Markdown source as a prop, so look at the rendered main alone.
+  const main = page.slice(page.indexOf('<main'), page.indexOf('</main>'))
+  assert(main.includes('<strong>Try breaking this file</strong>'), 'the callout title is missing')
+  assert.match(main, /<li>[\s\S]*Edit this file and add or break a block/, 'steps are not a list')
   await studio(dir, ['--quote'])
 }
+
+// A fresh Astro site, as `create astro` makes it, set up with init --blocks.
+async function astroProject() {
+  const dir = join(temp, 'astro-init')
+  await mkdir(join(dir, 'src/pages'), { recursive: true })
+  await writeJson(join(dir, 'package.json'), {
+    name: 'contentbit-packed-astro',
+    private: true,
+    type: 'module',
+    dependencies: { astro: await version('packages/astro', 'astro') },
+    devDependencies: { contentbit: artifacts.get('contentbit').version },
+  })
+  await writeFile(
+    join(dir, 'pnpm-workspace.yaml'),
+    'packages: []\nminimumReleaseAge: 0\nallowBuilds:\n  sharp: true\n  esbuild: true\n',
+  )
+  await writeFile(join(dir, 'astro.config.mjs'), 'export default {}\n')
+  await writeFile(
+    join(dir, 'src/pages/index.astro'),
+    '<html lang="en"><head><title>Home</title></head><body><h1>Home</h1></body></html>\n',
+  )
+  await install(dir)
+  await initWithCandidates(dir, ['--blocks', '--no-agents', '-y'])
+  await run(pnpm, ['exec', 'astro', 'build'], dir)
+  const page = await readFile(join(dir, 'dist/example/index.html'), 'utf8')
+  assert.match(page, /<h1[^>]*>Hello, Content Blocks<\/h1>/, 'example prose is not Markdown')
+  assert.match(page, /<strong>custom block<\/strong>/, 'example prose is not Markdown')
+  assert(!page.includes('cb-invalid'), 'a valid block in the example rendered as invalid')
+  assert(page.includes('Try breaking this file'), 'the callout title is missing')
+  assert.match(page, /<li>[\s\S]*Edit this file and add or break a block/, 'steps are not a list')
+  assert(page.includes('Ada Lovelace'), 'the custom block is missing')
+  const check = JSON.parse(await cli(dir, ['check', '--json']))
+  assert.equal(check.summary.errors, 0)
+}
+
+const consumers = {
+  'astro-starter': () => starter('astro'),
+  'tanstack-starter': () => starter('tanstack'),
+  'astro-init': astroProject,
+  'next-init': nextProject,
+}
+const only = process.argv.slice(2).filter((arg) => !arg.startsWith('--'))
+for (const name of only) assert(name in consumers, `unknown consumer ${name}`)
 
 try {
   const packDir = join(temp, 'packs')
@@ -246,10 +316,12 @@ try {
   }
   await mkdir(join(temp, 'scripts'))
   await cp(join(root, 'scripts/starter-smoke.mjs'), join(temp, 'scripts/starter-smoke.mjs'))
-  await starter('astro')
-  await starter('tanstack')
-  await nextProject()
-  console.log('[packed] Astro, TanStack, Next init, and installed Studio passed')
+  for (const [name, consumer] of Object.entries(consumers)) {
+    if (only.length === 0 || only.includes(name)) await consumer()
+  }
+  console.log(
+    `[packed] ${only.length === 0 ? Object.keys(consumers).join(', ') : only.join(', ')} passed`,
+  )
 } finally {
   if (process.argv.includes('--keep')) console.log(`[packed] retained consumers: ${temp}`)
   else await rm(temp, { recursive: true, force: true })

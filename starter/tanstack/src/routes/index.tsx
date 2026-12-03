@@ -1,7 +1,16 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
+import { pageHead } from '@/lib/seo'
 
-export const Route = createFileRoute('/')({ component: App })
+export const Route = createFileRoute('/')({
+  head: () =>
+    pageHead(
+      '/',
+      'contentbit TanStack starter',
+      'A TanStack Start blog with typed Markdown blocks, checked by contentbit before it deploys.',
+    ),
+  component: App,
+})
 
 function App() {
   return (

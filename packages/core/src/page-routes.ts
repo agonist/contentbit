@@ -2,17 +2,25 @@ import type { LinkResolverOptions } from './links.js'
 import type { ContentPageFacts } from './page-facts.js'
 
 type RouteFacts = Pick<ContentPageFacts, 'slug' | 'key' | 'locale'>
+type ContentPageUrlResolver = (path: string, facts: RouteFacts) => string | undefined
 
 const PLACEHOLDER_RE = /\{([^{}]*)\}/g
 const PLACEHOLDERS = ['path', 'slug', 'key', 'locale']
+const LOCALE_SEGMENT_RE = /\/\{locale\}(?=\/|$)/g
 
 /** Build the public-URL lookup that `links.routes` describes, or undefined
  * when the project configures no routes. The lookup returns undefined for a
  * page outside every route directory, or one that lacks a fact its pattern
  * needs. */
 export function contentPageUrlResolver(
+  options: LinkResolverOptions & Required<Pick<LinkResolverOptions, 'routes'>>,
+): ContentPageUrlResolver
+export function contentPageUrlResolver(
   options: LinkResolverOptions,
-): ((path: string, facts: RouteFacts) => string | undefined) | undefined {
+): ContentPageUrlResolver | undefined
+export function contentPageUrlResolver(
+  options: LinkResolverOptions,
+): ContentPageUrlResolver | undefined {
   if (!options.routes) return undefined
   const routes = Object.entries(options.routes)
     .map(([dir, url]) => {
@@ -26,7 +34,7 @@ export function contentPageUrlResolver(
       }
       return { dir: normalizePath(dir).replace(/\/$/, ''), url }
     })
-    .sort((a, b) => b.dir.length - a.dir.length)
+    .toSorted((a, b) => b.dir.length - a.dir.length)
 
   return (path, facts) => {
     const file = normalizePath(path)
@@ -41,8 +49,13 @@ export function contentPageUrlResolver(
       key: facts.key,
       locale: facts.locale ?? options.defaultLocale,
     }
+    const unprefixed =
+      options.prefixDefaultLocale === false &&
+      values.locale !== undefined &&
+      values.locale === options.defaultLocale
+    const pattern = unprefixed ? route.url.replace(LOCALE_SEGMENT_RE, '') || '/' : route.url
     let complete = true
-    const url = route.url.replace(PLACEHOLDER_RE, (_, name: string) => {
+    const url = pattern.replace(PLACEHOLDER_RE, (_, name: string) => {
       const value = values[name]
       if (value === undefined) complete = false
       return value ?? ''

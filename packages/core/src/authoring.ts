@@ -33,6 +33,14 @@ function typeLabel(def: IntrospectedDef): string {
   }
 }
 
+function defaultText(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    return `${value}`
+  }
+  return JSON.stringify(value)
+}
+
 /** One `- name: type (required|optional[, default: x]) [— description]` line per prop. */
 function describeProps(schema: ZodType): string[] {
   const root = (schema as unknown as ZodLike).def
@@ -56,7 +64,7 @@ function describeProps(schema: ZodType): string[] {
     }
     const presence =
       defaultValue !== undefined
-        ? `(optional, default: ${String(defaultValue)})`
+        ? `(optional, default: ${defaultText(defaultValue)})`
         : optional
           ? '(optional)'
           : '(required)'
@@ -82,7 +90,7 @@ const LLM_PREAMBLE = `# Content block authoring rules
 `
 
 export function generateAuthoringGuide(
-  defs: BlockDefinition<unknown>[],
+  defs: BlockDefinition[],
   opts: AuthoringGuideOptions = {},
 ): string {
   const includeExamples = opts.includeExamples ?? true

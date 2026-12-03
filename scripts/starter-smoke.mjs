@@ -12,15 +12,15 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const dir = join(root, 'starter', starter)
 const expectedSlugs = ['dialing-in-espresso', 'grinder-setting-notes', 'espresso-recipe-log']
 const expectedScripts = {
+  // check reads the built pages, so it runs after the build.
   check:
-    'pnpm lint && pnpm format:check && pnpm content:check && pnpm content:links && pnpm content:doctor && pnpm typecheck && pnpm build && pnpm smoke',
-  'content:check': 'contentbit validate "content/**/*.md" --registry ./blocks/registry.ts',
-  'content:links': 'contentbit links "content/**/*.md"',
-  'content:doctor':
-    'contentbit doctor "content/**/*.md" --registry ./blocks/registry.ts --strict-warnings',
-  studio: 'contentbit studio "content/**/*.md" --registry ./blocks/registry.ts',
+    'pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm content:check && pnpm smoke',
+  'content:check': 'contentbit check',
+  'content:context': 'contentbit context',
+  studio: 'contentbit studio',
   smoke: `node ../../scripts/starter-smoke.mjs ${starter}`,
 }
+const REMOVED_COMMAND = /contentbit (links|stats|snapshot|brief)\b/
 
 function fail(message) {
   console.error(`[${starter}] ${message}`)
@@ -53,6 +53,9 @@ assert(currentContentbitVersion, 'package.json has no Contentbit dependency')
 for (const [name, command] of Object.entries(expectedScripts)) {
   assert(pkg.scripts?.[name] === command, `package.json script "${name}" is missing or drifted`)
 }
+for (const [name, command] of Object.entries(pkg.scripts ?? {})) {
+  assert(!REMOVED_COMMAND.test(command), `package.json script "${name}" runs a removed command`)
+}
 for (const field of ['dependencies', 'devDependencies']) {
   for (const [name, range] of Object.entries(pkg[field] ?? {})) {
     if (name === 'contentbit' || name.startsWith('@contentbit/')) {
@@ -65,9 +68,10 @@ for (const field of ['dependencies', 'devDependencies']) {
 }
 
 const contentDir = join(dir, 'content')
+const bodyLinks = new Map()
 const articleFiles = readdirSync(contentDir)
   .filter((file) => file.endsWith('.md'))
-  .sort()
+  .toSorted()
 assert(
   articleFiles.length === expectedSlugs.length,
   `expected ${expectedSlugs.length} demo articles`,
@@ -102,17 +106,13 @@ for (const slug of expectedSlugs) {
   for (const target of inlineLinks) {
     assert(expectedSlugs.includes(target), `${file} links to unknown blog slug "${target}"`)
   }
+  bodyLinks.set(slug, new Set(inlineLinks.filter((target) => target !== slug)))
 }
 
-const linkIndex = JSON.parse(read('.contentbit/link-index.json'))
-assert(
-  linkIndex.pages?.length === expectedSlugs.length,
-  'link index does not contain all demo pages',
-)
-for (const page of linkIndex.pages) {
-  assert(expectedSlugs.includes(page.slug), `link index contains unexpected page "${page.slug}"`)
-  assert(page.linksTo?.length === 2, `link index page "${page.slug}" should link to two demo pages`)
-  assert(page.linkedFrom?.length === 2, `link index page "${page.slug}" should have two backlinks`)
+for (const slug of expectedSlugs) {
+  const backlinks = expectedSlugs.filter((other) => bodyLinks.get(other).has(slug))
+  assert(bodyLinks.get(slug).size === 2, `${slug} should link to two other demo pages`)
+  assert(backlinks.length === 2, `${slug} should have links from two other demo pages`)
 }
 
 if (starter === 'astro') {
@@ -136,6 +136,12 @@ if (starter === 'astro') {
   assert(existsSync(join(dir, 'dist/server/server.js')), 'TanStack server build output is missing')
   const routeTree = read('src/routeTree.gen.ts')
   assert(routeTree.includes('/blog'), 'route tree is missing /blog routes')
+  for (const slug of expectedSlugs) {
+    assert(
+      existsSync(join(dir, `dist/client/blog/${slug}/index.html`)),
+      `${slug} page was not prerendered, so check has no built page to read`,
+    )
+  }
 }
 
 console.log(`[${starter}] starter smoke passed`)

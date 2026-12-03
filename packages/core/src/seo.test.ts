@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { assert, expect, test } from 'vitest'
 import { z } from 'zod'
 
 import { analyzeDocument } from './analyze.js'
@@ -66,18 +66,16 @@ const seoConfig = defineSeoConfig({
 test('parseSeoConfig reports invalid config as SEO errors', () => {
   const parsed = parseSeoConfig({ pageTypes: { alternative: { minOutgoingLinks: -1 } } }, 'seo.ts')
 
-  expect(parsed.ok).toBe(false)
-  if (!parsed.ok) {
-    expect(parsed.findings[0]).toMatchObject({
-      severity: 'error',
-      source: 'seo',
-      code: 'CB_SEO_CONFIG_INVALID',
-      file: 'seo.ts',
-    })
-  }
+  assert(!parsed.ok)
+  expect(parsed.findings[0]).toMatchObject({
+    severity: 'error',
+    source: 'seo',
+    code: 'CB_SEO_CONFIG_INVALID',
+    file: 'seo.ts',
+  })
 })
 
-test('scanContentProject folds SEO findings into the repair plan', () => {
+test('scanContentProject folds SEO findings into the repair plan, and leaves links to the built pages', () => {
   const scan = scanContentProject(
     [
       {
@@ -128,9 +126,15 @@ linksTo:
     source: 'existing',
     title: 'Actual title',
   })
-  expect(scan.findings.map((finding) => finding.code)).toContain('CB_SEO_SECTION_MISSING')
-  expect(scan.findings.map((finding) => finding.code)).toContain('CB_SEO_BLOCK_RECOMMENDED')
-  expect(scan.findings.map((finding) => finding.code)).toContain('CB_SEO_OUTGOING_LINKS_MIN')
+  expect(
+    scan.findings
+      .filter((finding) => finding.source === 'seo')
+      .map((finding) => [finding.file, finding.code]),
+  ).toEqual([
+    ['ahrefs.md', 'CB_SEO_SECTION_MISSING'],
+    ['comparison.md', 'CB_SEO_TYPE_MISSING'],
+    ['ahrefs.md', 'CB_SEO_BLOCK_RECOMMENDED'],
+  ])
 })
 
 test('createSeoBrief works for planned pages', () => {
@@ -141,7 +145,7 @@ test('createSeoBrief works for planned pages', () => {
   const brief = createSeoBrief(evaluation, 'semrush-alternatives')
 
   expect(brief).toMatchObject({
-    schemaVersion: 'contentbit.seo.brief.v1',
+    schemaVersion: 'contentbit.seo.brief.v2',
     target: {
       id: 'semrush-alternatives',
       source: 'planned',
@@ -154,6 +158,70 @@ test('createSeoBrief works for planned pages', () => {
     'comparison',
   ])
   expect(brief.acceptanceChecks).toContain('Create the Markdown source file for this planned page.')
+})
+
+test('a brief asks for the links of the page type, and relates the pages of that type', () => {
+  const evaluation = evaluateSeoProject({
+    config: defineSeoConfig({
+      pageTypes: { guide: { requiredLinksTo: ['basics'] }, note: {} },
+      pages: { planned: { type: 'guide', title: 'Planned', linksTo: ['elsewhere'] } },
+    }),
+    files: [
+      {
+        path: 'content/proofing.md',
+        frontmatter: {
+          slug: 'proofing',
+          type: 'guide',
+          title: 'Proofing',
+          keywords: { primary: 'proofing' },
+          linksTo: ['shaping'],
+          reviewer: 'Anna',
+        },
+        stats: analyzeDocument('# Proofing\n'),
+      },
+      {
+        path: 'content/shaping.md',
+        frontmatter: { slug: 'shaping', type: 'note', title: 'Shaping', linksTo: ['shaping'] },
+        stats: analyzeDocument('# Shaping\n'),
+      },
+    ],
+  })
+
+  const brief = createSeoBrief(evaluation, 'proofing')
+  expect(brief.target).toEqual({
+    id: 'proofing',
+    source: 'existing',
+    path: 'content/proofing.md',
+    slug: 'proofing',
+    title: 'Proofing',
+    type: 'guide',
+  })
+  expect(brief.requiredLinksTo).toEqual(['basics'])
+  expect(brief.relatedPages).toEqual([
+    { id: 'planned', source: 'planned', key: 'planned', title: 'Planned', type: 'guide' },
+  ])
+})
+
+test('acceptance checks count one linked page in the singular', () => {
+  const linkChecks = (minLinks: number) => {
+    const evaluation = evaluateSeoProject({
+      config: defineSeoConfig({
+        pageTypes: { guide: { minOutgoingLinks: minLinks, minIncomingLinks: minLinks } },
+        pages: { planned: { type: 'guide' } },
+      }),
+      files: [],
+    })
+    return createSeoBrief(evaluation, 'planned').acceptanceChecks.slice(0, 2)
+  }
+
+  expect(linkChecks(1)).toEqual([
+    'Document links to at least 1 other page.',
+    'At least 1 other page links to the document.',
+  ])
+  expect(linkChecks(2)).toEqual([
+    'Document links to at least 2 other pages.',
+    'At least 2 other pages link to the document.',
+  ])
 })
 
 test('createSeoBrief resolves keys before slugs across the whole inventory', () => {
@@ -211,7 +279,6 @@ Useful overview text.
     ],
     registry(),
     {
-      minSectionWords: 0,
       seoConfig: defineSeoConfig({
         pageTypes: {
           guide: {
@@ -228,8 +295,6 @@ Useful overview text.
     secondary: ['oil smoke point chart'],
     lsi: ['avocado oil smoke point'],
   })
-  const brief = createSeoBrief(scan.seo!, 'blog/cooking-oil-smoke-points')
-  expect(brief.target.keywords?.primary).toBe('cooking oil smoke points')
 })
 
 test('SEO page facts honor configured identity fields and keyword aliases', () => {
@@ -278,7 +343,6 @@ Useful overview text.
     ],
     registry(),
     {
-      minSectionWords: 0,
       linkOptions: {
         resolve: 'same-locale-key',
         localeField: 'lang',
@@ -353,7 +417,6 @@ Useful overview text.
     ],
     registry(),
     {
-      minSectionWords: 0,
       seoConfig: defineSeoConfig({
         pageTypes: {
           guide: {
@@ -367,7 +430,7 @@ Useful overview text.
   )
 
   expect(scan.seo?.pages).toHaveLength(2)
-  expect(scan.seo?.pages.map((page) => page.id).sort()).toEqual([
+  expect(scan.seo?.pages.map((page) => page.id).toSorted()).toEqual([
     'blog/cooking-oil-smoke-points:en',
     'blog/cooking-oil-smoke-points:fr',
   ])
@@ -381,13 +444,13 @@ test('relative path config entries merge with absolute scanned file paths', () =
   const scan = scanContentProject(
     [
       {
-        path: '/repo/site/content/docs/guides/doctor.mdx',
+        path: '/repo/site/content/docs/guides/check.mdx',
         source: `---
-title: Content doctor
+title: Check a site
 description: Repair plan.
 ---
 
-# Content doctor
+# Check a site
 
 ## Overview
 
@@ -405,12 +468,12 @@ Useful overview text.
           },
         },
         pages: {
-          'content/docs/guides/doctor.mdx': {
+          'content/docs/guides/check.mdx': {
             type: 'guide',
-            key: 'doctor',
-            slug: 'docs/guides/doctor',
+            key: 'check',
+            slug: 'docs/guides/check',
             intent: 'informational',
-            keywords: { primary: 'contentbit doctor' },
+            keywords: { primary: 'contentbit check' },
           },
         },
       }),
@@ -419,12 +482,12 @@ Useful overview text.
 
   expect(scan.seo?.pages).toHaveLength(1)
   expect(scan.seo?.pages[0]).toMatchObject({
-    id: 'doctor',
+    id: 'check',
     source: 'existing',
-    key: 'doctor',
-    slug: 'docs/guides/doctor',
+    key: 'check',
+    slug: 'docs/guides/check',
     type: 'guide',
-    title: 'Content doctor',
+    title: 'Check a site',
   })
   expect(scan.seo?.findings).toEqual([])
 })
@@ -488,6 +551,160 @@ Ship it.
   expect(scan.seo?.findings).toEqual([])
 })
 
+test('a page with no type is reported at the top of its file, with where a type comes from', () => {
+  const evaluation = evaluateSeoProject({
+    config: defineSeoConfig({ pageTypes: { guide: {} } }),
+    files: [
+      {
+        path: 'content/proofing.md',
+        frontmatter: { slug: 'proofing' },
+        stats: analyzeDocument('# Proofing\n'),
+      },
+    ],
+  })
+
+  expect(evaluation.findings).toEqual([
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_TYPE_MISSING',
+      file: 'content/proofing.md',
+      line: 1,
+      column: 1,
+      message: 'page is missing an SEO page type',
+      hint: 'Set type in the frontmatter, or give the page a type in the SEO config, with a pages entry or a pageDefaults entry whose pathPrefix holds the file.',
+      pageId: 'proofing',
+    },
+  ])
+})
+
+test('missing required frontmatter is reported at the top of its file, with the field to add', () => {
+  const evaluation = evaluateSeoProject({
+    config: defineSeoConfig({
+      pageTypes: { guide: { requiredFrontmatter: ['author', 'keywords.primary'] } },
+    }),
+    files: [
+      {
+        path: 'content/proofing.md',
+        frontmatter: { slug: 'proofing', type: 'guide' },
+        stats: analyzeDocument('# Proofing\n'),
+      },
+    ],
+  })
+
+  expect(evaluation.findings).toEqual([
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_FRONTMATTER_MISSING',
+      file: 'content/proofing.md',
+      line: 1,
+      column: 1,
+      message: 'required frontmatter "author" is missing',
+      hint: 'Add author to the frontmatter, with a value that is not empty.',
+      pageId: 'proofing',
+    },
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_FRONTMATTER_MISSING',
+      file: 'content/proofing.md',
+      line: 1,
+      column: 1,
+      message: 'required frontmatter "keywords.primary" is missing',
+      hint: 'Add keywords.primary to the frontmatter, with a value that is not empty.',
+      pageId: 'proofing',
+    },
+  ])
+})
+
+test('a page type the SEO config does not define is reported at the top of its file, with the types it defines', () => {
+  const news = {
+    path: 'content/news.md',
+    frontmatter: { slug: 'news', type: 'news' },
+    stats: analyzeDocument('# News\n'),
+  }
+  const unknownType = (pageTypes: Record<string, object>) =>
+    evaluateSeoProject({ config: { pageTypes }, files: [news] }).findings
+
+  expect(unknownType({ guide: {}, recipe: {} })).toEqual([
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_TYPE_UNKNOWN',
+      file: 'content/news.md',
+      line: 1,
+      column: 1,
+      message: 'page type "news" is not defined in SEO config',
+      hint: 'Set type in the frontmatter to a page type the SEO config defines (guide or recipe), or add news to its pageTypes.',
+      pageId: 'news',
+    },
+  ])
+  expect(unknownType({}).map(({ hint }) => hint)).toEqual([
+    'The SEO config defines no page types. Add news to its pageTypes.',
+  ])
+})
+
+test('a missing section or block is reported at its file, with what to add', () => {
+  const evaluation = evaluateSeoProject({
+    config: defineSeoConfig({
+      pageTypes: {
+        recipe: {
+          requiredSections: ['Ingredients', { id: 'faq', headings: ['FAQ', 'Questions'] }],
+          requiredBlocks: ['steps'],
+          recommendedBlocks: ['tip'],
+        },
+      },
+    }),
+    files: [
+      {
+        path: 'content/bread.md',
+        frontmatter: { slug: 'bread', type: 'recipe' },
+        stats: analyzeDocument('# Bread\n\n## Method\n\nMix and bake.\n'),
+      },
+    ],
+  })
+
+  expect(evaluation.findings).toEqual([
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_BLOCK_REQUIRED',
+      file: 'content/bread.md',
+      message: 'required block "steps" is missing',
+      hint: 'Add a :::steps block to the page. contentbit instructions shows how to write it.',
+      pageId: 'bread',
+    },
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_SECTION_MISSING',
+      file: 'content/bread.md',
+      message: 'required section "Ingredients" is missing',
+      hint: 'Add a section with the heading "Ingredients", at any level.',
+      pageId: 'bread',
+    },
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_SECTION_MISSING',
+      file: 'content/bread.md',
+      message: 'required section "FAQ" is missing',
+      hint: 'Add a section with the heading "FAQ" or "Questions", at any level.',
+      pageId: 'bread',
+    },
+    {
+      severity: 'info',
+      source: 'seo',
+      code: 'CB_SEO_BLOCK_RECOMMENDED',
+      file: 'content/bread.md',
+      message: 'recommended block "tip" is missing',
+      hint: 'Add a :::tip block to the page if it fits. contentbit instructions shows how to write it.',
+      pageId: 'bread',
+    },
+  ])
+})
+
 test('blank required frontmatter counts as missing, as in page facts', () => {
   const evaluation = evaluateSeoProject({
     config: {
@@ -534,6 +751,8 @@ test('pages that share an SEO id are both kept and reported', () => {
       code: 'CB_SEO_PAGE_ID_DUPLICATE',
       severity: 'warning',
       file: 'b.md',
+      line: 1,
+      column: 1,
       pageId: 'contact',
       message: expect.stringContaining('a.md'),
     },

@@ -1,92 +1,27 @@
 ---
 name: contentbit-author
 description: |
-  Write or edit contentbit Markdown content (directive blocks like :::callout).
-  Use when asked to create or modify content documents in a project that uses
-  contentbit — blog posts, docs pages, changelogs, any Markdown covered by
-  `contentbit validate`.
-version: 7
+  Write, edit or fix a page of this site, and fix what `contentbit check`
+  reports: broken links and anchors, titles, descriptions, headings, SEO
+  contracts. Use for any change to the site's content, or to the links in
+  its layout.
+version: 10
 ---
 
-# Writing contentbit content
+# Writing and fixing pages with contentbit
 
-contentbit documents are plain Markdown plus directive blocks
-(`:::name{props} ... :::`). Every block has a schema. Never guess block names,
-props, or body shapes — fetch the live guide from the project's registry first.
+contentbit checks the pages that this site's build writes for SEO and link problems, and points each finding at a Markdown line, a template element or a page. Run the commands below from the folder that holds the contentbit config.
 
-## Find the project conventions
+1. **Check.** Run `pnpm run content:check`. It reads the built pages. When it finds no build folder, or says that the content changed after the build, rebuild with `pnpm run build` and run it again.
+2. **Read the context** of a page before you edit it: `pnpm run content:context <page>`, where `<page>` is its path, URL, Markdown file, key or slug. It prints what the page serves, its outline with heading ids, its links in and out, its findings, and the contract of its SEO page type. When the page has a contract, meet each of its acceptance checks. For a new page, run `pnpm run content:context` alone. It lists the site's pages with their primary keywords. Link to related pages, and choose a primary keyword that no other page of the same locale declares. When the SEO config plans the new page, `pnpm run content:context <key>` prints its contract before the file exists.
+3. **Fix the source** of each error and warning:
+   - A finding at `file:line` comes from that Markdown file. Fix it there.
+   - A finding on an element across pages, such as `nav a on 6 pages`, comes from the layout or a shared component. Fix it once, in that template.
+   - A finding on a page path alone has no Markdown file. Fix the template or the data that renders that page.
+   - A link to a missing page or id gets a target that exists, or goes. Write a new page only when you are asked to.
+   - A finding that is there on purpose, such as a page short by design or a link to a path another app serves, stays as it is. Report it with the `check.ignore` entry you propose and its reason, and add the entry only when you are asked to.
+4. **Rebuild and check again.** Rebuild with `pnpm run build`, then run `pnpm run content:check`. Repeat until no error or warning that you can fix remains, and report the ones left. Info findings are suggestions, so leave them unless you are asked to act on them.
 
-Find the nearest `contentbit.config.*` or workspace package that declares
-contentbit (it may be nested in a monorepo), and run commands from that
-directory. The config holds the content glob, registry, link fields, and SEO
-config; command-line flags only override it for one invocation.
-If the project has a `content:links` script, use it for the internal-link
-index; otherwise run `contentbit links <content glob>` directly.
-If `contentbit.seo.config.ts` exists and the request names a page `key` or
-`slug`, run `contentbit brief <key-or-slug> [content glob]` before writing.
+Write links as ordinary Markdown links to the page's URL, with `#id` for a heading. The context of the target page lists its heading ids. A contract's link minimums count the links in a page's content, not the links in the header, nav, aside or footer.
 
-## The loop
-
-1. **Fetch the authoring guide** (always — it covers this project's custom blocks):
-
-   ```sh
-   contentbit instructions --audience llm
-   ```
-
-   Read it before writing. It documents every available block: props, body
-   shape, and when to use or avoid it.
-
-2. **Fetch the SEO brief when present.** If the project has SEO config and the
-   target page has a known `key` or `slug`, run:
-
-   ```sh
-   contentbit brief <key-or-slug>
-   ```
-
-   Treat the brief as the structure contract: page type, required sections,
-   required/recommended blocks, internal links, and acceptance checks.
-
-3. **Write the document.** Plain Markdown everywhere; blocks only where the
-   guide's use-when guidance fits. Keep frontmatter consistent with sibling
-   documents in the same folder. If sibling documents use `slug`, `linksTo`,
-   `aliases`, or `keywords`, run the link index first:
-
-   ```sh
-   contentbit links
-   ```
-
-   Read `.contentbit/link-index.json` to pick existing slugs and related
-   pages. Author only `slug`, `linksTo`, `aliases`, and `keywords` in
-   frontmatter; never write derived `linkedFrom` into source files. When
-   creating a linked page, include `keywords.primary` and
-   `keywords.secondary` with search-intent phrases that would help future
-   agents choose this page as a `linksTo` target.
-
-4. **Validate and fix until clean:**
-
-   ```sh
-   contentbit validate <file>
-   ```
-
-   Diagnostics print to stderr as `file:line:col severity CODE message`, often
-   with a `hint:` line suggesting the fix. Exit 0 means clean; exit 1 means
-   errors remain. If the document has link frontmatter, validate the full
-   content glob so cross-file links are checked against the whole graph. Fix
-   every diagnostic and re-run. Never finish with a failing validate.
-
-5. **Refresh internal links when present:**
-
-   ```sh
-   contentbit links --fix
-   ```
-
-   `--fix` only rewrites `linksTo` values that point at known aliases. It
-   does not invent links, remove aliases, or write backlinks. Re-run validate
-   after it changes files.
-
-## Failure modes
-
-- `contentbit` not found or no registry resolvable: the project is not set up.
-  Say so and suggest `npx contentbit@latest init` — do not invent block syntax.
-- A block you want does not exist: use plain Markdown, or ask whether to define
-  a custom block in the registry. Never emit an unregistered block name.
+This project defines typed blocks (`:::name{props}`). Read `contentbit-guide.md` before you write or change one.

@@ -1,51 +1,96 @@
 ---
-title: Adopt an existing content library
-description: Inspect an existing Markdown library, find integrity issues, and generate reviewable Contentbit setup proposals without modifying files.
+title: Connect Markdown to pages
+description: Propose page routes from a site's build and review the health of its Markdown, without changing a file.
 ---
 
-Use `contentbit adopt` before adding Contentbit to an established project. It
-scans Markdown, reports the current health findings, infers a link-resolution
-strategy, shows locale coverage for stable page keys, and prints setup files to
-review. It never writes source files or configuration.
+Use `contentbit adopt` on a site that already has Markdown and a build. It
+matches the Markdown files to the built pages and proposes the page routes
+that connect them, so `check` can point a finding at the Markdown line that
+causes it. It also reports the health of the Markdown and prints a
+`contentbit.config.ts` to review. It never writes source files or
+configuration.
+
+`contentbit init` runs the same route proposal when it finds a build. Run
+`adopt` when `init` ran before the first build, or after the site's URLs
+change.
+
+Build the site, then run:
 
 ```bash
-contentbit adopt "content/**/*.{md,mdx}" --dry-run
+contentbit adopt
 ```
 
-With no glob, adoption looks for `content/**/*.{md,mdx}` from the current
-directory. Pass explicit globs when content lives elsewhere:
+Without a config, `adopt` reads the Markdown that `init` would find, wherever
+it lives. On a small Astro blog with three posts in `content/blog/`, the
+report lists the inventory and the Markdown findings, then the routes:
+
+```text
+Page Routes
+  Build     dist, 5 pages
+  Attached  3 of 3 Markdown files
+  content/blog  /blog/{path}  3 of 3 files
+```
+
+It ends with the config to copy:
+
+````text
+Suggested contentbit.config.ts
+```ts
+import type { ContentbitConfigInput } from 'contentbit'
+
+export default {
+  content: 'content/**/*.{md,mdx}',
+  links: {
+    routes: {
+      'content/blog': '/blog/{path}',
+    },
+  },
+  site: {
+    build: 'dist',
+  },
+} satisfies ContentbitConfigInput
+```
+
+Copy, adapt, and review these proposals before creating files.
+````
+
+The report also suggests a frontmatter `title` for each file that has none,
+and a baseline SEO contract when the files declare a page `type`. `--json`
+prints the report as `contentbit.adoption.v2`, with paths relative to the
+project root. Pass globs when the Markdown is not in your config's `content`:
 
 ```bash
 contentbit adopt "docs/**/*.md" "blog/**/*.mdx" --json
 ```
 
-## What adoption infers
+## Propose page routes from the build
 
-- frontmatter coverage for `slug`, `key`, `locale`, titles, descriptions, and
-  declared `linksTo` relationships
-- a link strategy: global slugs, same-locale slugs, or locale-aware stable keys
-- locale coverage for every key that has localized pages
-- observed `type` values, common sections, and consistently present frontmatter
-  as baseline SEO contract proposals
+Adoption reads the same build folder as `check`. Pass another folder with
+`--build`:
 
-The terminal report includes a suggested `contentbit.config.ts`, high-confidence
-per-file frontmatter additions (a slug and title only when absent), and a
-reviewable `contentbit.seo.config.ts` baseline when pages use `type`. The
-baseline only includes observed common requirements; decide stricter section
-and block requirements with the people who own the content.
+```bash
+contentbit adopt --build _site
+```
+
+Adoption matches the `slug`, the path, and the `key` of each file against the
+built URLs. Each match suggests a pattern, such as `/blog/{slug}` or
+`/docs/{path}`. For each content directory, adoption keeps the pattern that
+gives the most files the URL of a built page. A file never counts as attached
+to a page whose `lang` is another language. When the build serves one locale
+without a prefix and the other locales under one, adoption also proposes
+`defaultLocale` and `prefixDefaultLocale: false`. Otherwise it leaves both out,
+even when your config sets `defaultLocale`.
+
+The report lists each route with the number of files it attaches and a few of
+the files it does not attach, out of the files in its directory that no deeper
+route covers. It also names the content directories that no built page matches.
+The suggested config carries the routes and `site.build`, so `check` fails
+when the build is missing.
 
 ## Review the integrity report
 
-Adoption uses the same scan as Doctor and Studio. Before accepting the config
-proposal, review duplicate titles and descriptions, missing or multiple H1s,
-heading-level jumps, local route or Markdown links that do not resolve, and
-locale/key coverage findings.
-
-After you create and adapt the proposed config, run the normal daily loop:
-
-```bash
-contentbit doctor --watch
-```
-
-The watch session reruns Doctor after changes in the directories that supplied
-the initial scan. Use ordinary `contentbit doctor --strict-warnings` in CI.
+Before you accept the config, review duplicate titles and descriptions,
+multiple H1s, heading-level jumps, relative Markdown links that do not
+resolve, and locale and key coverage. Then run `contentbit check --watch` while
+you fix them, and run `check` after the build in
+[CI](/docs/guides/ci).

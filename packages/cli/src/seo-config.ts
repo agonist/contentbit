@@ -2,7 +2,7 @@ import { importFresh } from '@contentbit/project'
 import { existsSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 
-export const DEFAULT_SEO_CONFIG = 'contentbit.seo.config.ts'
+const DEFAULT_SEO_CONFIGS = ['contentbit.seo.config.ts', 'contentbit.seo.config.mts']
 
 export interface LoadSeoConfigInput {
   cwd?: string
@@ -22,8 +22,8 @@ export async function loadSeoConfig(input: LoadSeoConfigInput = {}): Promise<Loa
     ? isAbsolute(input.seoConfig)
       ? input.seoConfig
       : join(cwd, input.seoConfig)
-    : join(cwd, DEFAULT_SEO_CONFIG)
-  if (!input.seoConfig && !existsSync(path)) return {}
+    : DEFAULT_SEO_CONFIGS.map((name) => join(cwd, name)).find((file) => existsSync(file))
+  if (!path) return {}
   const mod = (await importFresh(path)) as { default?: unknown }
   if (mod.default === undefined) {
     throw new Error(`SEO config must default-export a config object: ${path}`)

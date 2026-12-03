@@ -2,14 +2,15 @@ import { z } from 'zod'
 
 import type { Diagnostic } from './diagnostics.js'
 import type { DocumentStats } from './analyze.js'
-import type { LinkIndex, LinkResolverOptions } from './links.js'
+import type { LinkResolverOptions } from './links.js'
 import {
   contentPageIdentity,
   readContentPageFacts,
   type ContentPageKeywords,
 } from './page-facts.js'
+import { projectRelativePath } from './project-path.js'
 
-export const SEO_BRIEF_SCHEMA_VERSION = 'contentbit.seo.brief.v1'
+export const SEO_BRIEF_SCHEMA_VERSION = 'contentbit.seo.brief.v2'
 export const SEO_RESULT_SCHEMA_VERSION = 'contentbit.seo.v1'
 
 const KeywordsSchema = z.object({
@@ -93,9 +94,6 @@ export type SeoFindingCode =
   | 'CB_SEO_SECTION_MISSING'
   | 'CB_SEO_BLOCK_REQUIRED'
   | 'CB_SEO_BLOCK_RECOMMENDED'
-  | 'CB_SEO_LINK_REQUIRED'
-  | 'CB_SEO_OUTGOING_LINKS_MIN'
-  | 'CB_SEO_INCOMING_LINKS_MIN'
 
 export interface SeoFinding {
   severity: Diagnostic['severity']
@@ -122,7 +120,6 @@ export interface SeoPage {
   intent?: string
   keywords?: ContentPageKeywords
   linksTo: string[]
-  linkedFrom: string[]
   frontmatter: Record<string, unknown>
   stats?: DocumentStats
 }
@@ -134,25 +131,33 @@ export interface SeoProjectEvaluation {
   config: SeoConfig
 }
 
+/** A page as a brief names it: its ids, its Markdown file, its title and its type. */
+export type SeoBriefPage = Pick<
+  SeoPage,
+  'id' | 'source' | 'path' | 'key' | 'slug' | 'locale' | 'title' | 'type'
+>
+
 export interface SeoBrief {
   schemaVersion: typeof SEO_BRIEF_SCHEMA_VERSION
-  target: SeoPage
+  target: SeoBriefPage
   contract?: SeoPageTypeContract
   requiredSections: NormalizedSeoSection[]
   requiredBlocks: string[]
   recommendedBlocks: string[]
+  /** The pages the page type requires a link to, by key or slug. */
   requiredLinksTo: string[]
-  findings: SeoFinding[]
-  relatedPages: SeoPage[]
+  /** Up to 10 other pages of the same type. */
+  relatedPages: SeoBriefPage[]
   acceptanceChecks: string[]
 }
 
 export interface EvaluateSeoProjectInput {
   config: unknown
   files: SeoProjectFile[]
-  linkIndex?: LinkIndex
   linkOptions?: LinkResolverOptions
   configPath?: string
+  /** The project root: a page id or a message names a file by its path from here. */
+  root?: string
 }
 
 export type ParseSeoConfigResult =
@@ -192,8 +197,8 @@ export function evaluateSeoProject(input: EvaluateSeoProjectInput): SeoProjectEv
     }
   }
 
-  const pages = normalizeSeoPages(parsed.config, input.files, input.linkIndex, input.linkOptions)
-  const findings = duplicatePageIdFindings(pages)
+  const pages = normalizeSeoPages(parsed.config, input.files, input.linkOptions, input.root)
+  const findings = duplicatePageIdFindings(pages, input.root)
   for (const page of pages) {
     if (page.source === 'planned') continue
     findings.push(...evaluatePage(page, parsed.config))
@@ -202,45 +207,43 @@ export function evaluateSeoProject(input: EvaluateSeoProjectInput): SeoProjectEv
   return {
     schemaVersion: SEO_RESULT_SCHEMA_VERSION,
     pages,
-    findings: findings.sort(compareSeoFindings),
+    findings: findings.toSorted(compareSeoFindings),
     config: parsed.config,
   }
 }
 
+/** The target is a page key, slug or id, looked up in that order, or one of the evaluation's pages. */
 export function createSeoBrief(
   evaluation: SeoProjectEvaluation,
-  targetKeyOrSlug: string,
+  targetKeyOrSlug: string | SeoPage,
 ): SeoBrief {
-  const target = findSeoPage(evaluation.pages, targetKeyOrSlug)
-  if (!target) throw new Error(`SEO brief target not found: ${targetKeyOrSlug}`)
+  const target =
+    typeof targetKeyOrSlug === 'string'
+      ? findSeoPageOrThrow(evaluation.pages, targetKeyOrSlug)
+      : targetKeyOrSlug
   const contract = target.type ? evaluation.config.pageTypes[target.type] : undefined
   const requiredSections = normalizeRequiredSections(contract?.requiredSections ?? [])
   const requiredBlocks = contract?.requiredBlocks ?? []
   const recommendedBlocks = contract?.recommendedBlocks ?? []
-  const requiredLinksTo = [...(contract?.requiredLinksTo ?? []), ...plannedLinks(target)]
-  const findings = evaluation.findings.filter((finding) => finding.pageId === target.id)
   const relatedPages = evaluation.pages
-    .filter((page) => page.id !== target.id)
-    .filter((page) => page.type === target.type || sharesLinks(page, target))
+    .filter((page) => page.id !== target.id && page.type === target.type)
     .slice(0, 10)
 
   return {
     schemaVersion: SEO_BRIEF_SCHEMA_VERSION,
-    target: publicSeoPage(target),
+    target: briefPage(target),
     ...(contract ? { contract } : {}),
     requiredSections,
     requiredBlocks,
     recommendedBlocks,
-    requiredLinksTo: unique(requiredLinksTo),
-    findings,
-    relatedPages: relatedPages.map(publicSeoPage),
+    requiredLinksTo: unique(contract?.requiredLinksTo ?? []),
+    relatedPages: relatedPages.map(briefPage),
     acceptanceChecks: acceptanceChecks(target, contract),
   }
 }
 
-function publicSeoPage(page: SeoPage): SeoPage {
-  const { stats: _stats, ...publicPage } = page
-  return publicPage
+function briefPage({ id, source, path, key, slug, locale, title, type }: SeoPage): SeoBriefPage {
+  return { id, source, path, key, slug, locale, title, type }
 }
 
 export function formatSeoBriefMarkdown(brief: SeoBrief): string {
@@ -252,17 +255,8 @@ export function formatSeoBriefMarkdown(brief: SeoBrief): string {
   lines.push(`- Page ID: ${brief.target.id}`)
   if (brief.target.source) lines.push(`- Status: ${brief.target.source}`)
   if (brief.target.type) lines.push(`- Page type: ${brief.target.type}`)
-  if (brief.target.intent) lines.push(`- Intent: ${brief.target.intent}`)
   if (brief.target.key) lines.push(`- Key: ${brief.target.key}`)
   if (brief.target.slug) lines.push(`- Slug: ${brief.target.slug}`)
-  if (brief.target.keywords?.primary)
-    lines.push(`- Primary keyword: ${brief.target.keywords.primary}`)
-  if ((brief.target.keywords?.secondary?.length ?? 0) > 0) {
-    lines.push(`- Secondary keywords: ${brief.target.keywords!.secondary!.join(', ')}`)
-  }
-  if ((brief.target.keywords?.lsi?.length ?? 0) > 0) {
-    lines.push(`- LSI keywords: ${brief.target.keywords!.lsi!.join(', ')}`)
-  }
 
   addList(
     lines,
@@ -272,11 +266,6 @@ export function formatSeoBriefMarkdown(brief: SeoBrief): string {
   addList(lines, 'Required Blocks', brief.requiredBlocks)
   addList(lines, 'Recommended Blocks', brief.recommendedBlocks)
   addList(lines, 'Required Links', brief.requiredLinksTo)
-  addList(
-    lines,
-    'Current Findings',
-    brief.findings.map((finding) => `${finding.code}: ${finding.message}`),
-  )
   addList(
     lines,
     'Related Pages',
@@ -292,8 +281,8 @@ export function formatSeoBriefMarkdown(brief: SeoBrief): string {
 function normalizeSeoPages(
   config: SeoConfig,
   files: SeoProjectFile[],
-  linkIndex: LinkIndex | undefined,
   linkOptions: LinkResolverOptions = {},
+  root: string | undefined,
 ): SeoPage[] {
   const plannedById = new Map<string, SeoPage>()
   const plannedByConfigId = new Map<string, SeoPage>()
@@ -311,22 +300,18 @@ function normalizeSeoPages(
       ...(page.intent ? { intent: page.intent } : {}),
       ...(page.keywords ? { keywords: page.keywords } : {}),
       linksTo: page.linksTo ?? [],
-      linkedFrom: [],
       frontmatter: pageToFrontmatter(page),
     }
     plannedById.set(normalized.id, normalized)
     plannedByConfigId.set(id, normalized)
   }
 
-  const linkPageByPath = new Map(
-    linkIndex ? [...linkIndex.pages.values()].map((page) => [page.path, page]) : [],
-  )
   const existing: SeoPage[] = []
   const claimed = new Set<SeoPage>()
   for (const file of files) {
     const facts = readContentPageFacts(file.frontmatter, linkOptions)
     const fm = facts.frontmatter
-    const identity = contentPageIdentity(facts, file.path)
+    const identity = contentPageIdentity(facts, projectRelativePath(file.path, root))
     const id = seoPageId(facts, identity)
     const defaults = pageDefaultsForPath(config.pageDefaults, file.path)
     const planned =
@@ -336,13 +321,11 @@ function normalizeSeoPages(
       findPlannedByPath(plannedByConfigId, file.path)
     if (planned) claimed.add(planned)
     const pageId = planned && !facts.locale ? planned.id : id
-    const linkPage = linkPageByPath.get(file.path)
     const page: SeoPage = {
       ...(planned ?? {
         id,
         source: 'existing' as const,
         linksTo: [],
-        linkedFrom: [],
         frontmatter: {},
       }),
       id: pageId,
@@ -356,8 +339,7 @@ function normalizeSeoPages(
       type: facts.type ?? planned?.type ?? defaults?.type,
       intent: facts.intent ?? planned?.intent ?? defaults?.intent,
       keywords: facts.keywords ?? planned?.keywords ?? defaults?.keywords,
-      linksTo: linkPage?.linksTo ?? facts.linksTo ?? planned?.linksTo ?? defaults?.linksTo ?? [],
-      linkedFrom: linkPage?.linkedFrom ?? planned?.linkedFrom ?? [],
+      linksTo: facts.linksTo ?? planned?.linksTo ?? defaults?.linksTo ?? [],
       frontmatter: { ...pageToFrontmatter(defaults), ...planned?.frontmatter, ...fm },
       stats: file.stats,
     }
@@ -365,27 +347,28 @@ function normalizeSeoPages(
   }
 
   const unclaimed = [...plannedById.values()].filter((page) => !claimed.has(page))
-  return [...existing, ...unclaimed].sort((a, b) => a.id.localeCompare(b.id))
+  return [...existing, ...unclaimed].toSorted((a, b) => a.id.localeCompare(b.id))
 }
 
-function duplicatePageIdFindings(pages: SeoPage[]): SeoFinding[] {
+function duplicatePageIdFindings(pages: SeoPage[], root: string | undefined): SeoFinding[] {
   const firstPath = new Map<string, string>()
   const findings: SeoFinding[] = []
   for (const page of pages) {
     const prior = firstPath.get(page.id)
     if (prior === undefined) {
-      firstPath.set(page.id, page.path ?? page.id)
+      firstPath.set(page.id, page.path ? projectRelativePath(page.path, root) : page.id)
       continue
     }
-    findings.push({
-      ...finding(
+    findings.push(
+      finding(
         page,
         'warning',
         'CB_SEO_PAGE_ID_DUPLICATE',
         `SEO page id "${page.id}" is also used by ${prior}`,
+        'Give one of the pages a distinct key. An SEO page id is the key, or the slug when there is no key.',
+        FRONTMATTER,
       ),
-      hint: 'Give one of the pages a distinct key. An SEO page id is the key, or the slug when there is no key.',
-    })
+    )
   }
   return findings
 }
@@ -394,18 +377,30 @@ function evaluatePage(page: SeoPage, config: SeoConfig): SeoFinding[] {
   const findings: SeoFinding[] = []
   if (!page.type) {
     findings.push(
-      finding(page, 'warning', 'CB_SEO_TYPE_MISSING', 'page is missing an SEO page type'),
+      finding(
+        page,
+        'warning',
+        'CB_SEO_TYPE_MISSING',
+        'page is missing an SEO page type',
+        'Set type in the frontmatter, or give the page a type in the SEO config, with a pages entry or a pageDefaults entry whose pathPrefix holds the file.',
+        FRONTMATTER,
+      ),
     )
     return findings
   }
   const contract = config.pageTypes[page.type]
   if (!contract) {
+    const types = Object.keys(config.pageTypes)
     findings.push(
       finding(
         page,
         'warning',
         'CB_SEO_TYPE_UNKNOWN',
         `page type "${page.type}" is not defined in SEO config`,
+        types.length === 0
+          ? `The SEO config defines no page types. Add ${page.type} to its pageTypes.`
+          : `Set type in the frontmatter to a page type the SEO config defines (${orList(types)}), or add ${page.type} to its pageTypes.`,
+        FRONTMATTER,
       ),
     )
     return findings
@@ -419,6 +414,8 @@ function evaluatePage(page: SeoPage, config: SeoConfig): SeoFinding[] {
           'warning',
           'CB_SEO_FRONTMATTER_MISSING',
           `required frontmatter "${field}" is missing`,
+          `Add ${field} to the frontmatter, with a value that is not empty.`,
+          FRONTMATTER,
         ),
       )
     }
@@ -433,6 +430,7 @@ function evaluatePage(page: SeoPage, config: SeoConfig): SeoFinding[] {
           'warning',
           'CB_SEO_SECTION_MISSING',
           `required section "${section.headings[0]}" is missing`,
+          `Add a section with the heading ${orList(section.headings.map((heading) => `"${heading}"`))}, at any level.`,
         ),
       )
     }
@@ -441,7 +439,13 @@ function evaluatePage(page: SeoPage, config: SeoConfig): SeoFinding[] {
   for (const block of contract.requiredBlocks ?? []) {
     if (!pageHasBlock(page, block)) {
       findings.push(
-        finding(page, 'warning', 'CB_SEO_BLOCK_REQUIRED', `required block "${block}" is missing`),
+        finding(
+          page,
+          'warning',
+          'CB_SEO_BLOCK_REQUIRED',
+          `required block "${block}" is missing`,
+          `Add a :::${block} block to the page. contentbit instructions shows how to write it.`,
+        ),
       )
     }
   }
@@ -453,62 +457,33 @@ function evaluatePage(page: SeoPage, config: SeoConfig): SeoFinding[] {
           'info',
           'CB_SEO_BLOCK_RECOMMENDED',
           `recommended block "${block}" is missing`,
+          `Add a :::${block} block to the page if it fits. contentbit instructions shows how to write it.`,
         ),
       )
     }
-  }
-
-  for (const target of contract.requiredLinksTo ?? []) {
-    if (!page.linksTo.includes(target)) {
-      findings.push(
-        finding(
-          page,
-          'warning',
-          'CB_SEO_LINK_REQUIRED',
-          `required link target "${target}" is missing`,
-        ),
-      )
-    }
-  }
-  if (contract.minOutgoingLinks !== undefined && page.linksTo.length < contract.minOutgoingLinks) {
-    findings.push(
-      finding(
-        page,
-        'warning',
-        'CB_SEO_OUTGOING_LINKS_MIN',
-        `page has ${page.linksTo.length} outgoing SEO link(s), expected at least ${contract.minOutgoingLinks}`,
-      ),
-    )
-  }
-  if (
-    contract.minIncomingLinks !== undefined &&
-    page.linkedFrom.length < contract.minIncomingLinks
-  ) {
-    findings.push(
-      finding(
-        page,
-        'warning',
-        'CB_SEO_INCOMING_LINKS_MIN',
-        `page has ${page.linkedFrom.length} incoming SEO link(s), expected at least ${contract.minIncomingLinks}`,
-      ),
-    )
   }
 
   return findings
 }
+
+const FRONTMATTER = { line: 1, column: 1 }
 
 function finding(
   page: SeoPage,
   severity: Diagnostic['severity'],
   code: SeoFindingCode,
   message: string,
+  hint: string,
+  place?: typeof FRONTMATTER,
 ): SeoFinding {
   return {
     severity,
     source: 'seo',
     code,
     file: page.path ?? page.id,
+    ...place,
     message,
+    hint,
     pageId: page.id,
   }
 }
@@ -545,10 +520,6 @@ function pageToFrontmatter(
   }
 }
 
-function stringArray(value: unknown): string[] | undefined {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : undefined
-}
-
 function getPath(record: Record<string, unknown>, path: string): unknown {
   let current: unknown = record
   for (const part of path.split('.')) {
@@ -582,6 +553,12 @@ function severityRank(severity: Diagnostic['severity']): number {
   if (severity === 'error') return 0
   if (severity === 'warning') return 1
   return 2
+}
+
+function findSeoPageOrThrow(pages: SeoPage[], target: string): SeoPage {
+  const page = findSeoPage(pages, target)
+  if (!page) throw new Error(`SEO brief target not found: ${target}`)
+  return page
 }
 
 function findSeoPage(pages: SeoPage[], target: string): SeoPage | undefined {
@@ -628,17 +605,6 @@ function seoPageId(facts: { locale?: string }, identity: string): string {
   return facts.locale ? `${identity}:${facts.locale}` : identity
 }
 
-function plannedLinks(page: SeoPage): string[] {
-  return stringArray(page.frontmatter.linksTo) ?? []
-}
-
-function sharesLinks(a: SeoPage, b: SeoPage): boolean {
-  return (
-    a.linksTo.some((link) => b.linksTo.includes(link)) ||
-    a.linkedFrom.some((link) => b.linkedFrom.includes(link))
-  )
-}
-
 function acceptanceChecks(target: SeoPage, contract: SeoPageTypeContract | undefined): string[] {
   const checks: string[] = []
   if (!contract) {
@@ -653,16 +619,21 @@ function acceptanceChecks(target: SeoPage, contract: SeoPageTypeContract | undef
   for (const block of contract.requiredBlocks ?? [])
     checks.push(`Document uses required block: ${block}.`)
   for (const targetLink of contract.requiredLinksTo ?? [])
-    checks.push(`Frontmatter linksTo includes ${targetLink}.`)
+    checks.push(`Document links to ${targetLink}.`)
   if (contract.minOutgoingLinks !== undefined) {
-    checks.push(`Document has at least ${contract.minOutgoingLinks} outgoing SEO links.`)
+    checks.push(`Document links to at least ${otherPages(contract.minOutgoingLinks)}.`)
   }
   if (contract.minIncomingLinks !== undefined) {
-    checks.push(`Document has at least ${contract.minIncomingLinks} incoming SEO links.`)
+    const verb = contract.minIncomingLinks === 1 ? 'links' : 'link'
+    checks.push(`At least ${otherPages(contract.minIncomingLinks)} ${verb} to the document.`)
   }
   if (target.source === 'planned')
     checks.push('Create the Markdown source file for this planned page.')
   return checks
+}
+
+function otherPages(count: number): string {
+  return count === 1 ? '1 other page' : `${count} other pages`
 }
 
 function addList(lines: string[], title: string, items: string[]): void {
@@ -670,6 +641,10 @@ function addList(lines: string[], title: string, items: string[]): void {
   lines.push('')
   lines.push(`## ${title}`)
   for (const item of items) lines.push(`- ${item}`)
+}
+
+function orList(items: string[]): string {
+  return new Intl.ListFormat('en', { type: 'disjunction' }).format(items)
 }
 
 function unique(values: string[]): string[] {

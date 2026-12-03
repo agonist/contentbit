@@ -1,11 +1,11 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, test } from 'vitest'
 
 import { run } from '../run'
 import { fakeIo } from '../run.test'
+import { tempDir } from '../../../../test/temp-dir.js'
 
 test('instructions emits the LLM authoring guide', async () => {
   const io = fakeIo()
@@ -32,13 +32,19 @@ test('docs emits the human reference without the LLM preamble', async () => {
 
 test('--out writes to a file', async () => {
   const writes: Array<{ path: string }> = []
-  const io = { ...fakeIo(), writeFile: async (path: string) => void writes.push({ path }) }
+  const io = {
+    ...fakeIo(),
+    writeFile: (path: string) => {
+      writes.push({ path })
+      return Promise.resolve()
+    },
+  }
   expect(await run(['instructions', '--out', 'guide.md'], io)).toBe(0)
   expect(writes[0].path).toBe('guide.md')
 })
 
 test('instructions loads the custom registry from contentbit config', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-guides-config-'))
+  const dir = await tempDir('cb-guides-config-')
   const coreUrl = pathToFileURL(
     join(new URL('../../..', import.meta.url).pathname, 'core/dist/index.js'),
   ).href

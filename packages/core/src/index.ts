@@ -1,12 +1,22 @@
 export { VERSION } from './version.js'
-export { defineContentConfig, type ContentbitConfig, type ContentbitConfigInput } from './config.js'
+export {
+  defineContentConfig,
+  type CheckIgnoreEntry,
+  type CheckSeverity,
+  type ContentbitCheckConfig,
+  type ContentbitConfig,
+  type ContentbitConfigInput,
+  type ContentbitSiteConfig,
+} from './config.js'
 export type { SourcePoint, SourceRange, Severity, Diagnostic } from './diagnostics.js'
 export { formatDiagnostic } from './diagnostics.js'
+export { closest } from './closest.js'
 export type { DocumentNode, ContentNode, MarkdownNode, BlockNode } from './ast.js'
 export { parseDocument, type ParseResult } from './parser.js'
 export { stripFrontmatter, extractFrontmatter, type Frontmatter } from './frontmatter.js'
 export {
   analyzeDocument,
+  countWords,
   type AnalyzeOptions,
   type DocumentStats,
   type OutlineEntry,
@@ -14,7 +24,6 @@ export {
   type LinkItem,
 } from './analyze.js'
 export {
-  DEFAULT_MIN_SECTION_WORDS,
   compareContentProjectFindings,
   scanContentProject,
   summarizeContentProjectFindings,
@@ -28,10 +37,13 @@ export {
   type ScanContentProjectOptions,
 } from './project-scan.js'
 export {
+  normalizeRoute,
   scanContentIntegrity,
   type ContentIntegrityFile,
   type ContentIntegrityFinding,
+  type ContentIntegrityOptions,
 } from './content-integrity.js'
+export { contentPageUrlResolver } from './page-routes.js'
 export {
   contentPageIdentity,
   keywordsValue,
@@ -57,7 +69,6 @@ export {
 } from './project-discovery.js'
 export {
   createLinkGraphView,
-  linkGraphSummary,
   pageIdentity,
   type LinkGraphEdge,
   type LinkGraphNode,
@@ -76,6 +87,7 @@ export {
   type NormalizedSeoSection,
   type ParseSeoConfigResult,
   type SeoBrief,
+  type SeoBriefPage,
   type SeoConfig,
   type SeoConfigDiagnostic,
   type SeoConfigInput,
@@ -146,10 +158,6 @@ export {
 } from './render-markdown.js'
 export {
   parseLinkFrontmatter,
-  buildLinkIndex,
-  validateLinks,
-  serializeLinkIndex,
-  aliasReplacementsForPage,
   type LinkResolveMode,
   type LinkResolverOptions,
   type LinkTarget,
@@ -157,9 +165,7 @@ export {
   type ParseLinkResult,
   type LinkReference,
   type IndexedPage,
-  type LinkAliasEntry,
   type LinkIndex,
   type LinkInput,
   type LinkDiagnostic,
-  type SerializedLinkIndex,
 } from './links.js'

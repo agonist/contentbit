@@ -1,66 +1,30 @@
 ---
 name: contentbit-audit
 description: |
-  Audit contentbit Markdown content health using document stats. Use when asked
-  to audit, review, or find improvements across content — thin pages, missing
-  structure, validation issues — in a project that uses contentbit.
-version: 7
+  Audit this site's pages for SEO and link problems with contentbit, and rank
+  the fixes without changing files. Use when asked to audit or review the
+  site, its content or its SEO.
+version: 10
 ---
 
-# Auditing contentbit content
+# Auditing a site with contentbit
 
-`contentbit doctor` is the first audit command. It reads content once, runs
-block validation, link validation, and document stats, then prints a ranked
-repair plan. It is read-only: it does not write the link index and never edits
-source files. `contentbit stats` remains useful when you need raw JSON metrics.
-`contentbit links` builds the frontmatter-authored internal-link graph and can
-heal alias references with `--fix`.
-When `contentbit.seo.config.ts` exists, `doctor` also reports SEO contract
-findings, and `contentbit brief <key-or-slug> [content glob]` gives page-level
-structure requirements for an agent or human writer.
+contentbit checks the pages that this site's build writes, and points each finding at a Markdown line, a template element or a page. Run the commands below from the folder that holds the contentbit config.
 
 ## Gather
 
-Find the nearest `contentbit.config.*` or workspace package that declares
-contentbit (it may be nested in a monorepo), and run commands from that
-directory. Project configuration supplies the content glob, registry, link
-fields, and SEO config, so run:
+1. Run `{{check}}`. It reads the built pages. When it says there is no build, or that the content changed after the build, rebuild with {{build}} and run it again.
+2. Run `{{context}}` for the site. It lists every built page with its primary keyword and its links in, the primary keywords that several pages of one locale declare, the unlinked pages, and the template findings.
+3. Run `{{context}} <page>` for each page you report on, with its path, URL, Markdown file, key or slug. It prints what the page serves, its outline, its links in and out, its findings, and the contract of its SEO page type.
 
-```sh
-contentbit doctor
-contentbit doctor --json
-contentbit stats
-contentbit links
-```
+## Rank
 
-`doctor --json` prints a stable report with summary counts and ranked
-findings. `stats` prints per-file metrics: frontmatter data, a heading
-`outline` with per-section word counts, `blocks.byName` usage counts,
-`links.domains`, and a `validation` summary (`errors`/`warnings`).
-`contentbit links` writes `.contentbit/link-index.json`, whose pages contain
-`slug`, resolved `linksTo`, derived `linkedFrom`, `aliases`, and
-`keywords`.
-
-## Interpret
-
-Prioritize findings in the order `doctor` reports them:
-
-1. **Validation errors and warnings** — broken content ships broken pages.
-2. **Internal-link errors** — unresolved links, duplicate slugs, and alias
-   conflicts from `contentbit links`.
-3. **Orphans and self-links** — link warnings that point to isolated or noisy
-   pages.
-4. **Thin documents** — outline sections with very low word counts.
-5. **Block-less documents** — `blocks.byName` empty where sibling documents
-   use blocks; structure (steps, callouts, comparisons, faq) may be missing.
-6. **Missing or inconsistent frontmatter** compared to sibling documents.
-7. **Structural imbalance** — skipped heading levels, single-section walls of text.
-8. **SEO contract findings** — missing page type, required sections, required
-   blocks, required link targets, or brief acceptance checks when SEO config is
-   present.
+1. Errors: links to missing pages or ids, and Markdown files with no built page.
+2. Template findings. A finding on an element across pages comes from the layout or a shared component, so one fix clears every page it lists.
+3. Warnings on what search engines read: titles, descriptions, canonicals, hreflang, the sitemap and headings.
+4. Unlinked pages, and primary keywords that several pages declare.
+5. Contract findings: missing sections, frontmatter and links.
 
 ## Report
 
-Report findings per file with concrete suggestions, ordered by priority. Do not
-edit files during the audit. To fix a finding, follow the contentbit-author
-skill (fetch the guide, edit, validate until clean) — offer that as a follow-up.
+Report the findings in that order. For each one, name where to fix it (the Markdown file and line, the template, or the page) and the fix. Leave every file as it is during the audit, and offer the fixes as a follow-up with the contentbit-author skill.

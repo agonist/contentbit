@@ -11,10 +11,7 @@ export interface MarkdownRenderContext {
   renderNodes(nodes: ContentNode[]): string
 }
 
-export type MarkdownBlockRenderer = (
-  node: ValidatedBlockNode<unknown>,
-  ctx: MarkdownRenderContext,
-) => string
+export type MarkdownBlockRenderer = (node: ValidatedBlockNode, ctx: MarkdownRenderContext) => string
 
 export type MarkdownBlockRendererFor<TDefinition extends BlockDefinition> = (
   node: ValidatedBlockNode<
@@ -26,7 +23,9 @@ export type MarkdownBlockRendererFor<TDefinition extends BlockDefinition> = (
 ) => string
 
 export type MarkdownRenderersFor<TDefinitions extends ReadonlyArray<BlockDefinition>> = {
-  [TDefinition in TDefinitions[number] as BlockName<TDefinition>]?: MarkdownBlockRendererFor<TDefinition>
+  [
+    TDefinition in TDefinitions[number] as BlockName<TDefinition>
+  ]?: MarkdownBlockRendererFor<TDefinition>
 }
 
 export function defineMarkdownBlockRenderer<TDefinition extends BlockDefinition>(

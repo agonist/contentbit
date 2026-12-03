@@ -9,7 +9,7 @@ test('genericBlocks registers 10 definitions without collisions', () => {
     registry
       .all()
       .map((d) => d.name)
-      .sort(),
+      .toSorted(),
   ).toEqual([
     'callout',
     'comparison',

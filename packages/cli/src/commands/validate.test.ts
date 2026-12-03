@@ -1,14 +1,14 @@
-import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, realpath, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, test } from 'vitest'
 
 import { run } from '../run'
 import { fakeIo } from '../run.test'
+import { tempDir } from '../../../../test/temp-dir.js'
 
 async function fixture(files: Record<string, string>): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-'))
+  const dir = await tempDir('cb-')
   for (const [name, content] of Object.entries(files)) {
     await mkdir(dirname(join(dir, name)), { recursive: true })
     await writeFile(join(dir, name), content, 'utf8')
@@ -150,13 +150,13 @@ test('validate ignores link checks when no file declares a slug', async () => {
   expect(io.err.join('\n')).not.toContain('CB_LINK')
 })
 
-test('validate keeps Doctor-only integrity warnings out of the syntax gate', async () => {
+test('validate keeps the integrity warnings of check out of the syntax gate', async () => {
   const dir = await fixture({
-    'a.md': '---\nslug: a\n---\n\n## This page has no H1\n',
+    'a.md': '---\nslug: a\n---\n\n# A\n\n### Skipped a level\n',
   })
   const io = fakeIo()
   expect(await run(['validate', join(dir, '*.md')], io)).toBe(0)
-  expect(io.err.join('\n')).not.toContain('CB_H1_MISSING')
+  expect(io.err.join('\n')).not.toContain('CB_HEADING_LEVEL_SKIPPED')
 })
 
 test('validate with no globs reuses the nearest package content:check script', async () => {
@@ -239,4 +239,81 @@ test('a missing registry module is an input error, not a crash', async () => {
     expect(await run(['validate'], configured)).toBe(2)
   })
   expect(configured.err.join('\n')).toContain(join(dir, 'gone.mjs'))
+})
+
+async function validate(files: Record<string, string>, args: string[] = []) {
+  const dir = await fixture(files)
+  const io = fakeIo()
+  const code = await run(['validate', join(dir, '*.md'), ...args], io)
+  return { code, err: io.err.join('\n') }
+}
+
+test('a block body shorter than its content model allows is a warning', async () => {
+  const result = await validate({ 'short.md': ':::callout\nToo short\n:::\n' })
+  expect(result.code).toBe(0)
+  expect(result.err).toContain('short.md:1:1 warning CB_BODY_LENGTH')
+})
+
+test('a list line without the marker its block expects is a warning, and the block skips it', async () => {
+  const result = await validate({ 'steps.md': ':::steps\n1. Mix\n2. Rest\n- Bake\n:::\n' })
+  expect(result.code).toBe(0)
+  expect(result.err).toContain('steps.md:4:1 warning CB_ITEM_SYNTAX')
+})
+
+test('loose text between the children of a container block is a warning', async () => {
+  const result = await validate({
+    'tabs.md': ':::tabs\nLoose text.\n::tab{title="A"}\nOne\n::tab{title="B"}\nTwo\n:::\n',
+  })
+  expect(result.code).toBe(0)
+  expect(result.err).toContain('tabs.md:2:1 warning CB_UNEXPECTED_CONTENT')
+})
+
+test('a container block without a child block its definition requires fails', async () => {
+  const coreUrl = pathToFileURL(
+    join(new URL('../../..', import.meta.url).pathname, 'core/dist/index.js'),
+  ).href
+  const dir = await fixture({
+    'recipe.md': ':::recipe\n::ingredient\nFlour\n:::\n',
+    'registry.mjs': `
+import { childBlocks, defineBlock, markdownBody } from "${coreUrl}";
+const authoring = { useWhen: [], avoidWhen: [], example: "" };
+export default [
+  defineBlock({ name: "recipe", description: "A recipe.", content: childBlocks({ allowed: ["ingredient", "method"], required: ["method"] }), authoring }),
+  defineBlock({ name: "ingredient", description: "An ingredient.", childOnly: true, content: markdownBody(), authoring }),
+  defineBlock({ name: "method", description: "The method.", childOnly: true, content: markdownBody(), authoring }),
+];
+`,
+  })
+  const io = fakeIo()
+  expect(
+    await run(['validate', join(dir, '*.md'), '--registry', join(dir, 'registry.mjs')], io),
+  ).toBe(1)
+  expect(io.err.join('\n')).toContain('recipe.md:1:1 error CB_CHILD_MISSING')
+})
+
+test('an alias that another file declares, or that is the slug of a page, fails', async () => {
+  const result = await validate({
+    'bread.md': '---\nslug: bread\naliases:\n  - loaf\n---\n\nBread.\n',
+    'rye.md': '---\nslug: rye\naliases:\n  - loaf\n  - bread\n---\n\nRye.\n',
+  })
+  expect(result.code).toBe(1)
+  expect(result.err).toContain(
+    'rye.md:1:1 error CB_ALIAS_CONFLICT\n  alias "loaf" already declared by',
+  )
+  expect(result.err).toContain(
+    'rye.md:1:1 error CB_ALIAS_CONFLICT\n  alias "bread" collides with an existing page identity',
+  )
+})
+
+test('with links resolved by key, a file with a slug and no key fails', async () => {
+  const result = await validate(
+    {
+      'bread.md': '---\nslug: bread\nkey: bread\n---\n\nBread.\n',
+      'rye.md': '---\nslug: rye\n---\n\nRye.\n',
+    },
+    ['--link-resolve', 'same-locale-key'],
+  )
+  expect(result.code).toBe(1)
+  expect(result.err).toContain('rye.md:1:1 error CB_KEY_MISSING')
+  expect(result.err).not.toContain('bread.md:1:1 error CB_KEY_MISSING')
 })

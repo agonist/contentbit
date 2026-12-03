@@ -1,8 +1,17 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 export type Target = 'react' | 'markdown' | 'astro'
-export type Md = 'react-markdown' | 'none'
+
+/** Astro's own Markdown processor, by package: Sätteri from Astro 7, remark before it. */
+const ASTRO_MARKDOWN = {
+  '@astrojs/markdown-satteri': 'createSatteriMarkdownProcessor',
+  '@astrojs/markdown-remark': 'createMarkdownProcessor',
+} as const
+type AstroMd = keyof typeof ASTRO_MARKDOWN
+const isAstroMd = (md: Md): md is AstroMd => md in ASTRO_MARKDOWN
+
+export type Md = 'react-markdown' | AstroMd | 'none'
 
 export const TARGETS: Target[] = ['react', 'markdown', 'astro']
 
@@ -10,27 +19,100 @@ type ScaffoldFile = [path: string, content: string]
 
 export interface InitTargetPlan {
   files: ScaffoldFile[]
-  nextSteps: string[]
+  render: string[]
+  extras: string[]
 }
 
 interface InitTargetContext {
   cwd: string
   deps: Record<string, string>
   md: Md
+  examples: boolean
   noPage: boolean
   noStyled: boolean
+  /** The project's package runner, such as `pnpm dlx` or `npx`. */
+  dlx: string
   installStyledPack: (pack: string) => Promise<boolean>
 }
 
 interface InitTargetAdapter {
-  markdownChoices: Md[]
-  runtimeDependencies(md: Md): string[]
+  /** The prose adapters the target can wire, the default first. */
+  markdownChoices(cwd: string, deps: Record<string, string>): Md[]
+  /** The packages the target renders with, on top of the ones every typed-block project needs. */
+  runtimeDependencies(md: Md, cwd: string): string[]
   createPlan(ctx: InitTargetContext): Promise<InitTargetPlan>
 }
 
-const RUNTIME_BASE = ['@contentbit/core', '@contentbit/blocks', 'zod']
+interface Manifest {
+  version: string
+  dependencies?: Record<string, string>
+}
 
-/** blocks/components.tsx — React components for custom blocks, next to their definitions. */
+/** The manifest of a package as the project resolves it from cwd, if it is installed. */
+export function installedManifest(cwd: string, name: string): Manifest | undefined {
+  for (let dir = cwd; ; dir = dirname(dir)) {
+    const path = join(dir, 'node_modules', name, 'package.json')
+    if (existsSync(path)) return JSON.parse(readFileSync(path, 'utf8')) as Manifest
+    if (dirname(dir) === dir) return undefined
+  }
+}
+
+/** The Markdown processor package the project's Astro renders with. */
+function astroMarkdown(cwd: string, deps: Record<string, string>): AstroMd {
+  const version = installedManifest(cwd, 'astro')?.version ?? deps.astro ?? ''
+  const major = Number(/\d+/.exec(version)?.[0] ?? 7)
+  return major < 7 ? '@astrojs/markdown-remark' : '@astrojs/markdown-satteri'
+}
+
+/** The processor at the version the installed Astro asks for, so the two share one copy. */
+function astroMarkdownDependency(md: AstroMd, cwd: string): string {
+  const range = installedManifest(cwd, 'astro')?.dependencies?.[md]
+  return range ? `${md}@${range}` : md
+}
+
+/** blocks/markdown.ts — Astro's own Markdown processor as the renderMarkdown of ContentBlocks. */
+function astroMarkdownTemplate(md: AstroMd): string {
+  return `// Astro's own Markdown processor renders the prose between blocks and inside
+// them. Pass it to ContentBlocks as renderMarkdown.
+import { ${ASTRO_MARKDOWN[md]} } from '${md}'
+
+const processor = ${ASTRO_MARKDOWN[md]}()
+
+export async function renderMarkdown(markdown: string): Promise<string> {
+  return (await (await processor).render(markdown)).code
+}
+`
+}
+
+/** Components for the generic blocks that the example uses, for a project without the styled
+ * pack, which renders every generic block. */
+const REACT_GENERIC_COMPONENTS = `// callout and steps are generic blocks from @contentbit/blocks.
+const CalloutBlock = defineBlockComponent(calloutBlock, ({ node, ctx }) => (
+  <aside
+    data-type={node.props.type}
+    style={{ margin: '1.5rem 0', border: '1px solid #d4d4d4', borderRadius: '0.5rem', padding: '0 1rem' }}
+  >
+    {node.props.title ? (
+      <p>
+        <strong>{node.props.title}</strong>
+      </p>
+    ) : null}
+    {ctx.renderMarkdown(node.data.markdown)}
+  </aside>
+))
+
+const StepsBlock = defineBlockComponent(stepsBlock, ({ node, ctx }) => (
+  <ol style={{ margin: '1.5rem 0', paddingLeft: '1.5rem' }}>
+    {node.data.items.map((item, index) => (
+      <li key={index}>{ctx.renderMarkdown(item.text)}</li>
+    ))}
+  </ol>
+))
+
+`
+
+/** blocks/components.tsx — React components for custom blocks, next to their definitions, and
+ * for the generic blocks of the example when no styled pack renders them. */
 function blockComponentsTemplate(styled: boolean): string {
   const body = styled
     ? `  return (
@@ -51,11 +133,14 @@ function blockComponentsTemplate(styled: boolean): string {
       </figcaption>
     </figure>
   )`
-  return `import { defineBlockComponent, defineBlockComponents } from '@contentbit/react'
+  const genericImport = styled
+    ? ''
+    : "import { calloutBlock, stepsBlock } from '@contentbit/blocks'\n"
+  return `${genericImport}import { defineBlockComponent, defineBlockComponents } from '@contentbit/react'
 
 import { quote } from './registry'
 
-// One React component per custom block, keyed by block name. Definitions
+${styled ? '' : REACT_GENERIC_COMPONENTS}// One React component per custom block, keyed by block name. Definitions
 // live in ./registry.ts — add a block there, add its component here, and
 // the rest of the app never changes.
 const QuoteBlock = defineBlockComponent(quote, ({ node, ctx }) => {
@@ -63,8 +148,8 @@ const QuoteBlock = defineBlockComponent(quote, ({ node, ctx }) => {
 ${body}
 })
 
-export const blockComponents = defineBlockComponents([quote], {
-  quote: QuoteBlock,
+export const blockComponents = defineBlockComponents(${styled ? '[quote]' : '[calloutBlock, stepsBlock, quote]'}, {
+${styled ? '' : '  callout: CalloutBlock,\n  steps: StepsBlock,\n'}  quote: QuoteBlock,
 })
 `
 }
@@ -164,6 +249,11 @@ const NEXT_PAGE = `import { readFile } from 'node:fs/promises'
 
 import { Content } from '../../components/content-blocks'
 
+export const metadata = {
+  title: 'Hello, Content Blocks',
+  description: 'An example page that renders validated Markdown blocks.',
+}
+
 export default async function ExamplePage() {
   const source = await readFile('content/example.md', 'utf8')
   return (
@@ -193,42 +283,105 @@ const { author, role } = Astro.props
 </figure>
 `
 
-/** The example page: styled pack renderer or the headless ContentBlocks. */
-function astroPage(styled: boolean): string {
+const ASTRO_CALLOUT_BLOCK = `---
+// The Astro component for the generic \`callout\` block.
+// Block props arrive as component props; its Markdown arrives via <slot />.
+interface Props {
+  type?: 'note' | 'tip' | 'warning' | 'important' | 'tldr'
+  title?: string
+}
+
+const { type = 'note', title } = Astro.props
+---
+
+<aside
+  data-type={type}
+  style="margin: 1.5rem 0; border: 1px solid #d4d4d4; border-radius: 0.5rem; padding: 0 1rem;"
+>
+  {title ? <p><strong>{title}</strong></p> : null}
+  <slot />
+</aside>
+`
+
+const ASTRO_STEPS_BLOCK = `---
+// The Astro component for the generic \`steps\` block. Each step is Markdown,
+// rendered through ctx.renderMarkdown.
+import type { AstroBlockContext } from '@contentbit/astro'
+import type { StepsData } from '@contentbit/blocks'
+import type { ValidatedBlockNode } from '@contentbit/core'
+
+interface Props {
+  node: ValidatedBlockNode<StepsData>
+  ctx: AstroBlockContext
+}
+
+const { node, ctx } = Astro.props
+const steps = await Promise.all(node.data.items.map((item) => ctx.renderMarkdown(item.text)))
+---
+
+<ol style="margin: 1.5rem 0; padding-left: 1.5rem;">
+  {steps.map((html) => <li set:html={html} />)}
+</ol>
+`
+
+/** The example page: styled pack renderer or the headless ContentBlocks with the components of
+ * the blocks the example uses. */
+function astroPage(styled: boolean, md: Md): string {
   const importLine = styled
     ? "import ContentRenderer from '../components/content-blocks/content-renderer.astro'"
     : "import { ContentBlocks } from '@contentbit/astro/components'"
   const renderer = styled ? 'ContentRenderer' : 'ContentBlocks'
+  const components = styled
+    ? '{ quote: QuoteBlock }'
+    : '{ callout: CalloutBlock, steps: StepsBlock, quote: QuoteBlock }'
+  const headlessImports = styled
+    ? ''
+    : `import CalloutBlock from '../../blocks/CalloutBlock.astro'
+import StepsBlock from '../../blocks/StepsBlock.astro'
+`
+  const prose = isAstroMd(md) ? '\n        renderMarkdown={renderMarkdown}' : ''
+  const proseImport = isAstroMd(md)
+    ? "import { renderMarkdown } from '../../blocks/markdown'\n"
+    : ''
   return `---
 import { genericBlocks } from '@contentbit/blocks'
 import { assertValidDocument, compileDocument, createBlockRegistry } from '@contentbit/core'
 // Vite's ?raw import keeps this example independent from the host project's
-// content collections. See astro-speedrun-seo for a production collection.
+// content collections.
 import source from '../../content/example.md?raw'
 
 ${importLine}
 
 // Definitions in blocks/registry.ts are shared with the validate CLI.
 import customBlocks from '../../blocks/registry'
-import QuoteBlock from '../../blocks/QuoteBlock.astro'
+${proseImport}${headlessImports}import QuoteBlock from '../../blocks/QuoteBlock.astro'
 
 const registry = createBlockRegistry().use(genericBlocks()).use(customBlocks)
 // Static pages render at build time, so invalid blocks fail the build here.
 const document = assertValidDocument(compileDocument(source, registry), 'content/example.md')
 ---
 
-<main style="max-width: 42rem; margin: 0 auto; padding: 3rem 1.5rem;">
-  <${renderer} document={document} components={{ quote: QuoteBlock }} />
-</main>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Hello, Content Blocks</title>
+    <meta name="description" content="An example page that renders validated Markdown blocks." />
+  </head>
+  <body>
+    <main style="max-width: 42rem; margin: 0 auto; padding: 3rem 1.5rem;">
+      <${renderer}
+        document={document}
+        components={${components}}${prose}
+      />
+    </main>
+  </body>
+</html>
 `
 }
 
-function runtimeWith(...extra: string[]): string[] {
-  return [...RUNTIME_BASE, ...extra]
-}
-
 function reactRuntime(md: Md): string[] {
-  return runtimeWith('@contentbit/react', ...(md === 'none' ? [] : [md]))
+  return ['@contentbit/react', ...(md === 'none' ? [] : [md])]
 }
 
 async function createReactPlan(ctx: InitTargetContext): Promise<InitTargetPlan> {
@@ -251,62 +404,75 @@ async function createReactPlan(ctx: InitTargetContext): Promise<InitTargetPlan> 
     files.push([layout.pagePath, layout.framework === 'tanstack' ? TANSTACK_PAGE : NEXT_PAGE])
   }
 
-  const nextSteps =
+  const render =
     !ctx.noPage && layout.pagePath
-      ? ['  2. Start the dev server and open /example to see the article rendered.']
+      ? ['Start the dev server and open /example to see the article rendered.']
       : [
-          '  2. Render it: import { Content } from "./components/content-blocks"',
-          '     <Content source={...content/example.md as a string} />',
+          'Render it: import { Content } from "./components/content-blocks"',
+          '<Content source={...a Markdown file as a string} />',
         ]
-  nextSteps.push('  3. Styled components: pnpm dlx shadcn@latest add @contentbit/generic-pack')
 
-  return { files, nextSteps }
+  return {
+    files,
+    render,
+    extras: [`Styled components: ${ctx.dlx} shadcn@latest add @contentbit/generic-pack`],
+  }
 }
 
 async function createAstroPlan(ctx: InitTargetContext): Promise<InitTargetPlan> {
   const files: ScaffoldFile[] = [['blocks/QuoteBlock.astro', ASTRO_QUOTE_BLOCK]]
+  if (isAstroMd(ctx.md)) {
+    files.push(['blocks/markdown.ts', astroMarkdownTemplate(ctx.md)])
+  }
   const componentsJsonPath = join(ctx.cwd, 'components.json')
   const styled =
     !ctx.noStyled &&
     existsSync(componentsJsonPath) &&
     (await ctx.installStyledPack('@contentbit/astro-pack'))
 
-  if (!ctx.noPage) files.push(['src/pages/example.astro', astroPage(styled)])
-
-  const nextSteps = ctx.noPage
-    ? [
-        '  2. Wire content/ into your Astro content collection and render it with @contentbit/astro.',
-      ]
-    : ['  2. Start the dev server and open /example to see the article rendered.']
-  nextSteps.push(
-    '  3. Production Astro reference: https://github.com/agonist/astro-speedrun-seo',
-    '  4. Styled components: pnpm dlx shadcn@latest add @contentbit/astro-pack',
-  )
+  if (!ctx.noPage) {
+    if (!styled) {
+      files.push(['blocks/CalloutBlock.astro', ASTRO_CALLOUT_BLOCK])
+      files.push(['blocks/StepsBlock.astro', ASTRO_STEPS_BLOCK])
+    }
+    files.push(['src/pages/example.astro', astroPage(styled, ctx.md)])
+  }
 
   return {
     files,
-    nextSteps,
+    render: [
+      ctx.noPage
+        ? `Wire content/ into your Astro content collection and render it with @contentbit/astro${isAstroMd(ctx.md) ? ', passing renderMarkdown from blocks/markdown.ts' : ''}.`
+        : 'Start the dev server and open /example to see the article rendered.',
+    ],
+    extras: [`Styled components: ${ctx.dlx} shadcn@latest add @contentbit/astro-pack`],
   }
 }
 
 export const TARGET_ADAPTERS: Record<Target, InitTargetAdapter> = {
   react: {
-    markdownChoices: ['react-markdown', 'none'],
+    markdownChoices: () => ['react-markdown', 'none'],
     runtimeDependencies: reactRuntime,
     createPlan: createReactPlan,
   },
   markdown: {
-    markdownChoices: ['none'],
-    runtimeDependencies: () => runtimeWith(),
-    createPlan: async () => ({
-      files: [],
-      nextSteps: ['  2. Render it: contentbit render content/example.md'],
-    }),
+    markdownChoices: () => ['none'],
+    runtimeDependencies: () => [],
+    createPlan: ({ examples }) =>
+      Promise.resolve({
+        files: [],
+        render: [],
+        extras: [
+          `Turn a file's typed blocks into plain Markdown: contentbit render content/${examples ? 'example' : '<file>'}.md`,
+        ],
+      }),
   },
   astro: {
-    // Astro projects usually reuse their host Markdown pipeline.
-    markdownChoices: ['none'],
-    runtimeDependencies: () => runtimeWith('@contentbit/astro'),
+    markdownChoices: (cwd, deps) => [astroMarkdown(cwd, deps), 'none'],
+    runtimeDependencies: (md, cwd) => [
+      '@contentbit/astro',
+      ...(isAstroMd(md) ? [astroMarkdownDependency(md, cwd)] : []),
+    ],
     createPlan: createAstroPlan,
   },
 }

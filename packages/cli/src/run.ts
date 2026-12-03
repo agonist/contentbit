@@ -1,7 +1,10 @@
 import { VERSION } from '@contentbit/core'
+import { ProjectLoadError } from '@contentbit/project'
 import { Command, CommanderError, Option, type OptionValues } from 'commander'
 
 import { color, section } from './cli-format.js'
+
+export type { ContentbitConfigInput, SeoConfigInput } from '@contentbit/core'
 
 export interface Io {
   stdout(line: string): void
@@ -30,41 +33,60 @@ Usage:
   contentbit <command> [options]
 
 Commands:
-  init          scaffold Content Blocks into a project
-  adopt         inspect an existing Markdown library without changing it
-  validate      check Markdown blocks and internal links
-  brief         print an agent-ready SEO brief
-  doctor        inspect content health and repair suggestions
-  studio        browse content locally
-  snapshot      print a portable project snapshot as JSON
-  stats         print document stats as JSON
+  init          set a project up for check and context
+  adopt         propose page routes and review the Markdown, changing no file
+  check         report SEO and link problems on built pages and Markdown
+  context       print what a built page or the site serves, says and links
+  validate      check typed blocks and frontmatter links in Markdown
+  studio        browse built pages and Markdown locally
   render        render one file to plain Markdown
-  instructions  print LLM authoring instructions
-  docs          print human authoring docs
+  instructions  print typed-block authoring instructions for an LLM
+  docs          print typed-block docs for people
   agents        install coding-agent guidance
-  links         build or fix the internal link index
 
 Setup:
-  init [-t react|markdown|astro] [--md ...] [-y] [--seo] [--no-install] [--no-page] [--no-agents]
-  adopt [globs...] [--dry-run] [--registry <module.ts>] [--no-generic-blocks] [--json]
+  init [-y] [--ci github] [--seo] [--claude] [--no-install] [--no-agents] [--blocks [-t react|markdown|astro] [--md ...] [--no-page] [--no-styled]]
+  adopt [globs...] [--build <folder>] [--registry <module.ts>] [--no-generic-blocks] [--json]
   agents [--claude] [--check|--dry-run] [--no-agents-md]
 
 Common:
+  check [folder] [--origin <url>] [--watch] [--strict] [--strict-seo] [--json] [--seo-config <module.ts>] [--no-seo]
+  context [target] [--build <folder>] [--origin <url>] [--seo-config <module.ts>] [--no-seo] [--json]
   validate [globs...] [--registry <module.ts>] [--no-generic-blocks] [--strict-warnings] [--link-resolve <mode>]
-  brief <key-or-slug> [globs...] [--registry <module.ts>] [--no-generic-blocks] [--seo-config <module.ts>] [--json]
-  doctor [globs...] [--watch] [--registry <module.ts>] [--no-generic-blocks] [--strict-warnings] [--strict-seo] [--seo-config <module.ts>] [--no-seo] [--json] [--min-section-words <n>] [--link-resolve <mode>]
-  studio [globs...] [--registry <module.ts>] [--port <n>] [--host <host>] [--no-open] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--link-resolve <mode>]
-  snapshot [globs...] [--registry <module.ts>] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo] [--revision <id>] [--link-resolve <mode>]
-  stats <globs...> [--registry <module.ts>] [--no-generic-blocks] [--no-validate]
+  studio [globs...] [--build <folder>] [--origin <url>] [--registry <module.ts>] [--port <n>] [--host <host>] [--no-open] [--no-generic-blocks] [--seo-config <module.ts>] [--no-seo]
   render <file> [--target markdown] [--registry <module.ts>] [--no-generic-blocks] [--out <file>]
   instructions [--audience llm|human] [--no-examples] [--registry <module.ts>] [--no-generic-blocks] [--out <file>]
-  docs [--registry <module.ts>] [--no-generic-blocks] [--out <file>]
-  links [globs...] [--fix] [--out <file>] [--link-resolve <mode>]`
+  docs [--registry <module.ts>] [--no-generic-blocks] [--out <file>]`
+
+export const REMOVED_COMMANDS = new Map([
+  [
+    'doctor',
+    'contentbit doctor is now contentbit check, and contentbit check --json replaces contentbit doctor --json.',
+  ],
+  [
+    'links',
+    "contentbit links was removed in 2.0. contentbit context lists every page's links in and out.",
+  ],
+  [
+    'stats',
+    "contentbit stats was removed in 2.0. contentbit context gives each page's outline and words.",
+  ],
+  ['snapshot', 'contentbit snapshot was removed in 2.0. Use contentbit context --json.'],
+  [
+    'brief',
+    'contentbit brief was removed in 2.0. contentbit context <page> carries the brief as its contract.',
+  ],
+])
 
 export async function run(argv: string[], io: Io): Promise<number> {
   const name = argv[0]
   if (!name) {
     io.stderr(USAGE)
+    return 2
+  }
+  const removed = REMOVED_COMMANDS.get(name)
+  if (removed) {
+    io.stderr(removed)
     return 2
   }
   let exitCode = 0
@@ -75,7 +97,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     await program.parseAsync(argv, { from: 'user' })
     return exitCode
   } catch (err) {
-    if (err instanceof CliError) {
+    if (err instanceof CliError || err instanceof ProjectLoadError) {
       io.stderr(err.message)
       return err.exitCode
     }
@@ -93,9 +115,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
           `  ${color('error', 'error')} ${stripCommanderError(err.message)}`,
         ].join('\n'),
       )
-      return err.code === 'commander.unknownCommand' || err.code === 'commander.invalidArgument'
-        ? 2
-        : 1
+      return 2
     }
     io.stderr(
       [
@@ -112,7 +132,9 @@ type SetExitCode = (code: number) => void
 function createProgram(io: Io, setExitCode: SetExitCode): Command {
   const program = new Command()
     .name('contentbit')
-    .description('Structured Markdown components for LLM-written content.')
+    .description(
+      'An SEO content check for agents: catch SEO mistakes before you deploy, and give agents the context to fix them.',
+    )
     .version(VERSION)
     .exitOverride((err) => {
       throw err
@@ -125,33 +147,44 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
 
   program
     .command('init')
-    .description('scaffold Content Blocks into a project')
+    .description('set a project up for check and context')
+    .option('--blocks', 'Also set up typed Markdown blocks: a registry, renderers and Studio')
     .addOption(
-      new Option('-t, --target <target>', 'Render adapter to scaffold').choices([
+      new Option('-t, --target <target>', 'With --blocks, the render adapter to scaffold').choices([
         'react',
         'markdown',
         'astro',
       ]),
     )
     .addOption(
-      new Option('--md <library>', 'Markdown prose adapter to wire').choices([
+      new Option('--md <library>', 'With --blocks, the Markdown prose adapter to wire').choices([
         'react-markdown',
+        '@astrojs/markdown-satteri',
+        '@astrojs/markdown-remark',
         'none',
       ]),
     )
     .option('-y, --yes', 'Accept detected defaults without prompting')
     .option('--cwd <path>', 'Project directory to initialize')
     .option('--no-install', 'Scaffold files without installing packages')
-    .option('--no-page', 'Skip the example route or page')
-    .option('--no-styled', 'Skip installing the editable styled block pack')
+    .option('--no-page', 'With --blocks, skip the example route or page')
+    .option('--no-styled', 'With --blocks, skip installing the editable styled block pack')
     .option('--no-agents', 'Skip AGENTS.md and Claude Code guidance')
+    .option('--claude', 'Install Claude Code skills and CLAUDE.md')
     .option('--seo', 'Scaffold SEO contracts and connect them in project config')
+    .addOption(
+      new Option(
+        '--ci <provider>',
+        'Write a CI workflow that builds the site and runs check',
+      ).choices(['github']),
+    )
     .action(async (rawOptions: Command | OptionValues) => {
       const options = optionsFrom(rawOptions)
       const { initCommand } = await import('./commands/init.js')
       setExitCode(
         await initCommand(
           {
+            blocks: Boolean(options.blocks),
             target: options.target,
             md: options.md,
             yes: Boolean(options.yes),
@@ -160,7 +193,9 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
             noPage: options.page === false,
             noStyled: options.styled === false,
             noAgents: options.agents === false,
+            claude: Boolean(options.claude),
             seo: Boolean(options.seo),
+            ci: options.ci,
           },
           io,
         ),
@@ -169,11 +204,14 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
 
   program
     .command('adopt')
-    .description('inspect an existing Markdown library without changing it')
-    .argument('[globs...]', 'Content files or quoted globs; defaults to content/**/*.{md,mdx}')
+    .description('propose page routes and review the Markdown, changing no file')
+    .argument(
+      '[globs...]',
+      "Content files or quoted globs; defaults to the config's content, or the Markdown init finds",
+    )
+    .option('--build <folder>', 'Build folder; defaults to site.build or a detected build folder')
     .option('--registry <module>', 'Load custom block definitions from this module')
     .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
-    .option('--dry-run', 'Explicitly confirm the read-only adoption report')
     .option('--json', 'Print stable machine-readable JSON')
     .action(async (globs: string[], rawOptions: Command | OptionValues) => {
       const options = optionsFrom(rawOptions)
@@ -182,9 +220,72 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
         await adoptCommand(
           {
             globs,
+            build: options.build,
             registry: options.registry,
             noGenericBlocks: options.genericBlocks === false,
-            dryRun: Boolean(options.dryRun),
+            json: Boolean(options.json),
+          },
+          io,
+        ),
+      )
+    })
+
+  const check = program
+    .command('check')
+    .description('report SEO and link problems on built pages and Markdown')
+    .argument('[folder]', 'Build folder; defaults to site.build or a detected build folder')
+    .option('--origin <url>', "Site origin; defaults to site.origin or the pages' canonicals")
+    .option('--strict', 'Exit 1 when warnings are present')
+    .option('--strict-seo', 'Exit 1 when SEO warnings are present')
+    .option('--watch', 'Re-run when a content or build file changes')
+    .option('--json', 'Print stable machine-readable JSON')
+    .option('--seo-config <module>', 'Load SEO contracts from this module')
+    .option('--no-seo', 'Disable SEO config discovery and findings')
+  addPageFieldOptions(check)
+  check.action(async (target: string | undefined, rawOptions: Command | OptionValues) => {
+    const options = optionsFrom(rawOptions)
+    const { checkCommand } = await import('./commands/check.js')
+    setExitCode(
+      await checkCommand(
+        {
+          target,
+          origin: options.origin,
+          strict: Boolean(options.strict),
+          strictSeo: Boolean(options.strictSeo),
+          watch: Boolean(options.watch),
+          json: Boolean(options.json),
+          seoConfig: options.seoConfig,
+          noSeo: options.seo === false ? true : undefined,
+          ...linkOptionsFrom(options),
+        },
+        io,
+      ),
+    )
+  })
+
+  program
+    .command('context')
+    .description('print what a built page or the site serves, says and links')
+    .argument(
+      '[target]',
+      'Page path or URL, Markdown file, or page key or slug; the site without one',
+    )
+    .option('--build <folder>', 'Build folder; defaults to site.build or a detected build folder')
+    .option('--origin <url>', "Site origin; defaults to site.origin or the pages' canonicals")
+    .option('--seo-config <module>', 'Load SEO contracts from this module')
+    .option('--no-seo', 'Disable SEO config discovery and contracts')
+    .option('--json', 'Print stable machine-readable JSON')
+    .action(async (target: string | undefined, rawOptions: Command | OptionValues) => {
+      const options = optionsFrom(rawOptions)
+      const { contextCommand } = await import('./commands/context.js')
+      setExitCode(
+        await contextCommand(
+          {
+            target,
+            build: options.build,
+            origin: options.origin,
+            seoConfig: options.seoConfig,
+            noSeo: options.seo === false ? true : undefined,
             json: Boolean(options.json),
           },
           io,
@@ -194,7 +295,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
 
   const validate = program
     .command('validate')
-    .description('check Markdown blocks and internal links')
+    .description('check typed blocks and frontmatter links in Markdown')
     .argument('[globs...]', 'Content files or quoted globs; defaults to project config')
     .option('--registry <module>', 'Load custom block definitions from this module')
     .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
@@ -217,85 +318,20 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
     )
   })
 
-  const doctor = program
-    .command('doctor')
-    .description('inspect content health and repair suggestions')
-    .argument('[globs...]', 'Content files or quoted globs; defaults to project config')
-    .option('--registry <module>', 'Load custom block definitions from this module')
-    .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
-    .option('--strict-warnings', 'Exit 1 when validation warnings are present')
-    .option('--strict-seo', 'Treat required SEO findings as errors')
-    .option('--watch', 'Re-run when a scanned content directory changes')
-    .option('--json', 'Print stable machine-readable JSON')
-    .option('--min-section-words <n>', 'Set the thin-section suggestion threshold')
-    .option('--seo-config <module>', 'Load SEO contracts from this module')
-    .option('--no-seo', 'Disable SEO config discovery and findings')
-  addLinkOptions(doctor)
-  doctor.action(async (globs: string[], rawOptions: Command | OptionValues) => {
-    const options = optionsFrom(rawOptions)
-    const { doctorCommand } = await import('./commands/doctor.js')
-    setExitCode(
-      await doctorCommand(
-        {
-          globs,
-          registry: options.registry,
-          noGenericBlocks: options.genericBlocks === false,
-          strictWarnings: Boolean(options.strictWarnings),
-          strictSeo: Boolean(options.strictSeo),
-          watch: Boolean(options.watch),
-          json: Boolean(options.json),
-          minSectionWords: options.minSectionWords,
-          seoConfig: options.seoConfig,
-          noSeo: options.seo === false ? true : undefined,
-          ...linkOptionsFrom(options),
-        },
-        io,
-      ),
-    )
-  })
-
-  const brief = program
-    .command('brief')
-    .description('print an agent-ready SEO brief')
-    .argument('<key-or-slug>', 'Configured page key or existing content slug')
-    .argument('[globs...]', 'Content files or quoted globs; defaults to project config')
-    .option('--registry <module>', 'Load custom block definitions from this module')
-    .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
-    .option('--seo-config <module>', 'Load SEO contracts from this module')
-    .option('--json', 'Print stable machine-readable JSON')
-  addLinkOptions(brief)
-  brief.action(async (target: string, globs: string[], rawOptions: Command | OptionValues) => {
-    const options = optionsFrom(rawOptions)
-    const { briefCommand } = await import('./commands/brief.js')
-    setExitCode(
-      await briefCommand(
-        {
-          target,
-          globs,
-          registry: options.registry,
-          noGenericBlocks: options.genericBlocks === false,
-          seoConfig: options.seoConfig,
-          json: Boolean(options.json),
-          ...linkOptionsFrom(options),
-        },
-        io,
-      ),
-    )
-  })
-
   const studio = program
     .command('studio')
-    .description('browse content locally')
+    .description('browse built pages and Markdown locally')
     .argument('[globs...]', 'Content files or quoted globs; defaults to project config')
+    .option('--build <folder>', 'Build folder; defaults to site.build or a detected build folder')
+    .option('--origin <url>', "Site origin; defaults to site.origin or the pages' canonicals")
     .option('--registry <module>', 'Load custom block definitions from this module')
-    .option('--port <n>', 'First local port to try; defaults to 4377')
+    .option('--port <n>', 'Local port; defaults to 4377')
     .option('--host <host>', 'Host interface to bind; defaults to 127.0.0.1')
     .option('--no-open', 'Do not open Studio in the default browser')
     .option('--no-generic-blocks', 'Do not include generic blocks or previews')
-    .option('--min-section-words <n>', 'Set the thin-section suggestion threshold')
     .option('--seo-config <module>', 'Load SEO contracts from this module')
     .option('--no-seo', 'Disable SEO config discovery and findings')
-  addLinkOptions(studio)
+  addPageFieldOptions(studio)
   studio.action(async (globs: string[], rawOptions: Command | OptionValues) => {
     const options = optionsFrom(rawOptions)
     const { studioCommand } = await import('./commands/studio.js')
@@ -303,12 +339,13 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
       await studioCommand(
         {
           globs,
+          build: options.build,
+          origin: options.origin,
           registry: options.registry,
           port: options.port,
           host: options.host,
           noOpen: options.open === false,
           noGenericBlocks: options.genericBlocks === false,
-          minSectionWords: options.minSectionWords,
           seoConfig: options.seoConfig,
           noSeo: options.seo === false ? true : undefined,
           ...linkOptionsFrom(options),
@@ -317,58 +354,6 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
       ),
     )
   })
-
-  const snapshot = program
-    .command('snapshot')
-    .description('print a portable project snapshot as JSON')
-    .argument('[globs...]', 'Content files or quoted globs; defaults to project config')
-    .option('--registry <module>', 'Load custom block definitions from this module')
-    .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
-    .option('--seo-config <module>', 'Load SEO contracts from this module')
-    .option('--no-seo', 'Disable SEO config discovery and findings')
-    .option('--revision <id>', 'Attach a Git revision or other source identifier')
-  addLinkOptions(snapshot)
-  snapshot.action(async (globs: string[], rawOptions: Command | OptionValues) => {
-    const options = optionsFrom(rawOptions)
-    const { snapshotCommand } = await import('./commands/snapshot.js')
-    setExitCode(
-      await snapshotCommand(
-        {
-          globs,
-          registry: options.registry,
-          noGenericBlocks: options.genericBlocks === false,
-          seoConfig: options.seoConfig,
-          noSeo: options.seo === false ? true : undefined,
-          revision: options.revision,
-          ...linkOptionsFrom(options),
-        },
-        io,
-      ),
-    )
-  })
-
-  program
-    .command('stats')
-    .description('print document stats as JSON')
-    .argument('[globs...]', 'Content files or quoted globs; defaults to project config')
-    .option('--registry <module>', 'Load custom block definitions from this module')
-    .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
-    .option('--no-validate', 'Analyze Markdown without loading or validating blocks')
-    .action(async (globs: string[], rawOptions: Command | OptionValues) => {
-      const options = optionsFrom(rawOptions)
-      const { statsCommand } = await import('./commands/stats.js')
-      setExitCode(
-        await statsCommand(
-          {
-            globs,
-            registry: options.registry,
-            noGenericBlocks: options.genericBlocks === false,
-            noValidate: options.validate === false,
-          },
-          io,
-        ),
-      )
-    })
 
   program
     .command('render')
@@ -399,7 +384,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
 
   program
     .command('instructions')
-    .description('print LLM authoring instructions')
+    .description('print typed-block authoring instructions for an LLM')
     .addOption(
       new Option('--audience <audience>', 'Guide style').choices(['llm', 'human']).default('llm'),
     )
@@ -426,7 +411,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
 
   program
     .command('docs')
-    .description('print human authoring docs')
+    .description('print typed-block docs for people')
     .option('--registry <module>', 'Load custom block definitions from this module')
     .option('--no-generic-blocks', 'Do not include the built-in generic block pack')
     .option('--out <file>', 'Write the guide to a file instead of stdout')
@@ -448,7 +433,7 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
   program
     .command('agents')
     .description('install coding-agent guidance')
-    .option('--claude', 'create .claude/ if needed and install Claude Code skills')
+    .option('--claude', 'install Claude Code skills and CLAUDE.md')
     .option('--check', 'show agent integration status without writing files')
     .option('--dry-run', 'alias for --check')
     .option('--no-agents-md', 'skip writing the AGENTS.md contentbit block')
@@ -469,48 +454,27 @@ function createProgram(io: Io, setExitCode: SetExitCode): Command {
       )
     })
 
-  const links = program
-    .command('links')
-    .description('build or fix the internal link index')
-    .argument('[globs...]', 'Content files or quoted globs; defaults to project config')
-    .option('--fix', 'Rewrite references that still use known aliases')
-    .option('--out <file>', 'Write the link index to a custom path')
-  addLinkOptions(links)
-  links.action(async (globs: string[], rawOptions: Command | OptionValues) => {
-    const options = optionsFrom(rawOptions)
-    const { linksCommand } = await import('./commands/links.js')
-    setExitCode(
-      await linksCommand(
-        {
-          globs,
-          fix: Boolean(options.fix),
-          out: options.out,
-          ...linkOptionsFrom(options),
-        },
-        io,
-      ),
-    )
-  })
-
   return program
 }
 
 function optionsFrom(raw: Command | OptionValues): OptionValues {
-  return typeof (raw as Command).opts === 'function'
-    ? (raw as Command).opts()
-    : (raw as OptionValues)
+  return typeof (raw as Command).opts === 'function' ? (raw as Command).opts() : raw
 }
 
 function addLinkOptions(command: Command): void {
+  command.addOption(
+    new Option('--link-resolve <mode>', 'Internal-link identity strategy').choices([
+      'global-slug',
+      'same-locale-slug',
+      'same-locale-key',
+      'prefer-same-locale-key-fallback-slug',
+    ]),
+  )
+  addPageFieldOptions(command)
+}
+
+function addPageFieldOptions(command: Command): void {
   command
-    .addOption(
-      new Option('--link-resolve <mode>', 'Internal-link identity strategy').choices([
-        'global-slug',
-        'same-locale-slug',
-        'same-locale-key',
-        'prefer-same-locale-key-fallback-slug',
-      ]),
-    )
     .option('--locale-field <name>', 'Frontmatter field containing the locale')
     .option('--slug-field <name>', 'Frontmatter field containing the page slug')
     .option('--key-field <name>', 'Frontmatter field containing the stable page key')

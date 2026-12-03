@@ -1,15 +1,15 @@
-import { mkdtemp, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 
 import { run } from '../run'
 import { fakeIo } from '../run.test'
+import { tempDir } from '../../../../test/temp-dir.js'
 
 const SRC = ':::key-metrics\n- 42% | Lift\n- 18ms | Parse\n:::\n'
 
 async function fixtureFile(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-'))
+  const dir = await tempDir('cb-')
   const file = join(dir, 'doc.md')
   await writeFile(file, SRC, 'utf8')
   return file
@@ -28,7 +28,7 @@ test('render --target markdown uses the fallback renderers', async () => {
 })
 
 test('render strips frontmatter metadata before rendering', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-'))
+  const dir = await tempDir('cb-')
   const file = join(dir, 'doc.md')
   await writeFile(file, '---\nslug: doc\nlinksTo:\n  - other\n---\n\n# Hello\n', 'utf8')
   const io = fakeIo()
@@ -39,7 +39,7 @@ test('render strips frontmatter metadata before rendering', async () => {
 })
 
 test('render refuses invalid content (exit 1) and prints diagnostics', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-'))
+  const dir = await tempDir('cb-')
   const file = join(dir, 'bad.md')
   await writeFile(file, ':::steps\n1. only one\n:::\n', 'utf8')
   const io = fakeIo()
@@ -51,7 +51,10 @@ test('--out writes to a file instead of stdout', async () => {
   const writes: Array<{ path: string; content: string }> = []
   const io = {
     ...fakeIo(),
-    writeFile: async (path: string, content: string) => void writes.push({ path, content }),
+    writeFile: (path: string, content: string) => {
+      writes.push({ path, content })
+      return Promise.resolve()
+    },
   }
   expect(await run(['render', await fixtureFile(), '--out', '/tmp/out.md'], io)).toBe(0)
   expect(writes[0].path).toBe('/tmp/out.md')

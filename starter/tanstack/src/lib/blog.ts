@@ -15,6 +15,7 @@ const sources = [espressoSource, grinderSource, logSource]
 export interface BlogArticle {
   source: string
   meta: LinkFrontmatter
+  description: string
 }
 
 export const articles: BlogArticle[] = sources.map((source) => {
@@ -23,7 +24,7 @@ export const articles: BlogArticle[] = sources.map((source) => {
   if (!parsed.ok || !parsed.value) {
     throw new Error('Article has invalid internal-link frontmatter.')
   }
-  return { source, meta: parsed.value }
+  return { source, meta: parsed.value, description: String(data.description ?? '') }
 })
 
 export function articleBySlug(slug: string): BlogArticle | undefined {

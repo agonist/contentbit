@@ -1,6 +1,7 @@
 ---
 slug: grinder-setting-notes
 title: Grinder setting notes
+description: "How to keep notes on grinder settings, so a change of beans does not mean starting from zero."
 linksTo:
   - dialing-in-espresso
   - espresso-recipe-log

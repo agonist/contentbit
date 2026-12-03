@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { assert, expect, test } from 'vitest'
 import { z } from 'zod'
 
 import type { BlockNode } from './ast.js'
@@ -50,12 +50,10 @@ test('valid document: ok=true, data and definition attached, defaults applied', 
   expect(result.diagnostics).toEqual([])
   expect(isValidatedDocument(result.document)).toBe(true)
   const block = result.document.children[0] as BlockNode
-  expect(isValidatedBlock(block)).toBe(true)
-  if (isValidatedBlock(block)) {
-    expect(block.data).toEqual({ markdown: 'Use a scale.' })
-    expect(block.definition.name).toBe('callout')
-    expect(block.props).toEqual({ type: 'tip' })
-  }
+  assert(isValidatedBlock(block))
+  expect(block.data).toEqual({ markdown: 'Use a scale.' })
+  expect(block.definition.name).toBe('callout')
+  expect(block.props).toEqual({ type: 'tip' })
 })
 
 test('unknown block is an error by default, warning when configured', () => {
@@ -83,8 +81,8 @@ test('known blocks inside an unknown block are still validated and enriched', ()
   )
   expect(valid.ok).toBe(true)
   const inner = (valid.document.children[0] as BlockNode).children[0]
-  expect(isValidatedBlock(inner)).toBe(true)
-  if (isValidatedBlock(inner)) expect(inner.data).toEqual({ markdown: 'hi' })
+  assert(isValidatedBlock(inner))
+  expect(inner.data).toEqual({ markdown: 'hi' })
 })
 
 test('links inside an unknown block are still checked', () => {

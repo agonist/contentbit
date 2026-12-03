@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { closest } from './closest.js'
 import type { Diagnostic, SourceRange } from './diagnostics.js'
 import { readContentPageFacts, type ContentPageKeywords } from './page-facts.js'
+import { projectRelativePath } from './project-path.js'
 
 const LinkTarget = z.union([
   z.string(),
@@ -50,6 +51,9 @@ export interface LinkResolverOptions {
    * `{ 'content/docs': '/docs/{path}' }`. Directories use the same form as the
    * scanned file paths; the deepest one that holds a page gives its URL. */
   routes?: Record<string, string>
+  /** `false` when the site serves its default locale without a locale prefix, as `/blog/x/`
+   * next to `/fr/blog/x/`: a route's `/{locale}` segment is left out for `defaultLocale`. */
+  prefixDefaultLocale?: boolean
   /** Routes the host app serves outside the scanned content, such as `/playground`. */
   hostRoutes?: string[]
 }
@@ -79,33 +83,14 @@ export interface IndexedPage {
   linkedFromRefs: LinkReference[]
 }
 
-export interface LinkAliasEntry {
-  alias: string
-  locale?: string
-  replacement: string
-  page: IndexedPage
-}
-
 export interface LinkIndex {
   pages: Map<string, IndexedPage>
-  aliases: Map<string, string>
-  aliasEntries: LinkAliasEntry[]
   options: Required<Pick<LinkResolverOptions, 'resolve'>> & Omit<LinkResolverOptions, 'resolve'>
 }
 
 export interface LinkInput {
   path: string
   data: Record<string, unknown>
-}
-
-export interface SerializedLinkIndex {
-  pages: Array<
-    Omit<IndexedPage, 'linkRefs' | 'linkedFromRefs' | 'linksTo' | 'linkedFrom'> & {
-      linksTo: string[] | LinkReference[]
-      linkedFrom: string[] | LinkReference[]
-    }
-  >
-  aliases: Record<string, string | LinkReference>
 }
 
 export interface LinkDiagnostic {
@@ -173,33 +158,17 @@ function parseLinkField<T>(
   return undefined
 }
 
-// Pure: builds the resolved link graph from per-file frontmatter data.
-export function buildLinkIndex(inputs: LinkInput[], options: LinkResolverOptions = {}): LinkIndex {
-  const resolvedOptions = { ...DEFAULT_OPTIONS, ...options }
-  const parsedPages: ParsedLinkPage[] = []
-  for (const { path, data } of inputs) {
-    const parsed = parseLinkFrontmatter(data, resolvedOptions)
-    if (parsed.value !== null) parsedPages.push({ path, fm: parsed.value })
-  }
-  return indexLinkPages(parsedPages, resolvedOptions)
-}
-
 interface ParsedLinkPage {
   path: string
   fm: LinkFrontmatter
 }
 
-// Pass 1 collects pages and registers aliases; pass 2 resolves each page's own
-// linksTo through the configured identity maps and inverts edges to derive
-// linkedFrom.
 function indexLinkPages(
   parsedPages: ParsedLinkPage[],
   resolvedOptions: LinkIndex['options'],
 ): LinkIndex {
   const pages = new Map<string, IndexedPage>()
   const linksToByPage = new Map<IndexedPage, LinkTarget[]>()
-  const aliases = new Map<string, string>()
-  const aliasEntries: LinkAliasEntry[] = []
 
   for (const { path, fm } of parsedPages) {
     const page: IndexedPage = {
@@ -217,15 +186,6 @@ function indexLinkPages(
     }
     pages.set(pageMapKey(page, resolvedOptions), page)
     linksToByPage.set(page, fm.linksTo ?? [])
-  }
-
-  for (const page of pages.values()) {
-    for (const alias of page.aliases) {
-      const replacement = replacementFor(page, resolvedOptions)
-      const key = aliasMapKey(alias, page.locale, resolvedOptions)
-      aliases.set(key, replacement)
-      aliasEntries.push({ alias, locale: page.locale, replacement, page })
-    }
   }
 
   const lookup = buildLookup(pages, resolvedOptions)
@@ -251,80 +211,13 @@ function indexLinkPages(
   }
   for (const [page, sources] of linkedFrom) page.linkedFrom = [...sources]
 
-  return { pages, aliases, aliasEntries, options: resolvedOptions }
+  return { pages, options: resolvedOptions }
 }
 
-// Stable, sorted JSON form for .contentbit/link-index.json. Global-slug projects
-// keep the original compact string arrays; locale/key projects receive richer
-// references so agents can see which local target was resolved.
-export function serializeLinkIndex(index: LinkIndex): SerializedLinkIndex {
-  const scoped = [...index.pages.values()].some((page) => page.locale || page.key)
-  const pages = [...index.pages.values()]
-    .map((p) => {
-      const base = {
-        slug: p.slug,
-        ...(p.key ? { key: p.key } : {}),
-        ...(p.locale ? { locale: p.locale } : {}),
-        path: p.path,
-        ...(p.title ? { title: p.title } : {}),
-        ...(p.keywords ? { keywords: p.keywords } : {}),
-        linksTo: scoped ? p.linkRefs : [...p.linksTo],
-        linkedFrom: scoped ? sortedRefs(p.linkedFromRefs) : [...p.linkedFrom].sort(),
-        aliases: [...p.aliases],
-      }
-      return base
-    })
-    .sort((a, b) => sortIdentity(a.locale, a.slug).localeCompare(sortIdentity(b.locale, b.slug)))
-  const aliases: Record<string, string | LinkReference> = {}
-  if (scoped) {
-    for (const entry of [...index.aliasEntries].sort((a, b) =>
-      sortIdentity(a.locale, a.alias).localeCompare(sortIdentity(b.locale, b.alias)),
-    )) {
-      aliases[aliasMapKey(entry.alias, entry.locale, index.options)] = referenceFor(entry.page)
-    }
-  } else {
-    for (const key of [...index.aliases.keys()].sort()) aliases[key] = index.aliases.get(key)!
-  }
-  return { pages, aliases }
-}
-
-// The aliases this page's linksTo entries resolved through, each mapped to the
-// current slug or key of the page it reached. `links --fix` rewrites exactly
-// these entries.
-export function aliasReplacementsForPage(
-  index: LinkIndex,
-  data: Record<string, unknown>,
-): Map<string, string> {
-  const parsed = parseLinkFrontmatter(data, index.options)
-  const out = new Map<string, string>()
-  if (parsed.value === null) return out
-  const identity = frontmatterIdentity(parsed.value, index.options)
-  const page = index.pages.get(pageMapKey(identity, index.options))
-  for (const ref of page?.linkRefs ?? []) {
-    const entry = index.aliasEntries.find(
-      (e) => e.alias === ref.target && sameReference(ref, e.page),
-    )
-    if (entry) out.set(entry.alias, entry.replacement)
-  }
-  return out
-}
-
-// Cross-file link validation. Emits shape errors, duplicate-slug and
-// alias-conflict errors, dangling-link errors (with did-you-mean), and
-// self-link / orphan warnings. Returns file-tagged diagnostics so the CLI can
-// format each with its own filename.
-export function validateLinks(
-  inputs: LinkInput[],
-  options: LinkResolverOptions = {},
-): LinkDiagnostic[] {
-  return analyzeLinks(inputs, options).diagnostics
-}
-
-// Builds the link index and validates links against it in one pass over the
-// inputs, for callers such as the content project scan that need both.
+/** A message names another file by its path from `root`, the project root. */
 export function analyzeLinks(
   inputs: LinkInput[],
-  options: LinkResolverOptions = {},
+  { root, ...options }: LinkResolverOptions & { root?: string } = {},
 ): { index: LinkIndex; diagnostics: LinkDiagnostic[] } {
   const resolvedOptions = { ...DEFAULT_OPTIONS, ...options }
   const out: LinkDiagnostic[] = []
@@ -349,7 +242,7 @@ export function analyzeLinks(
     const prior = seenSlug.get(slugKey)
     if (prior)
       out.push(diag(path, 'CB_SLUG_DUPLICATE', 'error', `slug "${fm.slug}" also used by ${prior}`))
-    else seenSlug.set(slugKey, path)
+    else seenSlug.set(slugKey, projectRelativePath(path, root))
 
     if (usesKeyResolution(resolvedOptions) && !fm.key) {
       out.push(diag(path, 'CB_KEY_MISSING', 'error', `page "${fm.slug}" is missing key`))
@@ -361,7 +254,7 @@ export function analyzeLinks(
         out.push(
           diag(path, 'CB_KEY_DUPLICATE', 'error', `key "${fm.key}" also used by ${priorKey}`),
         )
-      else seenKey.set(keyKey, path)
+      else seenKey.set(keyKey, projectRelativePath(path, root))
     }
 
     for (const alias of fm.aliases ?? []) {
@@ -375,7 +268,7 @@ export function analyzeLinks(
             `alias "${alias}" already declared by ${seenAlias.get(aliasKey)}`,
           ),
         )
-      else seenAlias.set(aliasKey, path)
+      else seenAlias.set(aliasKey, projectRelativePath(path, root))
     }
   }
 
@@ -499,10 +392,6 @@ function frontmatterIdentity(
   return { slug: fm.slug, key: fm.key, locale: effectiveLocale(fm, options) }
 }
 
-function sameReference(ref: LinkReference, page: IndexedPage): boolean {
-  return ref.slug === page.slug && ref.locale === page.locale && ref.key === page.key
-}
-
 function pageMapKey(
   page: Pick<IndexedPage, 'slug' | 'key' | 'locale'>,
   options: LinkResolverOptions,
@@ -520,14 +409,6 @@ function scopedKey(
   return `${locale ?? ''}\0${value}`
 }
 
-function aliasMapKey(
-  alias: string,
-  locale: string | undefined,
-  options: LinkResolverOptions,
-): string {
-  return options.resolve === 'global-slug' ? alias : `${locale ?? ''}:${alias}`
-}
-
 function replacementFor(page: IndexedPage, options: LinkResolverOptions): string {
   if (options.resolve === 'same-locale-key') return page.key ?? page.slug
   if (options.resolve === 'prefer-same-locale-key-fallback-slug') return page.key ?? page.slug
@@ -541,16 +422,6 @@ function referenceFor(page: IndexedPage, target?: string): LinkReference {
     slug: page.slug,
     ...(page.key ? { key: page.key } : {}),
   }
-}
-
-function sortedRefs(refs: LinkReference[]): LinkReference[] {
-  return [...refs].sort((a, b) =>
-    sortIdentity(a.locale, a.key ?? a.slug).localeCompare(sortIdentity(b.locale, b.key ?? b.slug)),
-  )
-}
-
-function sortIdentity(locale: string | undefined, value: string): string {
-  return `${locale ?? ''}\0${value}`
 }
 
 interface Lookup {

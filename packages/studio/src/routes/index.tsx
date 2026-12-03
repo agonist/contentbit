@@ -2,112 +2,79 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import {
   AlertTriangle,
   ArrowRight,
-  Blocks,
-  FileText,
-  Filter,
-  Link2,
+  Bot,
+  KeyRound,
+  Link2Off,
   RefreshCw,
   Search,
-  ChevronsUpDown,
-  Target,
+  SlidersHorizontal,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 
+import {
+  FileFindings,
+  Metric,
+  NoBuild,
+  Panel,
+  plural,
+  relativeTo,
+  severityTone,
+  SiteFindingItem,
+  StudioNav,
+} from '../components/studio'
 import { Button } from '../components/ui/button'
-import { fetchGraph, fetchProject } from '../lib/api'
-import type { StudioFileSummary, StudioGraph, StudioProject, StudioStatus } from '../server/types'
+import { useSite } from '../lib/api'
+import type { FindingCounts, StudioSite } from '../server/site'
 
-type StatusFilter = 'all' | StudioStatus
-type SortKey = 'document' | 'status' | 'blocks' | 'keywords' | 'findings'
-type SortDir = 'asc' | 'desc'
-
-interface DashboardSearch {
+interface SiteSearch {
   q: string
-  status: StatusFilter
-  sort: SortKey
-  dir: SortDir
 }
 
+const ORIGIN_SOURCES = {
+  flag: 'from --origin',
+  config: 'from site.origin',
+  canonicals: 'inferred from canonicals',
+} as const
+
 export const Route = createFileRoute('/')({
-  validateSearch: (search: Record<string, unknown>): DashboardSearch => ({
+  validateSearch: (search: Record<string, unknown>): SiteSearch => ({
     q: typeof search.q === 'string' ? search.q : '',
-    status: isStatus(search.status) ? search.status : 'all',
-    sort: isSortKey(search.sort) ? search.sort : 'status',
-    dir: search.dir === 'asc' || search.dir === 'desc' ? search.dir : 'asc',
   }),
-  component: Dashboard,
+  component: SiteView,
 })
 
-function Dashboard() {
+function SiteView() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: '/' })
-  const [project, setProject] = useState<StudioProject | null>(null)
-  const [graph, setGraph] = useState<StudioGraph | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [refreshing, setRefreshing] = useState(false)
+  const { data: site, error, refreshing, refresh } = useSite()
 
-  async function refresh() {
-    setRefreshing(true)
-    setError(null)
-    try {
-      const [project, graph] = await Promise.all([fetchProject(), fetchGraph()])
-      setProject(project)
-      setGraph(graph)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setRefreshing(false)
-    }
-  }
-
-  useEffect(() => {
-    void refresh()
-  }, [])
-
-  const files = useMemo(() => {
-    if (!project) return []
+  const pages = useMemo(() => {
+    if (site?.kind !== 'built') return []
     const query = search.q.toLowerCase().trim()
-    return project.files
-      .filter((file) => {
-        const haystack = [
-          file.relativePath,
-          file.title,
-          file.slug,
-          file.key,
-          file.locale,
-          file.keywords?.primary,
-          ...(file.keywords?.secondary ?? []),
-          ...(file.keywords?.lsi ?? []),
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-        return (
-          (search.status === 'all' || file.status === search.status) && haystack.includes(query)
-        )
-      })
-      .sort((a, b) => compareFiles(a, b, search.sort, search.dir))
-  }, [project, search.dir, search.q, search.sort, search.status])
+    return site.context.pages.filter((page) =>
+      [page.path, page.title, page.source && relativeTo(site.root, page.source), page.type]
+        .concat(page.primaryKeyword)
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(query),
+    )
+  }, [site, search.q])
 
-  function setSearch(next: Partial<DashboardSearch>) {
-    void navigate({ to: '/', search: (prev) => ({ ...prev, ...next }) })
-  }
-
-  function setSort(sort: SortKey) {
-    setSearch({ sort, dir: search.sort === sort && search.dir === 'asc' ? 'desc' : 'asc' })
-  }
+  const built = site?.kind === 'built' ? site : undefined
+  const attached = built?.context.pages.filter(({ source }) => source !== undefined).length ?? 0
 
   return (
     <main className="min-h-svh bg-background text-foreground">
       <section className="border-b bg-muted/30">
         <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-6">
+          <StudioNav />
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
               <p className="font-mono text-xs uppercase text-muted-foreground">contentbit studio</p>
-              <h1 className="mt-1 text-3xl font-semibold tracking-tight">Content dashboard</h1>
+              <h1 className="mt-1 text-3xl font-semibold tracking-tight">Built pages</h1>
               <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-                Read-only view of content health, structure, links, keywords, and previews.
+                The pages the build serves, as contentbit check and contentbit context read them.
               </p>
             </div>
             <Button onClick={refresh} disabled={refreshing} className="w-fit gap-2">
@@ -116,370 +83,284 @@ function Dashboard() {
             </Button>
           </div>
 
-          {project && (
-            <div className="grid gap-px overflow-hidden rounded-sm border bg-border md:grid-cols-4">
-              <Metric
-                label="files"
-                value={project.summary.files}
-                icon={<FileText className="size-4" />}
-              />
-              <Metric
-                label="findings"
-                value={
-                  project.summary.errors + project.summary.warnings + project.summary.suggestions
-                }
-                icon={<AlertTriangle className="size-4" />}
-                tone={
-                  project.summary.errors > 0 ? 'bad' : project.summary.warnings > 0 ? 'warn' : 'ok'
-                }
-              />
-              <Metric
-                label="blocks"
-                value={project.summary.blocks}
-                icon={<Blocks className="size-4" />}
-              />
-              <Metric
-                label="graph"
-                value={
-                  project.linkGraph
-                    ? `${project.linkGraph.pages}/${project.linkGraph.links}`
-                    : 'off'
-                }
-                icon={<Link2 className="size-4" />}
-              />
-            </div>
+          {built && (
+            <>
+              <dl className="grid gap-x-6 gap-y-1 text-sm md:grid-cols-[auto_1fr]">
+                <dt className="text-muted-foreground">Build</dt>
+                <dd className="font-mono">
+                  {relativeTo(built.root, built.context.build)},{' '}
+                  {plural(built.context.pages.length, 'page')}
+                </dd>
+                <dt className="text-muted-foreground">Origin</dt>
+                <dd className="font-mono">
+                  {built.context.origin
+                    ? `${built.context.origin.url} (${ORIGIN_SOURCES[built.context.origin.source]})`
+                    : 'unknown'}
+                </dd>
+                <dt className="text-muted-foreground">Markdown</dt>
+                <dd>
+                  {built.markdownFiles === 0
+                    ? 'none'
+                    : `${plural(built.markdownFiles, 'file')}, ${attached} with a built page`}
+                </dd>
+                {built.summary.ignored > 0 && (
+                  <>
+                    <dt className="text-muted-foreground">Ignored</dt>
+                    <dd>{`${plural(built.summary.ignored, 'finding')}, by check.severity and check.ignore`}</dd>
+                  </>
+                )}
+              </dl>
+              <div className="grid gap-px overflow-hidden rounded-sm border bg-border md:grid-cols-4">
+                <Metric label="pages" value={built.summary.pages} />
+                <Metric
+                  label="errors"
+                  value={built.summary.errors}
+                  tone={built.summary.errors > 0 ? 'bad' : 'ok'}
+                />
+                <Metric
+                  label="warnings"
+                  value={built.summary.warnings}
+                  tone={built.summary.warnings > 0 ? 'warn' : 'ok'}
+                />
+                <Metric label="template findings" value={built.context.templateFindings.length} />
+              </div>
+            </>
           )}
         </div>
       </section>
 
       <section className="mx-auto grid max-w-7xl gap-5 px-5 py-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0">
-          <div className="mb-3 flex flex-col gap-2 md:flex-row">
-            <label className="relative flex min-w-0 flex-1 items-center">
-              <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
-              <input
-                value={search.q}
-                onChange={(event) => setSearch({ q: event.target.value })}
-                placeholder="Search path, title, slug, keyword..."
-                className="h-10 w-full border bg-background pl-9 pr-3 text-sm outline-none transition-colors focus:border-foreground"
-              />
-            </label>
-            <div className="flex items-center gap-1 border bg-background p-1">
-              <Filter className="mx-2 size-4 text-muted-foreground" />
-              {(['all', 'error', 'warning', 'suggestion', 'healthy'] as const).map((status) => (
-                <button
-                  key={status}
-                  onClick={() => setSearch({ status })}
-                  className={
-                    search.status === status
-                      ? 'bg-foreground px-2.5 py-1.5 text-xs font-medium text-background'
-                      : 'px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground'
-                  }
-                >
-                  {status}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="overflow-hidden border">
-            <div className="grid grid-cols-[1.4fr_0.6fr_0.6fr_0.6fr_2rem] gap-px border-b bg-border text-xs font-medium uppercase text-muted-foreground">
-              <SortHeader
-                label="Document"
-                active={search.sort === 'document'}
-                onClick={() => setSort('document')}
-              />
-              <SortHeader
-                label="Status"
-                active={search.sort === 'status'}
-                onClick={() => setSort('status')}
-              />
-              <SortHeader
-                label="Blocks"
-                active={search.sort === 'blocks'}
-                onClick={() => setSort('blocks')}
-              />
-              <SortHeader
-                label="Keywords"
-                active={search.sort === 'keywords'}
-                onClick={() => setSort('keywords')}
-              />
-              <div className="bg-muted/50 px-2 py-2" />
-            </div>
-            {error ? (
-              <div className="p-4 text-sm text-destructive">{error}</div>
-            ) : project ? (
-              <div className="divide-y">
-                {files.map((file) => (
-                  <FileRow key={file.path} file={file} />
-                ))}
-                {files.length === 0 && (
-                  <div className="p-4 text-sm text-muted-foreground">
-                    No documents match the current filters.
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="p-4 text-sm text-muted-foreground">Scanning content...</div>
-            )}
-          </div>
-        </div>
-
-        <aside className="flex flex-col gap-4">
-          {project?.seo && (
-            <Panel title="SEO">
-              <div className="grid grid-cols-3 gap-px overflow-hidden border bg-border text-center">
-                <TinyMetric value={project.seo.pages} label="pages" />
-                <TinyMetric value={project.seo.planned} label="planned" />
-                <TinyMetric value={project.seo.findings} label="findings" />
-              </div>
-              <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-                <Target className="size-4" />
-                <span>{project.seo.schemaVersion}</span>
-              </div>
+        <div className="min-w-0 space-y-4">
+          {error && (
+            <Panel title="Error" icon={<AlertTriangle className="size-4" />}>
+              <p className="text-sm text-destructive">{error}</p>
             </Panel>
           )}
-
-          <Panel title="Link graph">
-            {project?.linkGraph ? (
-              <div className="grid grid-cols-3 gap-px overflow-hidden border bg-border text-center">
-                <TinyMetric value={project.linkGraph.pages} label="pages" />
-                <TinyMetric value={project.linkGraph.links} label="links" />
-                <TinyMetric value={project.linkGraph.orphans} label="orphans" />
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No slug frontmatter detected.</p>
-            )}
-            {graph && graph.edges.length > 0 && (
-              <ul className="mt-3 flex max-h-56 flex-col gap-2 overflow-auto text-xs">
-                {graph.edges.slice(0, 12).map((edge, index) => (
-                  <li
-                    key={`${edge.from}-${edge.target}-${index}`}
-                    className="flex items-center gap-2"
-                  >
-                    <span
-                      className={
-                        edge.status === 'unresolved' ? 'text-destructive' : 'text-muted-foreground'
-                      }
+          {!site && !error && (
+            <div className="border p-4 text-sm text-muted-foreground">Reading the site...</div>
+          )}
+          {site?.kind === 'unbuilt' && <NoBuild {...site} />}
+          {built && built.staleSources.length > 0 && (
+            <Panel title="Stale build" icon={<AlertTriangle className="size-4" />}>
+              <p className="text-sm">
+                {plural(built.staleSources.length, 'Markdown file')} changed after the build, so its
+                pages may not show them yet. Rebuild the site and press Refresh.
+              </p>
+            </Panel>
+          )}
+          {built && (
+            <>
+              <label className="relative flex min-w-0 items-center">
+                <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
+                <input
+                  value={search.q}
+                  onChange={(event) =>
+                    void navigate({ to: '/', search: { q: event.target.value } })
+                  }
+                  placeholder="Search path, title, source, type, keyword..."
+                  className="h-10 w-full border bg-background pl-9 pr-3 text-sm outline-none transition-colors focus:border-foreground"
+                />
+              </label>
+              <div className="overflow-hidden border">
+                <div className="grid grid-cols-[1.4fr_1fr_0.4fr_0.6fr_0.7fr_2rem] gap-px border-b bg-border text-xs font-medium uppercase text-muted-foreground">
+                  {['Page', 'Source', 'Words', 'Links in', 'Findings', ''].map((label) => (
+                    <div key={label} className="bg-muted/50 px-3 py-2">
+                      {label}
+                    </div>
+                  ))}
+                </div>
+                <div className="divide-y">
+                  {pages.map((page) => (
+                    <Link
+                      key={page.path}
+                      to="/page"
+                      search={{ path: page.path }}
+                      className="grid grid-cols-[1.4fr_1fr_0.4fr_0.6fr_0.7fr_2rem] gap-px bg-border text-sm transition-colors hover:bg-foreground/20"
                     >
-                      {edge.status}
-                    </span>
-                    <span className="truncate">{edge.target}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-
-          <Panel title="Block usage">
-            {project && Object.keys(project.blockUsage).length > 0 ? (
-              <div className="flex flex-wrap gap-1">
-                {Object.entries(project.blockUsage).map(([name, count]) => (
-                  <span key={name} className="border bg-muted px-2 py-1 font-mono text-xs">
-                    {name} x{count}
-                  </span>
-                ))}
+                      <div className="min-w-0 bg-background px-3 py-3">
+                        <p className="truncate font-mono text-xs">{page.path}</p>
+                        <p className="truncate text-muted-foreground">{page.title ?? 'No title'}</p>
+                      </div>
+                      <div className="min-w-0 bg-background px-3 py-3 font-mono text-xs text-muted-foreground">
+                        <p className="truncate">
+                          {page.source ? relativeTo(built.root, page.source) : 'none'}
+                        </p>
+                        {page.type && <p className="truncate">{page.type}</p>}
+                      </div>
+                      <div className="bg-background px-3 py-3 font-mono text-xs">{page.words}</div>
+                      <div className="bg-background px-3 py-3 text-xs">
+                        {page.linksIn.content} content
+                        <span className="block text-muted-foreground">
+                          {page.linksIn.layout} layout
+                        </span>
+                      </div>
+                      <div className="bg-background px-3 py-3 text-xs">
+                        <FindingCount counts={built.findingCountsByPage[page.path]} />
+                      </div>
+                      <div className="flex items-center justify-center bg-background px-2 py-3">
+                        <ArrowRight className="size-4 text-muted-foreground" />
+                      </div>
+                    </Link>
+                  ))}
+                  {pages.length === 0 && (
+                    <div className="p-4 text-sm text-muted-foreground">
+                      No built page matches the search.
+                    </div>
+                  )}
+                </div>
               </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No blocks found yet.</p>
-            )}
-          </Panel>
+            </>
+          )}
+        </div>
 
-          <Panel title="Keyword coverage">
-            {project && (
-              <div className="space-y-2 text-sm">
-                <Coverage
-                  label="primary"
-                  value={project.keywordCoverage.withPrimary}
-                  total={project.keywordCoverage.total}
-                />
-                <Coverage
-                  label="secondary"
-                  value={project.keywordCoverage.withSecondary}
-                  total={project.keywordCoverage.total}
-                />
-              </div>
+        {built && (
+          <aside className="flex flex-col gap-4">
+            <Panel title="Template findings" icon={<AlertTriangle className="size-4" />}>
+              {built.context.templateFindings.length === 0 ? (
+                <p className="text-sm text-muted-foreground">None.</p>
+              ) : (
+                <ul className="space-y-2 text-sm">
+                  {built.context.templateFindings.slice(0, 5).map((finding, index) => (
+                    <li key={`${finding.code}-${index}`} className="border bg-muted/30 px-2 py-1.5">
+                      <span className={`font-medium ${severityTone(finding.severity)}`}>
+                        {finding.code}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {finding.origin.kind === 'template' &&
+                          `on ${plural(finding.origin.pages.length, 'page')}`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link
+                to="/templates"
+                className="mt-3 inline-block text-sm font-medium underline underline-offset-4"
+              >
+                All template findings
+              </Link>
+            </Panel>
+
+            {built.unbuiltFindings.length > 0 && (
+              <Panel title="Not on a built page" icon={<AlertTriangle className="size-4" />}>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Findings about a URL the build has no page for.
+                </p>
+                <ul className="space-y-2">
+                  {built.unbuiltFindings.map((finding, index) => (
+                    <SiteFindingItem
+                      key={`${finding.code}-${index}`}
+                      finding={finding}
+                      root={built.root}
+                      showPage
+                    />
+                  ))}
+                </ul>
+              </Panel>
             )}
-          </Panel>
-        </aside>
+
+            {built.configFindings.length > 0 && (
+              <Panel title="Check settings" icon={<SlidersHorizontal className="size-4" />}>
+                <FileFindings root={built.root} findings={built.configFindings} />
+              </Panel>
+            )}
+
+            {built.agentGuidanceFindings.length > 0 && (
+              <Panel title="Agent guidance" icon={<Bot className="size-4" />}>
+                <FileFindings root={built.root} findings={built.agentGuidanceFindings} />
+              </Panel>
+            )}
+
+            <Panel title="Unlinked pages" icon={<Link2Off className="size-4" />}>
+              <p className="mb-2 text-xs text-muted-foreground">
+                Indexable pages, other than the home page, that no content link on another page
+                points to.
+              </p>
+              {built.context.unlinked.length === 0 ? (
+                <p className="text-sm text-muted-foreground">None.</p>
+              ) : (
+                <ul className="max-h-64 space-y-1 overflow-auto text-sm">
+                  {built.context.unlinked.map((path) => (
+                    <li key={path}>
+                      <Link
+                        to="/page"
+                        search={{ path }}
+                        className="break-all font-mono text-xs hover:underline"
+                      >
+                        {path}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+
+            <Panel title="Primary keywords" icon={<KeyRound className="size-4" />}>
+              <CompetingKeywords keywords={built.context.keywords} />
+            </Panel>
+          </aside>
+        )}
       </section>
     </main>
   )
 }
 
-function FileRow({ file }: { file: StudioFileSummary }) {
+function FindingCount({ counts }: { counts?: FindingCounts }) {
+  if (!counts) return <span className="text-emerald-700">none</span>
   return (
-    <Link
-      to="/document"
-      search={{ path: file.path }}
-      className="grid grid-cols-[1.4fr_0.6fr_0.6fr_0.6fr_2rem] gap-px bg-border text-sm transition-colors hover:bg-foreground/20"
-    >
-      <div className="min-w-0 bg-background px-3 py-3">
-        <p className="truncate font-medium">{file.title}</p>
-        <p className="truncate font-mono text-xs text-muted-foreground">{file.relativePath}</p>
-      </div>
-      <div className="bg-background px-3 py-3">
-        <StatusBadge status={file.status} />
-      </div>
-      <div className="bg-background px-3 py-3 font-mono text-xs">{file.blocks}</div>
-      <div className="bg-background px-3 py-3 text-xs text-muted-foreground">
-        {file.keywords?.primary ? 'primary' : 'missing'}
-      </div>
-      <div className="flex items-center justify-center bg-background px-2 py-3">
-        <ArrowRight className="size-4 text-muted-foreground" />
-      </div>
-    </Link>
+    <>
+      {counts.errors > 0 && (
+        <span className="block text-destructive">{plural(counts.errors, 'error')}</span>
+      )}
+      {counts.warnings > 0 && (
+        <span className="block text-amber-700">{plural(counts.warnings, 'warning')}</span>
+      )}
+    </>
   )
 }
 
-function Metric({
-  label,
-  value,
-  icon,
-  tone,
+function CompetingKeywords({
+  keywords,
 }: {
-  label: string
-  value: number | string
-  icon: ReactNode
-  tone?: 'bad' | 'warn' | 'ok'
+  keywords: Extract<StudioSite, { kind: 'built' }>['context']['keywords']
 }) {
-  const color =
-    tone === 'bad'
-      ? 'text-destructive'
-      : tone === 'warn'
-        ? 'text-amber-600'
-        : tone === 'ok'
-          ? 'text-emerald-600'
-          : 'text-foreground'
-  return (
-    <div className="bg-background p-4">
-      <div className="mb-3 flex items-center justify-between text-muted-foreground">
-        <span className="text-xs uppercase">{label}</span>
-        {icon}
-      </div>
-      <div className={`font-mono text-3xl font-semibold ${color}`}>{value}</div>
-    </div>
-  )
-}
-
-function TinyMetric({ value, label }: { value: number | string; label: string }) {
-  return (
-    <div className="bg-background px-2 py-2">
-      <div className="font-mono text-lg font-semibold">{value}</div>
-      <div className="text-[0.65rem] uppercase text-muted-foreground">{label}</div>
-    </div>
-  )
-}
-
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="border bg-background p-4">
-      <h2 className="mb-3 text-sm font-semibold">{title}</h2>
-      {children}
-    </section>
-  )
-}
-
-function Coverage({ label, value, total }: { label: string; value: number; total: number }) {
-  const pct = total === 0 ? 0 : Math.round((value / total) * 100)
-  return (
-    <div>
-      <div className="mb-1 flex justify-between text-xs">
-        <span className="text-muted-foreground">{label}</span>
-        <span className="font-mono">{pct}%</span>
-      </div>
-      <div className="h-2 bg-muted">
-        <div className="h-full bg-foreground" style={{ width: `${pct}%` }} />
-      </div>
-    </div>
-  )
-}
-
-function StatusBadge({ status }: { status: StudioStatus }) {
-  const cls =
-    status === 'error'
-      ? 'border-destructive/40 bg-destructive/10 text-destructive'
-      : status === 'warning'
-        ? 'border-amber-500/40 bg-amber-500/10 text-amber-700'
-        : status === 'suggestion'
-          ? 'border-blue-500/40 bg-blue-500/10 text-blue-700'
-          : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700'
-  return <span className={`inline-flex border px-2 py-0.5 text-xs ${cls}`}>{status}</span>
-}
-
-function isStatus(value: unknown): value is StatusFilter {
-  return (
-    value === 'all' ||
-    value === 'error' ||
-    value === 'warning' ||
-    value === 'suggestion' ||
-    value === 'healthy'
-  )
-}
-
-function SortHeader({
-  label,
-  active,
-  onClick,
-}: {
-  label: string
-  active: boolean
-  onClick(): void
-}) {
-  return (
-    <button
-      className={
-        active
-          ? 'flex items-center gap-1 bg-muted px-3 py-2 text-foreground'
-          : 'flex items-center gap-1 bg-muted/50 px-3 py-2 hover:text-foreground'
-      }
-      onClick={onClick}
-    >
-      {label}
-      <ChevronsUpDown className="size-3" />
-    </button>
-  )
-}
-
-function compareFiles(a: StudioFileSummary, b: StudioFileSummary, sort: SortKey, dir: SortDir) {
-  const direction = dir === 'asc' ? 1 : -1
-  const statusOrder: Record<StudioStatus, number> = {
-    error: 0,
-    warning: 1,
-    suggestion: 2,
-    healthy: 3,
+  const competing = keywords.filter(({ pages }) => pages.length > 1)
+  if (keywords.length === 0) {
+    return <p className="text-sm text-muted-foreground">No page declares a primary keyword.</p>
   }
-  const result =
-    sort === 'status'
-      ? statusOrder[a.status] - statusOrder[b.status]
-      : sort === 'blocks'
-        ? a.blocks - b.blocks
-        : sort === 'keywords'
-          ? keywordScore(a) - keywordScore(b)
-          : sort === 'findings'
-            ? findingScore(a) - findingScore(b)
-            : a.relativePath.localeCompare(b.relativePath)
-  return (result || a.relativePath.localeCompare(b.relativePath)) * direction
-}
-
-function keywordScore(file: StudioFileSummary): number {
+  if (competing.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {plural(keywords.length, 'primary keyword')}, each declared by one page.
+      </p>
+    )
+  }
   return (
-    (file.keywords?.primary ? 1 : 0) +
-    (file.keywords?.secondary?.length ? 1 : 0) +
-    (file.keywords?.lsi?.length ? 1 : 0)
-  )
-}
-
-function findingScore(file: StudioFileSummary): number {
-  return file.findings.errors * 100 + file.findings.warnings * 10 + file.findings.suggestions
-}
-
-function isSortKey(value: unknown): value is SortKey {
-  return (
-    value === 'document' ||
-    value === 'status' ||
-    value === 'blocks' ||
-    value === 'keywords' ||
-    value === 'findings'
+    <div className="space-y-2 text-sm">
+      <p className="text-xs text-muted-foreground">
+        {plural(keywords.length, 'primary keyword')}, {competing.length} declared by more than one
+        page:
+      </p>
+      <ul className="max-h-64 space-y-2 overflow-auto">
+        {competing.map(({ keyword, locale, pages }) => (
+          <li key={`${locale ?? ''}-${keyword}`} className="border bg-muted/30 px-2 py-1.5">
+            <p className="font-medium">
+              {keyword}
+              {locale && <span className="ml-1 text-xs text-muted-foreground">({locale})</span>}
+            </p>
+            {pages.map((path) => (
+              <Link
+                key={path}
+                to="/page"
+                search={{ path }}
+                className="block break-all font-mono text-xs text-muted-foreground hover:underline"
+              >
+                {path}
+              </Link>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

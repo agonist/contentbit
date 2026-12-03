@@ -1,85 +1,87 @@
 ---
 title: Content Studio
-description: Browse content health, previews, stats, links, backlinks, keywords, and SEO briefs in a read-only local web app.
+description: Browse a site's built pages, page context, template findings, and Markdown previews in a read-only local web app.
 ---
 
-`contentbit studio` opens a local dashboard over your Markdown content. It is
-the human-friendly view next to [`contentbit doctor`](/docs/guides/doctor):
-doctor prints the ranked repair plan; Studio lets you browse the same project
-health, preview documents, inspect links, and review SEO briefs without jumping
-between files.
+`contentbit studio` opens a local dashboard of your site as
+[`contentbit check`](/docs/guides/check) and
+[`contentbit context`](/docs/guides/context) read it: the build folder, the
+Markdown attached to its pages, and the findings of both. It lets a person
+browse page by page what `check` and `context` print.
 
-New projects created with `contentbit init` include:
-
-```bash
-pnpm studio
-```
-
-The generated `contentbit.config.ts` supplies the content glob and registry, so
-the script expands to:
+Studio is a separate development package, so the CLI stays light. Install it
+in the site's project, at the same version as `contentbit`:
 
 ```bash
-contentbit studio
+pnpm add -D @contentbit/studio
+pnpm exec contentbit studio
 ```
 
-Run the command directly when you want a custom glob or registry:
+`contentbit init --blocks` installs it and adds a `studio` script.
+`contentbit studio` starts only the Studio of its own version, and prints the
+command that installs it when the project has another. Studio reads
+`contentbit.config.ts`. Run the command with options for a custom glob,
+registry, or build folder:
 
 ```bash
-contentbit studio "content/**/*.md" --registry ./blocks/registry.ts --no-open
+contentbit studio "content/**/*.md" --registry ./blocks/registry.ts --build ./dist --no-open
 ```
-
-Studio is a separate development package so the base CLI stays lightweight.
-`init` installs it automatically; for manual setups run
-`pnpm add -D @contentbit/studio`.
 
 ## What you get
 
-The first screen is a dense content dashboard:
+**Pages** is the first screen. It shows the build folder, the origin, the
+errors and warnings `check` counts, and the template findings, then every built
+page with:
 
-- health counters for files, findings, blocks, and link graph coverage
-- search and status filters
-- sortable file table
-- block usage
-- keyword coverage from `keywords.primary` and `keywords.secondary`
-- internal-link summary for pages, links, and orphans
+- its path and title
+- its source document, when page routes attach one, and its SEO page type
+- its words
+- the content and layout links that point to it from other pages
+- its findings, its source's Markdown findings included
 
-Open a document to inspect:
+Beside the table are the unlinked pages, the primary keywords that several
+pages declare, the first template findings, and the findings about a URL the
+build has no page for, such as a sitemap URL. When a skill that
+`contentbit agents` installed is older than the one the CLI ships, **Agent
+guidance** lists it, here and on Documents, and both counts include it, as
+`check` does.
+
+Open a page to see its context, the same as `contentbit context <page>`
+prints, with the contract of its SEO page type.
+
+**Template findings** lists the findings that a layout or shared component
+renders, each once with every page it affects and the target on each page.
+
+**Documents** is the Markdown dashboard: search and status filters, a sortable
+file table, block usage, and keyword coverage. Open a document to inspect:
 
 - rendered preview using the React renderer
 - source Markdown
 - word, section, image, link, and reading-time stats
-- outgoing links and backlinks
 - keywords
-- SEO brief details when `contentbit.seo.config.ts` is loaded
-- validation, link, and content-health findings
+- the SEO brief when `contentbit.seo.config.ts` is loaded
+- the findings `check` puts at the file, from its built page and its Markdown
+- the built page it is the source of
 
-The document Brief view shows the same contract that `contentbit brief` prints:
-target facts, required sections, required links, related pages, findings,
-acceptance checks, and raw Markdown/JSON with copy and download actions. Use it
-when a human editor wants to inspect the page plan before handing work to an
-agent or writer.
+A site with no Markdown gets every built-page view. A project with no build
+gets the Documents view, and Pages says where Studio looked for a build and the
+command that makes one. Build the site and press Refresh.
 
-Studio renders previews through `@contentbit/react`. Blocks are validated from
-your registry, and Studio automatically looks for project React components next
-to the registry (`blocks/components.tsx` from `contentbit init`,
-or `components.ts`, `preview.tsx`, and `renderers.tsx`). If no component exists,
-Studio falls back to a safe labelled block that shows the body as Markdown.
-This includes Astro-only renderers: `.astro` files render in the Astro app, while
-Studio needs a React preview renderer or uses the labelled fallback.
+Studio renders previews through `@contentbit/react`. It looks for your React
+block components next to the registry: `blocks/components.tsx` from
+`contentbit init --blocks`, or `components.ts`, `preview.tsx`, or `renderers.tsx`.
+A block with no component, including one with only an `.astro` renderer, shows
+as a labelled fallback with its body as Markdown.
 
 ## Options
 
-```bash
-contentbit studio <globs...> [--registry <module.ts>] [--port <n>] [--host <host>] [--no-open]
-```
-
-Link resolver options match `contentbit links` and `contentbit doctor`:
+`--build` and `--origin` work as they do for `contentbit context`, and the
+frontmatter field options match `contentbit check`:
 
 ```bash
 contentbit studio "content/**/*.md" \
   --registry ./blocks/registry.ts \
   --seo-config ./contentbit.seo.config.ts \
-  --link-resolve prefer-same-locale-key-fallback-slug \
   --locale-field locale \
   --key-field key \
   --slug-field slug \
@@ -95,26 +97,13 @@ Defaults:
 - generic blocks: definitions and preview components load automatically unless
   `--no-generic-blocks` is passed
 
-Use `--no-generic-blocks` when your registry intentionally owns the whole block
-set, including names such as `quick-ref` that exist in the generic pack.
-For the full option list, see the [CLI reference](/docs/reference/cli).
-
-For a complete SEO planning loop, see
-[Programmatic SEO workflows](/docs/guides/programmatic-seo).
+The [CLI reference](/docs/reference/cli#studio) lists every option and when
+Studio stops before it starts.
 
 ## Read-only scope
 
-Studio v1 never mutates content. It does not:
-
-- rewrite source files
-- write `.contentbit/link-index.json`
-- run `contentbit links --fix`
-- watch files or refresh automatically
-
-Use the Refresh button after editing files. Refresh reads content and the
-registry module again. Restart Studio after changing `contentbit.config.ts`, the
-SEO config, or a module the registry imports. Use `contentbit links --fix`
-explicitly when you want alias references rewritten.
-
-Future Studio capabilities may include editing, live file watching, alias
-fixing, and richer per-project preview configuration.
+Studio never rewrites source files, builds the site, or watches files. Press
+Refresh after you edit files or rebuild the site, and it reads the build, the
+content, the registry module, and the SEO config again. Restart Studio after
+you change `contentbit.config.ts`, or a module that the registry or the SEO
+config imports.

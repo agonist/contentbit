@@ -1,8 +1,17 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { articles, targetsFor, titleFor } from '@/lib/blog'
+import { pageHead } from '@/lib/seo'
 
-export const Route = createFileRoute('/blog/')({ component: BlogIndexPage })
+export const Route = createFileRoute('/blog/')({
+  head: () =>
+    pageHead(
+      '/blog/',
+      'Blog | contentbit TanStack starter',
+      "Three espresso articles that show contentbit's blocks and internal links.",
+    ),
+  component: BlogIndexPage,
+})
 
 function BlogIndexPage() {
   return (

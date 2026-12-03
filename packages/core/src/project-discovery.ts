@@ -5,6 +5,7 @@ import {
   type DiscoveredContentPageFact,
   type DiscoveredContentPageFacts,
 } from './page-discovery.js'
+import { projectRelativePath } from './project-path.js'
 
 const FAMILY_WRAPPERS = new Set(['app', 'content', 'pages', 'routes', 'src'])
 const MIN_FAMILY_FILES = 2
@@ -154,7 +155,9 @@ function summarizeFacts(
     const value = page.facts[field]?.value
     if (value) counts.set(value, (counts.get(value) ?? 0) + 1)
   }
-  return [...counts].map(([id, files]) => ({ id, files })).sort((a, b) => a.id.localeCompare(b.id))
+  return [...counts]
+    .map(([id, files]) => ({ id, files }))
+    .toSorted((a, b) => a.id.localeCompare(b.id))
 }
 
 function pathFact(value: string): DiscoveredContentPageFact<string> {
@@ -171,22 +174,4 @@ function isProjectRelativePath(path: string): boolean {
 
 function pathSegments(path: string): string[] {
   return path.split('/').filter(Boolean)
-}
-
-function projectRelativePath(path: string, root: string | undefined): string {
-  const normalizedPath = normalizePath(path)
-  if (!root) return trimRelativePrefix(normalizedPath)
-  const normalizedRoot = normalizePath(root).replace(/\/$/, '')
-  if (normalizedPath.startsWith(`${normalizedRoot}/`)) {
-    return normalizedPath.slice(normalizedRoot.length + 1)
-  }
-  return trimRelativePrefix(normalizedPath)
-}
-
-function normalizePath(path: string): string {
-  return path.replaceAll('\\', '/').replace(/\/+/g, '/')
-}
-
-function trimRelativePrefix(path: string): string {
-  return path.startsWith('./') ? path.slice(2) : path
 }

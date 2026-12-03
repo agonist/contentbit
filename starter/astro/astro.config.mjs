@@ -7,6 +7,8 @@ import react from "@astrojs/react"
 
 // https://astro.build/config
 export default defineConfig({
+  // Your site's public origin. The layout builds each page's canonical URL from it.
+  site: "https://example.com",
   markdown: {
     processor: satteri({
       features: {

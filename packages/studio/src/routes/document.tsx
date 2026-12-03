@@ -1,4 +1,4 @@
-import { formatSeoBriefMarkdown, type SeoBrief, type SeoPage } from '@contentbit/core'
+import { formatSeoBriefMarkdown, type SeoBrief, type SeoBriefPage } from '@contentbit/core'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
   AlertTriangle,
@@ -12,17 +12,17 @@ import {
   FileJson,
   FileText,
   ListChecks,
-  Link2,
   RefreshCw,
   Search,
   Target,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 
+import { StudioNav } from '../components/studio'
 import { Button } from '../components/ui/button'
-import { fetchDocument } from '../lib/api'
-import type { StudioDocument, StudioFinding } from '../server/types'
+import { useDocument } from '../lib/api'
+import type { StudioFinding } from '../server/types'
 
 interface DocumentSearch {
   path: string
@@ -37,39 +37,19 @@ export const Route = createFileRoute('/document')({
 
 function DocumentDetail() {
   const search = Route.useSearch()
-  const [document, setDocument] = useState<StudioDocument | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [refreshing, setRefreshing] = useState(false)
-
-  async function refresh() {
-    if (!search.path) {
-      setError('Missing document path.')
-      return
-    }
-    setRefreshing(true)
-    setError(null)
-    try {
-      setDocument(await fetchDocument(search.path))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setRefreshing(false)
-    }
-  }
-
-  useEffect(() => {
-    void refresh()
-  }, [search.path])
+  const { data: document, error: loadError, refreshing, refresh } = useDocument(search.path)
+  const error = search.path ? loadError : 'Missing document path.'
 
   return (
     <main className="min-h-svh bg-background text-foreground">
       <header className="border-b bg-muted/30">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-5">
+          <StudioNav />
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <Button asChild variant="outline" className="w-fit gap-2">
-              <Link to="/" search={{ q: '', status: 'all', sort: 'status', dir: 'asc' }}>
+              <Link to="/documents" search={{ q: '', status: 'all', sort: 'status', dir: 'asc' }}>
                 <ArrowLeft className="size-4" />
-                Dashboard
+                Documents
               </Link>
             </Button>
             <Button onClick={refresh} disabled={refreshing} className="w-fit gap-2">
@@ -86,6 +66,25 @@ function DocumentDetail() {
               <h1 className="mt-1 break-words text-3xl font-semibold tracking-tight">
                 {document.file.title}
               </h1>
+              <p className="mt-1 text-sm">
+                {document.pages.length > 1 ? 'Built pages' : 'Built page'}:{' '}
+                {document.pages.length === 0 ? (
+                  <span className="text-muted-foreground">none</span>
+                ) : (
+                  document.pages.map((page, index) => (
+                    <Fragment key={page}>
+                      {index > 0 && ', '}
+                      <Link
+                        to="/page"
+                        search={{ path: page }}
+                        className="font-mono underline underline-offset-4"
+                      >
+                        {page}
+                      </Link>
+                    </Fragment>
+                  ))
+                )}
+              </p>
               <div className="mt-3 flex flex-wrap gap-2 text-xs">
                 <Badge>{document.file.status}</Badge>
                 <Badge>{document.file.words} words</Badge>
@@ -125,7 +124,7 @@ function DocumentDetail() {
 
               {document.seoBrief && (
                 <Panel title="Brief" icon={<Target className="size-4" />}>
-                  <SeoBriefView brief={document.seoBrief} />
+                  <SeoBriefView brief={document.seoBrief} intent={document.file.seo?.intent} />
                 </Panel>
               )}
 
@@ -151,11 +150,6 @@ function DocumentDetail() {
                   ['external', document.stats.links.external],
                 ]}
               />
-            </Panel>
-
-            <Panel title="Links" icon={<Link2 className="size-4" />}>
-              <LinkList title="Outgoing" items={document.linksTo} />
-              <LinkList title="Backlinks" items={document.linkedFrom} />
             </Panel>
 
             <Panel title="Keywords" icon={<Braces className="size-4" />}>
@@ -245,7 +239,7 @@ function MetricGrid({ items }: { items: Array<[string, number | string]> }) {
 
 type BriefFormat = 'markdown' | 'json'
 
-function SeoBriefView({ brief }: { brief: SeoBrief }) {
+function SeoBriefView({ brief, intent }: { brief: SeoBrief; intent?: string }) {
   const [rawFormat, setRawFormat] = useState<BriefFormat>('markdown')
   const [copiedFormat, setCopiedFormat] = useState<BriefFormat | null>(null)
   const markdown = useMemo(() => formatSeoBriefMarkdown(brief), [brief])
@@ -276,7 +270,7 @@ function SeoBriefView({ brief }: { brief: SeoBrief }) {
           <div className="flex flex-wrap gap-1">
             <Badge>{brief.target.source}</Badge>
             {brief.target.type && <Badge>{brief.target.type}</Badge>}
-            {brief.target.intent && <Badge>{brief.target.intent}</Badge>}
+            {intent && <Badge>{intent}</Badge>}
           </div>
           <h3 className="mt-2 break-words text-xl font-semibold">
             {brief.target.title ?? brief.target.key ?? brief.target.slug ?? brief.target.id}
@@ -285,7 +279,6 @@ function SeoBriefView({ brief }: { brief: SeoBrief }) {
             <BriefMeta label="id" value={brief.target.id} />
             <BriefMeta label="key" value={brief.target.key} />
             <BriefMeta label="slug" value={brief.target.slug} />
-            <BriefMeta label="primary" value={brief.target.keywords?.primary} />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -338,8 +331,6 @@ function SeoBriefView({ brief }: { brief: SeoBrief }) {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="space-y-4">
-          <KeywordList title="Secondary Keywords" items={brief.target.keywords?.secondary} />
-          <KeywordList title="LSI Keywords" items={brief.target.keywords?.lsi} />
           <BriefList
             title="Required Sections"
             items={brief.requiredSections.map((section) => section.headings.join(' / '))}
@@ -349,10 +340,6 @@ function SeoBriefView({ brief }: { brief: SeoBrief }) {
         </div>
         <div className="space-y-4">
           <BriefList title="Required Links" items={brief.requiredLinksTo} />
-          <BriefList
-            title="Current Findings"
-            items={brief.findings.map((finding) => `${finding.code}: ${finding.message}`)}
-          />
           <RelatedPages pages={brief.relatedPages} />
           <BriefList
             title="Acceptance"
@@ -407,20 +394,6 @@ function BriefMeta({ label, value }: { label: string; value?: string }) {
   )
 }
 
-function KeywordList({ title, items }: { title: string; items?: string[] }) {
-  if (!items?.length) return null
-  return (
-    <div>
-      <p className="mb-2 text-xs uppercase text-muted-foreground">{title}</p>
-      <div className="flex flex-wrap gap-1">
-        {items.map((item) => (
-          <Badge key={item}>{item}</Badge>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 function BriefList({ title, items, icon }: { title: string; items: string[]; icon?: ReactNode }) {
   if (items.length === 0) return null
   return (
@@ -440,7 +413,7 @@ function BriefList({ title, items, icon }: { title: string; items: string[]; ico
   )
 }
 
-function RelatedPages({ pages }: { pages: SeoPage[] }) {
+function RelatedPages({ pages }: { pages: SeoBriefPage[] }) {
   if (pages.length === 0) return null
   return (
     <div>
@@ -457,28 +430,6 @@ function RelatedPages({ pages }: { pages: SeoPage[] }) {
           </li>
         ))}
       </ul>
-    </div>
-  )
-}
-
-function LinkList({ title, items }: { title: string; items: StudioDocument['linksTo'] }) {
-  return (
-    <div className="mb-4 last:mb-0">
-      <p className="mb-2 text-xs uppercase text-muted-foreground">{title}</p>
-      {items.length > 0 ? (
-        <ul className="space-y-1 text-sm">
-          {items.map((item, index) => (
-            <li
-              key={`${linkLabel(item)}-${index}`}
-              className="truncate border bg-muted/40 px-2 py-1"
-            >
-              {linkLabel(item)}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted-foreground">None</p>
-      )}
     </div>
   )
 }
@@ -504,12 +455,7 @@ function FindingItem({ finding }: { finding: StudioFinding }) {
   )
 }
 
-function linkLabel(item: StudioDocument['linksTo'][number]): string {
-  if (typeof item === 'string') return item
-  return item.target ?? item.key ?? item.slug
-}
-
-function pageLabel(page: SeoPage): string {
+function pageLabel(page: SeoBriefPage): string {
   return page.title ?? page.key ?? page.slug ?? page.id
 }
 

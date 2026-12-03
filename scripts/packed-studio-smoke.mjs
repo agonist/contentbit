@@ -18,8 +18,10 @@ async function get(path) {
 }
 
 try {
-  const dashboard = await (await get('/')).text()
-  assert(dashboard.includes('Content dashboard'), 'installed Studio dashboard failed to render')
+  const home = await (await get('/')).text()
+  assert(home.includes('Built pages'), 'installed Studio home failed to render')
+  const dashboard = await (await get('/documents')).text()
+  assert(/<h1[^>]*>Documents/.test(dashboard), 'installed Studio dashboard failed to render')
   const stylesheets = [...dashboard.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)]
   const css = await Promise.all(
     stylesheets.map(async ([, href]) => {
@@ -33,10 +35,20 @@ try {
   await Promise.all(fonts.map(([, font]) => get(font)))
   const projectFile = await fetch(new URL(`/@fs${join(process.cwd(), 'package.json')}`, server.url))
   assert.equal(projectFile.status, 403, 'installed Studio served a project file over /@fs')
+  const site = await (await get('/api/site')).json()
+  if (process.argv.includes('--built')) {
+    assert.equal(site.kind, 'built', 'installed Studio found no build')
+    assert(site.context.pages.length > 0, 'installed Studio found no built pages')
+    const [{ path }] = site.context.pages
+    const page = await (await get(`/api/page?path=${encodeURIComponent(path)}`)).json()
+    assert.equal(page.context.page, path, `installed Studio gave no context for ${path}`)
+    await get(`/page?path=${encodeURIComponent(path)}`)
+    await get('/templates')
+  } else {
+    assert.equal(site.kind, 'unbuilt', 'installed Studio found a build where none was made')
+  }
   const project = await (await get('/api/project')).json()
   assert(project.files.length > 0, 'installed Studio found no content')
-  const graph = await (await get('/api/graph')).json()
-  assert(graph.nodes.length > 0, 'installed Studio found no link graph')
   for (const file of project.files) {
     const document = await (
       await get(`/api/document?path=${encodeURIComponent(file.relativePath)}`)
@@ -64,7 +76,7 @@ try {
     }
   }
   console.log(
-    `[packed] installed Studio rendered dashboard, graph, and ${project.files.length} previews`,
+    `[packed] installed Studio rendered ${site.kind === 'built' ? `${site.context.pages.length} built pages, ` : ''}dashboard and ${project.files.length} previews`,
   )
 } finally {
   await server.close()

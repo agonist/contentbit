@@ -16,7 +16,7 @@ import { CliError } from './run.js'
 export type { LoadedContentProject, LoadContentProjectInput }
 
 /** Glob the positionals into sorted absolute paths. Throws CliError (exit 2). */
-export async function resolveContentFiles(
+export function resolveContentFiles(
   positionals: string[],
   cmd: string,
   options: ResolveContentFilesOptions = {},
@@ -25,26 +25,18 @@ export async function resolveContentFiles(
 }
 
 /** Load generic blocks plus the registry module. Throws CliError (exit 2) when it is missing. */
-export async function loadRegistry(
+export function loadRegistry(
   registryPath?: string,
   options: LoadRegistryOptions = {},
 ): Promise<BlockRegistry> {
   return withCliErrors(() => loadProjectRegistry(registryPath, options))
 }
 
-/**
- * The "loaded content project" seam: turns (positional globs, flags) into a
- * ready-to-use project — resolved files, loaded registry, read sources, and the
- * produced content project scan. The single input path shared by the `validate`,
- * `doctor`, and `stats` read-commands. Throws CliError on input failures.
- */
-export async function loadContentProject(
-  input: LoadContentProjectInput,
-): Promise<LoadedContentProject> {
+export function loadContentProject(input: LoadContentProjectInput): Promise<LoadedContentProject> {
   return withCliErrors(() => loadProjectContent(input))
 }
 
-async function withCliErrors<T>(load: () => Promise<T>): Promise<T> {
+export async function withCliErrors<T>(load: () => Promise<T>): Promise<T> {
   try {
     return await load()
   } catch (err) {

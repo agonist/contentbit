@@ -2,29 +2,20 @@
 
 import { useEffect, useRef } from 'react'
 
-/*
- * "Structure out of chaos" — the hero backdrop is a field of mutating noise
- * glyphs (raw LLM output) that resolve into real Content Blocks source near
- * a focus point: ambient drift by default, the cursor when the reader moves.
- * Resolved syntax lines tint emerald — valid under your eyes.
- */
-
 const ENTROPY = ':|{}-=".a~e*r+t%n?o/s<i>'
 
-// The structure the noise resolves into — the contracts behind an SEO page family.
 const TARGET_LINES = [
-  'pageTypes: { alternative: {',
-  "  requiredSections: ['overview', 'comparison', 'faq'],",
-  "  requiredBlocks: ['comparison', 'faq'],",
-  '  minOutgoingLinks: 3',
-  '} }',
+  'contentbit check',
+  'error CB_LINK_ANCHOR_MISSING',
+  '  content/blog/proofing.md:16:53',
   '',
-  'contentbit brief semrush-alternatives',
-  'intent: commercial comparison',
-  'linksTo: [seo-tools-comparison]',
+  'contentbit context /blog/shaping/',
+  '- h2 Preshape #preshape, 31 words',
+  '- h2 Final shape #final-shape, 38 words',
   '',
-  'contentbit doctor --strict-seo',
-  '32 pages · 0 errors · ready to publish',
+  'contentbit check',
+  '  Errors    0',
+  '  Warnings  0',
   '',
 ]
 
@@ -36,19 +27,19 @@ const RADIUS = 170
 interface Palette {
   entropy: string
   body: string
-  syntax: string
+  command: string
 }
 
 const LIGHT: Palette = {
   entropy: 'oklch(0.87 0 0)',
   body: 'oklch(0.45 0 0)',
-  syntax: 'oklch(0.55 0.13 162)',
+  command: 'oklch(0.55 0.13 162)',
 }
 
 const DARK: Palette = {
   entropy: 'oklch(0.31 0 0)',
   body: 'oklch(0.78 0 0)',
-  syntax: 'oklch(0.74 0.15 162)',
+  command: 'oklch(0.74 0.15 162)',
 }
 
 export function HeroGlyphs() {
@@ -179,10 +170,10 @@ export function HeroGlyphs() {
           }
 
           const line = TARGET_LINES[row % TARGET_LINES.length]
-          const isSyntax = line.startsWith(':::') || line.startsWith('::')
+          const isCommand = line.startsWith('contentbit ')
           // Sparse cells fade up from their resting state; hidden ones fade in from zero.
           ctx.globalAlpha = sparse ? 0.25 + t * 0.75 : t
-          ctx.fillStyle = isSyntax ? palette.syntax : palette.body
+          ctx.fillStyle = isCommand ? palette.command : palette.body
           ctx.fillText(t > 0.5 ? target : ENTROPY[chars[i]], x, y)
           ctx.globalAlpha = 1
         }
@@ -195,8 +186,8 @@ export function HeroGlyphs() {
       raf = requestAnimationFrame(loop)
     }
 
-    function onPointerMove(e: PointerEvent) {
-      const rect = canvas!.getBoundingClientRect()
+    const onPointerMove = (e: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect()
       pointer.x = e.clientX - rect.left
       pointer.y = e.clientY - rect.top
       pointer.lastMove = performance.now()

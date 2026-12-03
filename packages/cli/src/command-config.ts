@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 
 import type { LinkResolverOptions } from '@contentbit/core'
+import type { CheckSettings, SiteSettings } from '@contentbit/project'
 
 import { linkResolverOptions, type LinkOptionValues } from './link-options.js'
 import { loadContentbitConfig } from './project-config.js'
@@ -13,14 +14,18 @@ interface ContentCommandDefaults extends LinkOptionValues {
   globs: string[]
   registry?: string
   noGenericBlocks?: boolean
+  genericBlocks?: boolean
   seoConfig?: string
   noSeo?: boolean
   routes?: Record<string, string>
+  prefixDefaultLocale?: boolean
   hostRoutes?: string[]
+  site?: SiteSettings
+  check?: CheckSettings
   source?: string
 }
 
-type ContentCommand = 'validate' | 'doctor' | 'studio' | 'links' | 'stats' | 'brief' | 'snapshot'
+type ContentCommand = 'validate' | 'studio' | 'check' | 'context' | 'adopt'
 
 export interface ContentCommandOptions extends LinkOptionValues {
   globs: string[]
@@ -35,8 +40,12 @@ export interface ResolvedContentCommandConfig {
   cwd?: string
   registry?: string
   includeGenericBlocks: boolean
+  /** Whether the project defines blocks: its config names a registry or sets genericBlocks: true. */
+  blocks: boolean
+  site?: SiteSettings
+  check?: CheckSettings
   resolveLinkOptions(): LinkResolverOptions
-  loadSeo(): Promise<LoadedSeoConfig>
+  loadSeo: () => Promise<LoadedSeoConfig>
 }
 
 /** Resolve invocation flags over Contentbit config or package-script defaults.
@@ -58,6 +67,7 @@ export async function resolveContentCommandConfig(
   const routes = {
     ...(defaults.routes ? { routes: defaults.routes } : {}),
     ...(defaults.hostRoutes ? { hostRoutes: defaults.hostRoutes } : {}),
+    ...(defaults.prefixDefaultLocale === false ? { prefixDefaultLocale: false } : {}),
   }
   // Flag paths were typed in the user's shell, so they resolve against the
   // invocation directory; config and script paths resolve against their file.
@@ -66,11 +76,15 @@ export async function resolveContentCommandConfig(
     seoConfig: resolvePath(startDir, input.seoConfig) ?? defaults.seoConfig,
     noSeo: input.noSeo ?? (input.seoConfig ? false : defaults.noSeo),
   }
+  const registry = resolvePath(startDir, input.registry) ?? defaults.registry
   return {
     globs: defaults.globs,
     cwd: defaults.cwd,
-    registry: resolvePath(startDir, input.registry) ?? defaults.registry,
+    registry,
     includeGenericBlocks: !(input.noGenericBlocks || defaults.noGenericBlocks),
+    blocks: registry !== undefined || defaults.genericBlocks === true,
+    site: defaults.site,
+    check: defaults.check,
     resolveLinkOptions: () => ({ ...linkResolverOptions(links), ...routes }),
     loadSeo: () => loadSeoConfig(seo),
   }
@@ -78,12 +92,10 @@ export async function resolveContentCommandConfig(
 
 const SCRIPT_CANDIDATES: Record<ContentCommand, string[]> = {
   validate: ['content:check', 'content:validate'],
-  doctor: ['content:doctor', 'content:check'],
   studio: ['studio', 'content:studio', 'content:check'],
-  links: ['content:links', 'content:check'],
-  stats: ['content:stats', 'content:check'],
-  brief: ['content:brief', 'content:check'],
-  snapshot: ['content:snapshot', 'content:check'],
+  check: [],
+  context: [],
+  adopt: [],
 }
 
 async function discoverContentCommandDefaults(
@@ -97,6 +109,7 @@ async function discoverContentCommandDefaults(
         cwd: loadedConfig.cwd,
         registry: resolvePath(loadedConfig.cwd, loadedConfig.config.registry),
         noGenericBlocks: loadedConfig.config.genericBlocks === false ? true : undefined,
+        genericBlocks: loadedConfig.config.genericBlocks,
         seoConfig:
           typeof loadedConfig.config.seo === 'string'
             ? resolvePath(loadedConfig.cwd, loadedConfig.config.seo)
@@ -109,12 +122,20 @@ async function discoverContentCommandDefaults(
         defaultLocale: loadedConfig.config.links?.defaultLocale,
         routes: resolveRouteDirs(loadedConfig.cwd, loadedConfig.config.links?.routes),
         hostRoutes: loadedConfig.config.links?.hostRoutes,
+        prefixDefaultLocale: loadedConfig.config.links?.prefixDefaultLocale,
+        site: loadedConfig.config.site && {
+          buildPath: resolvePath(loadedConfig.cwd, loadedConfig.config.site.build),
+          origin: loadedConfig.config.site.origin,
+          draftField: loadedConfig.config.site.draftField,
+          dateField: loadedConfig.config.site.dateField,
+        },
+        check: loadedConfig.check,
         source: loadedConfig.path,
       }
     : {}
 
   if (explicitGlobs.length > 0) return { ...configDefaults, cwd: undefined, globs: explicitGlobs }
-  if (loadedConfig) return { ...configDefaults, globs: loadedConfig.config.content }
+  if (loadedConfig) return { ...configDefaults, globs: loadedConfig.config.content ?? [] }
 
   const found = await findPackageScript(command, startDir)
   if (!found) return { globs: [] }

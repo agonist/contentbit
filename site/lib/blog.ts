@@ -68,5 +68,5 @@ export async function getAllPosts(): Promise<BlogPost[]> {
   const posts = await Promise.all(
     files.filter((f) => f.endsWith('.md')).map((f) => getPost(f.replace(/\.md$/, ''))),
   )
-  return posts.sort((a, b) => b.date.localeCompare(a.date))
+  return posts.toSorted((a, b) => b.date.localeCompare(a.date))
 }

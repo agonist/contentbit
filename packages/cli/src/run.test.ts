@@ -1,9 +1,9 @@
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 
 import { run, type Io } from './run'
+import { tempDir } from '../../../test/temp-dir.js'
 
 export function fakeIo(): Io & { out: string[]; err: string[] } {
   const out: string[] = []
@@ -21,12 +21,52 @@ test('no command prints usage and exits 2', async () => {
   const io = fakeIo()
   expect(await run([], io)).toBe(2)
   expect(io.err.join('\n')).toContain('Usage:')
-  expect(io.err.join('\n')).toContain('links         build or fix the internal link index')
+  expect(io.err.join('\n')).toContain('context       print what a built page or the site serves')
 })
 
+test('doctor exits 2 and names check, whatever flags it gets', async () => {
+  for (const argv of [['doctor'], ['doctor', 'content/**/*.md', '--json', '--strict-seo']]) {
+    const io = fakeIo()
+    expect(await run(argv, io)).toBe(2)
+    expect(io.out).toEqual([])
+    expect(io.err).toEqual([
+      'contentbit doctor is now contentbit check, and contentbit check --json replaces contentbit doctor --json.',
+    ])
+  }
+})
+
+test.each([
+  [
+    'links',
+    "contentbit links was removed in 2.0. contentbit context lists every page's links in and out.",
+  ],
+  [
+    'stats',
+    "contentbit stats was removed in 2.0. contentbit context gives each page's outline and words.",
+  ],
+  ['snapshot', 'contentbit snapshot was removed in 2.0. Use contentbit context --json.'],
+  [
+    'brief',
+    'contentbit brief was removed in 2.0. contentbit context <page> carries the brief as its contract.',
+  ],
+])(
+  '%s exits 2 and names what in context replaced it, whatever flags it gets',
+  async (name, message) => {
+    for (const argv of [[name], [name, 'content/**/*.md', '--json', '--fix']]) {
+      const io = fakeIo()
+      expect(await run(argv, io)).toBe(2)
+      expect(io.out).toEqual([])
+      expect(io.err).toEqual([message])
+    }
+  },
+)
+
 test('unknown command prints usage and exits 2', async () => {
-  const io = fakeIo()
-  expect(await run(['frobnicate'], io)).toBe(2)
+  for (const name of ['frobnicate', 'toString', 'constructor']) {
+    const io = fakeIo()
+    expect(await run([name], io)).toBe(2)
+    expect(io.err.join('\n')).not.toContain('function')
+  }
 })
 
 test('render on a missing file exits 1 with a clean error, no stack trace', async () => {
@@ -38,7 +78,7 @@ test('render on a missing file exits 1 with a clean error, no stack trace', asyn
 })
 
 test('validate with a bad --registry path exits 2 naming the missing module', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'cb-'))
+  const dir = await tempDir('cb-')
   await writeFile(join(dir, 'a.md'), ':::callout{type="tip"}\nWeigh your flour.\n:::\n', 'utf8')
   const io = fakeIo()
   expect(
@@ -60,6 +100,21 @@ test('help prints usage and exits 0', async () => {
   expect(command.err).toEqual([])
 })
 
+test('usage and --help describe every command alike', async () => {
+  const usage = fakeIo()
+  await run([], usage)
+  const help = fakeIo()
+  await run(['--help'], help)
+  const helpText = help.out.join('\n').replace(/\s+/g, ' ')
+  const commands = usage.err.join('\n').split('Commands:\n')[1].split('\n\n')[0].split('\n')
+  expect(commands.length).toBeGreaterThan(5)
+  for (const line of commands) {
+    const [, name, description] = line.match(/^ {2}(\S+) +(.+)$/) ?? []
+    const words = description.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    expect(helpText).toMatch(new RegExp(` ${name}(?: \\[[^\\]]+\\])* ${words}`))
+  }
+})
+
 test.each(['--version', '-V'])('%s prints the package version and exits 0', async (flag) => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
   const io = fakeIo()
@@ -68,23 +123,23 @@ test.each(['--version', '-V'])('%s prints the package version and exits 0', asyn
   expect(io.err).toEqual([])
 })
 
-test('an unrecognized flag exits 1 with a clean error', async () => {
+test('an unrecognized flag is a usage error, so it exits 2 with a clean error', async () => {
   const io = fakeIo()
-  expect(await run(['instructions', '--bogus-flag'], io)).toBe(1)
+  expect(await run(['instructions', '--bogus-flag'], io)).toBe(2)
   expect(io.err.join('\n')).toContain('contentbit instructions')
   expect(io.err.join('\n')).toContain("error Unknown option '--bogus-flag'")
 })
 
 test('subcommand help explains options without requiring the website', async () => {
   const io = fakeIo()
-  expect(await run(['doctor', '--help'], io)).toBe(0)
+  expect(await run(['check', '--help'], io)).toBe(0)
   const help = io.out.join('\n')
-  expect(help).toContain('--registry <module>')
-  expect(help).toContain('Load custom block definitions')
+  expect(help).toContain('--seo-config <module>')
+  expect(help).toContain('Load SEO contracts from this module')
   expect(help).toContain('--strict-seo')
-  expect(help).toContain('Treat required SEO findings as errors')
+  expect(help).toContain('Exit 1 when SEO warnings are present')
   expect(help).toContain('--watch')
-  expect(help).toContain('Re-run when a scanned content directory changes')
+  expect(help).toContain('Re-run when a content or build file changes')
 })
 
 test('enumerated options reject unknown values', async () => {

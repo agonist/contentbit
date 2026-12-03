@@ -3,19 +3,47 @@ title: CLI reference
 description: Commands, options, shared flags, and exit behavior for the contentbit CLI.
 ---
 
-Use `contentbit` for project setup, validation, content health reports,
-rendering, internal-link indexes, generated authoring docs, and LLM-agent
-integration.
+Use `contentbit` to set a project up, check a site's built pages and Markdown,
+give an agent a page's context, and validate and render typed Markdown blocks.
+The docs run the `contentbit` binary directly. If your shell does not find
+local package binaries, prefix the commands with `pnpm exec`, `npx`, `bunx`, or
+`yarn exec`.
+
+## Commands
+
+```text
+contentbit <command> [options]
+```
+
+| Command | Purpose |
+| --- | --- |
+| `init` | Set a project up for `check`, `context`, agents and CI. |
+| `adopt` | Inspect an existing Markdown library and propose read-only setup. |
+| `check` | Check the built pages and the Markdown content of a site. |
+| `context` | Print what a built page or the site serves, says, and links. |
+| `validate` | Check block syntax, block schemas, and frontmatter links. |
+| `studio` | Open the local read-only dashboard of the built pages and the Markdown. |
+| `render` | Render one file to plain Markdown. |
+| `instructions` | Print generated LLM or human authoring instructions. |
+| `docs` | Print generated human block docs. |
+| `agents` | Install or refresh coding-agent guidance. |
+
+When the reader of its output stops early, as in `contentbit init | head -4`,
+a command stops too. It prints nothing more and exits 141, as a Unix tool does.
+
+## Config and globs
 
 Put shared project settings in `contentbit.config.ts`:
 
 ```ts
-import { defineContentConfig } from '@contentbit/core'
+import type { ContentbitConfigInput } from 'contentbit'
 
-export default defineContentConfig({
+export default {
   content: 'content/**/*.md',
-  registry: './blocks/registry.ts',
-})
+  site: {
+    build: 'dist',
+  },
+} satisfies ContentbitConfigInput
 ```
 
 Commands discover the nearest config by walking upward, stopping at the nearest
@@ -27,52 +55,191 @@ globs so your shell does not expand them before contentbit receives them:
 contentbit validate "content/**/*.md" --registry ./blocks/registry.ts
 ```
 
-Without a config, `validate`, `doctor`, `studio`, and `links` retain backward
-compatibility by reading the matching script in the nearest `package.json`.
+Without a config, `validate` and `studio` retain backward compatibility by
+reading the matching script in the nearest `package.json`.
+`check` reads Markdown only from the config's `content`.
 
-## Commands
+Every path a command prints, in text and in JSON, is relative to the project
+root: the folder of the config, or of the `package.json` whose script it
+reads, or else the current directory. The text output gives a file outside the
+project root by its absolute path. Run from another folder, such as
+`content/`, a command first says where the project root is:
 
 ```text
-contentbit <command> [options]
+check: paths are relative to the project root, .., not to the current folder.
 ```
-
-| Command | Purpose |
-| --- | --- |
-| `init` | Scaffold contentbit into a project. |
-| `adopt` | Inspect an existing Markdown library and propose read-only setup. |
-| `validate` | Check block syntax, block schemas, and internal links. |
-| `brief` | Print an agent-ready SEO brief. |
-| `doctor` | Print a ranked content repair plan. |
-| `studio` | Open the local read-only content dashboard. |
-| `stats` | Print document stats as JSON. |
-| `render` | Render one file to plain Markdown. |
-| `instructions` | Print generated LLM or human authoring instructions. |
-| `docs` | Print generated human block docs. |
-| `agents` | Install or refresh coding-agent guidance. |
-| `links` | Build or fix the internal-link index. |
 
 ## init
 
-Scaffold packages, starter content, a block registry, renderer files, scripts,
-and agent instructions.
+Set a project up for `check` and `context`: the config, the scripts, the agent
+guidance and, with `--ci github`, the CI job.
 
 ```bash
-contentbit init [-t react|markdown|astro] [--md <library>] [-y] [--seo]
+contentbit init [-y] [--ci github] [--seo] [--claude] [--no-install] [--no-agents]
 ```
+
+`init` installs `contentbit` as a dev dependency, with the package manager of
+the lockfile it finds in the project or above it, up to the repository root.
+It writes `contentbit.config.ts` with what `check` needs:
+
+- `content`: the site's Markdown and MDX, wherever it lives. `init` leaves out
+  `node_modules`, build folders, dot folders, and repository files such as
+  `README.md`. Each top-level folder gets one glob, one level deeper under
+  `src/`, and a file at the root is named on its own. A site with no Markdown
+  gets no `content`, and `check` reads its built pages alone.
+- `site.build`: the folder the framework builds to, whether the build exists
+  yet or not. Astro writes `dist`, or `dist/client` with the Node or
+  Cloudflare adapter, a Next.js static export `out`, TanStack Start
+  `dist/client`, and Eleventy `_site`. Otherwise `init` takes the folder
+  that `check` detects. `check` fails while that folder is missing, so a CI
+  job fails on a site that writes no static HTML. On an Astro app with
+  `output: 'server'` and no prerendered page, a Next.js app without
+  `output: 'export'`, or a TanStack Start app without prerendering, `init`
+  says so and names the fix.
+- `links.routes`, with `defaultLocale` and `prefixDefaultLocale` when the
+  build serves a locale without a prefix, when a build exists: the routes
+  that [`adopt`](#adopt) proposes. With no build, the next steps say to build
+  the site and run `contentbit adopt`.
+
+The config imports only a type, so `check` loads it with nothing but
+`contentbit` installed. When the project's `package.json` sets
+`"type": "commonjs"`, as `npm init` writes it, the config is
+`contentbit.config.mts`, because Node reads a `.ts` file there as CommonJS.
+`init` adds the `content:check` and `content:context`
+scripts, and writes the `AGENTS.md` block and, when `.claude/` exists, the
+Claude Code skills and a `CLAUDE.md` that imports `AGENTS.md`.
+
+`init` never overwrites a file. Run again on a project that has a config, it
+prints the `site.build`, `links.routes` and `content` that config lacks, for
+you to add. It keeps an existing `content:check` script, and says so when the
+script does not run `contentbit check`. It keeps every other script too, and
+names each one that runs a [removed command](#removed-commands).
 
 Options:
 
 | Option | Meaning |
 | --- | --- |
-| `-t, --target <target>` | Force the target instead of detecting it. |
-| `--md <library>` | Choose the Markdown library wiring when supported. |
 | `-y, --yes` | Accept defaults. |
 | `--cwd <path>` | Run setup in another directory. |
 | `--no-install` | Write files without installing packages. |
+| `--no-agents` | Skip `AGENTS.md` and Claude Code skills. |
+| `--claude` | Create `.claude/`, install Claude Code skills, and import `AGENTS.md` from `CLAUDE.md`. |
+| `--seo` | Scaffold `contentbit.seo.config.ts`, or `contentbit.seo.config.mts` in a CommonJS project. |
+| `--ci github` | Write a GitHub Actions workflow that installs, builds the site with its `build` script and runs `content:check`. See [Run check in CI](/docs/guides/ci). |
+| `--blocks` | Also set up typed blocks. See below. |
+
+### Typed blocks
+
+`init --blocks` also sets up [typed blocks](/docs/guides/typed-blocks): it
+installs `@contentbit/core`, `@contentbit/blocks`, zod 4 when the project has no
+zod, the renderer for the target, and Studio, and writes `blocks/registry.ts`,
+the renderer's files and `contentbit-guide.md`, the block guide for agents.
+When the project's `package.json` sets `"type": "commonjs"`, as `npm init`
+writes it, `init` also writes `blocks/package.json`, which declares ES modules,
+so that Node can import the registry. When the project has no Markdown, it also
+adds two example documents and an example page. Block props are zod 4 schemas,
+so a project on zod 3 stops before anything is installed or written.
+
+| Option | Meaning |
+| --- | --- |
+| `-t, --target <target>` | `react`, `astro` or `markdown`, instead of the target detected from the dependencies. |
+| `--md <library>` | The Markdown library that renders prose: `react-markdown` or `none` for React, Astro's own processor (`@astrojs/markdown-satteri` from Astro 7, `@astrojs/markdown-remark` before it) or `none` for Astro. |
 | `--no-page` | Skip generated example route/page files. |
 | `--no-styled` | Skip styled component pack setup. |
-| `--no-agents` | Skip `AGENTS.md` and Claude Code skills. |
-| `--seo` | Scaffold `contentbit.seo.config.ts`. |
+
+These options need `--blocks`.
+
+## check
+
+Check a site's built pages and its Markdown content.
+
+```bash
+contentbit check [folder] [--origin <url>] [--strict] [--json] [--watch]
+```
+
+`check` reads the build folder you pass, `site.build` from the config, or the
+first folder with an `index.html` among the one the framework in
+`package.json` builds to, then `dist/client`, `dist`, `out`, `build`, `_site`,
+and `public`. A folder you pass or `site.build` names must exist and hold an
+HTML page, or `check` exits 2 and says how to build it. When the config lists
+`content`, `check` also runs the Markdown checks on those files, and checks
+their blocks when the config names a `registry` or sets `genericBlocks: true`.
+It needs a build folder, Markdown files, or both.
+
+With an SEO config, `check` holds each page to its page type. For a Markdown
+file with a built page, `requiredLinksTo`, `minOutgoingLinks`, and
+`minIncomingLinks` count content links between built pages, not links in the
+header, nav, aside, or footer landmarks or outside the page content, and
+report `CB_PAGE_LINK_REQUIRED`,
+`CB_PAGE_OUTGOING_LINKS_MIN`, and `CB_PAGE_INCOMING_LINKS_MIN`. Links are
+checked on the built pages only, so `check` reports no finding about
+frontmatter `linksTo`.
+
+Options:
+
+| Option | Meaning |
+| --- | --- |
+| `--origin <url>` | Use this site origin. Defaults to `site.origin`, then to the origin most canonical URLs use. |
+| `--strict` | Exit 1 when warnings are present. |
+| `--strict-seo` | Exit 1 when SEO contract warnings are present. |
+| `--json` | Print one `contentbit.site-check.v1` report. |
+| `--watch` | Rerun after a file changes in a scanned content folder or the build folder. Cannot be combined with `--json`. |
+| `--seo-config <module>` | Use a non-default SEO config file. |
+| `--no-seo` | Ignore SEO config even when one exists. |
+| Link resolver options | See [Shared link options](#shared-link-options). |
+
+Exit codes:
+
+- `0` when no errors are found.
+- `1` when errors are found.
+- `1` when warnings are found and `--strict` is passed.
+- `1` when SEO warnings are found and `--strict-seo` is passed.
+- `2` for command input problems: nothing to check, a build folder that is
+  missing or holds no HTML page, a URL in place of a folder, a registry module
+  that is missing or does not default-export an array of block definitions, an
+  unknown option, or an invalid option value.
+
+Every code that `check` can report is in [Finding codes](/docs/reference/finding-codes).
+Use [Check a site](/docs/guides/check) for workflow guidance.
+
+## context
+
+Print the context of one built page, or of the site without a target, for an
+agent to read.
+
+```bash
+contentbit context [target] [--build <folder>] [--origin <url>] [--seo-config <module>] [--no-seo] [--json]
+```
+
+The target is a page path or a URL on the site's origin, a Markdown file, or a
+page key or slug, tried in that order. A Markdown file is its path from the
+current folder, or its name or the end of its path when one file has it.
+`context` reads the build folder from `--build`, `site.build` from the config,
+or the first folder with an `index.html` among the one the framework in
+`package.json` builds to, then `dist/client`, `dist`, `out`, `build`, `_site`,
+and `public`. It reads Markdown from the config's `content` when there is
+some.
+
+Options:
+
+| Option | Meaning |
+| --- | --- |
+| `--build <folder>` | Read this build folder. |
+| `--origin <url>` | Use this site origin. Defaults to `site.origin`, then to the origin most canonical URLs use. |
+| `--seo-config <module>` | Use a non-default SEO config file. |
+| `--no-seo` | Ignore SEO config even when one exists. |
+| `--json` | Print one `contentbit.page-context.v1` or `contentbit.site-context.v1` object. |
+
+Exit codes:
+
+- `0` when the context prints.
+- `2` for command input problems: no build folder, a missing build folder, a
+  registry module that is missing or does not default-export an array of block
+  definitions, a target that matches no built page or several, or an invalid
+  `--origin`.
+
+Use [Give an agent a page's context](/docs/guides/context) for workflow
+guidance.
 
 ## validate
 
@@ -97,7 +264,8 @@ Exit codes:
 - `1` when errors are found.
 - `1` when warnings are found and `--strict-warnings` is passed.
 - `2` for command input problems such as missing or unmatched globs, or a
-  missing registry module.
+  registry module that is missing or does not default-export an array of
+  block definitions.
 
 ## adopt
 
@@ -106,117 +274,64 @@ proposals. This command is always read-only: it never creates, changes, or
 renames files.
 
 ```bash
-contentbit adopt [globs...] [--dry-run] [--json]
+contentbit adopt [globs...] [--build <folder>] [--json]
 ```
 
-Without a glob, it scans `content/**/*.{md,mdx}`. The report counts common
-frontmatter fields, infers a locale-aware link strategy when appropriate,
-shows stable-key locale coverage, and includes a proposed `contentbit.config.ts`.
+Without a glob, it scans the `content` of a contentbit config, or the
+Markdown that [`init`](#init) would find. The report counts common frontmatter
+fields, lists the Markdown findings, infers a
+locale-aware link strategy when appropriate, shows stable-key locale coverage,
+and includes a proposed `contentbit.config.ts`. When the site has a build
+folder, it also proposes the `links.routes` that attach the most Markdown files
+to built pages, with how many files each route attaches.
 Projects with observed page `type` values also receive a baseline SEO contract
 inferred from consistently present frontmatter and sections. Review that
 baseline before enforcing it. See [Adopt an existing content library](/docs/guides/adoption).
 
 | Option | Meaning |
 | --- | --- |
+| `--build <folder>` | Read this build folder instead of `site.build` or a detected one. |
 | `--registry <module>` | Load custom block definitions while scanning. |
 | `--no-generic-blocks` | Do not load the generic block pack first. |
-| `--dry-run` | Explicitly confirm the report-only workflow; adoption is always read-only. |
-| `--json` | Print stable machine-readable JSON. |
-
-## brief
-
-Print a page brief from `contentbit.seo.config.ts`, existing content, or both.
-
-```bash
-contentbit brief <key-or-slug> [globs...] [--json]
-```
-
-Options:
-
-| Option | Meaning |
-| --- | --- |
-| `--registry <module>` | Load custom blocks before checking required blocks. |
-| `--no-generic-blocks` | Do not load the generic block pack first. |
-| `--seo-config <module>` | Use a non-default SEO config file. |
-| `--json` | Print machine-readable JSON. |
-| Link resolver options | See [Shared link options](#shared-link-options). |
-
-Targets resolve by page `key` first, then by `slug`, then by internal page id.
-Use [SEO briefs and contracts](/docs/guides/seo-briefs) for config details and
-[Programmatic SEO workflows](/docs/guides/programmatic-seo) for the full
-writing loop.
-
-## doctor
-
-Print a ranked repair plan across validation, internal links, document stats,
-image alt text, and optional SEO contracts.
-
-```bash
-contentbit doctor [globs...] [--watch] [--registry <module.ts>] [--json]
-```
-
-Options:
-
-| Option | Meaning |
-| --- | --- |
-| `--registry <module>` | Load custom block definitions. |
-| `--no-generic-blocks` | Do not load the generic block pack first. |
-| `--strict-warnings` | Exit 1 when warnings are present. |
-| `--strict-seo` | Treat required SEO contract findings as build failures. |
-| `--watch` | Rerun when a scanned content directory changes. |
-| `--json` | Print stable JSON for agents and CI. |
-| `--min-section-words <n>` | Change the thin-section threshold. |
-| `--seo-config <module>` | Use a non-default SEO config file. |
-| `--no-seo` | Ignore SEO config even when one exists. |
-| Link resolver options | See [Shared link options](#shared-link-options). |
-
-Use [Content doctor](/docs/guides/doctor) for workflow guidance.
+| `--json` | Print one `contentbit.adoption.v2` report, with paths relative to the project root. |
 
 ## studio
 
-Open the local read-only dashboard for previews, diagnostics, links, backlinks,
-keywords, and stats.
+Open the local read-only dashboard of the site as `check` and `context` read
+it: the built pages, each page's context, the template findings, and the
+Markdown documents with their previews and findings.
 
 ```bash
-contentbit studio [globs...] [--registry <module.ts>] [--no-open]
+contentbit studio [globs...] [--build <folder>] [--origin <url>] [--registry <module.ts>] [--no-open]
 ```
+
+Studio is a separate package, `@contentbit/studio`. `init --blocks` installs
+it. Otherwise, add it as a dev dependency, at the same version as
+`contentbit`. Without it, or with another version, `contentbit studio` exits 2
+and prints the command that installs its own version with the project's
+package manager.
 
 Options:
 
 | Option | Meaning |
 | --- | --- |
+| `--build <folder>` | Read this build folder instead of `site.build` or a detected one. |
+| `--origin <url>` | Site origin; defaults to `site.origin` or the pages' canonicals. |
 | `--registry <module>` | Load custom blocks and preview components. |
 | `--port <n>` | Listen on this port; `0` picks any free port. |
 | `--host <host>` | Bind to a custom host. A non-loopback host such as `0.0.0.0` makes Studio reachable from your network, and the CLI warns. |
 | `--no-open` | Start the server without opening a browser. |
 | `--no-generic-blocks` | Do not load generic blocks or preview components. |
-| `--min-section-words <n>` | Change the thin-section threshold. |
 | `--seo-config <module>` | Use a non-default SEO config file. |
 | `--no-seo` | Ignore SEO config even when one exists. |
 | Link resolver options | See [Shared link options](#shared-link-options). |
 
-Use [Content Studio](/docs/guides/studio) for workflow guidance. When an SEO
+Studio starts on a build with no Markdown, and on Markdown with no build. It
+reads the site once before it starts, so it stops where `check` would, with
+the same message, and exits 2 when it finds neither. Use
+[Content Studio](/docs/guides/studio) for workflow guidance. When an SEO
 config is loaded, document pages also include a read-only Brief view with
 copy/download actions for Markdown and JSON.
-
-## stats
-
-Print raw document stats as JSON.
-
-```bash
-contentbit stats <globs...> [--registry <module.ts>]
-```
-
-Options:
-
-| Option | Meaning |
-| --- | --- |
-| `--registry <module>` | Include validation summaries from this registry. |
-| `--no-generic-blocks` | Do not load the generic block pack first. |
-| `--no-validate` | Analyze Markdown only, without loading a registry. |
-
-One matched file prints one JSON object. Multiple files print an array. No
-matched files is a command input error.
 
 ## render
 
@@ -284,7 +399,7 @@ Options:
 
 | Option | Meaning |
 | --- | --- |
-| `--claude` | Install Claude Code skills even when `.claude/` is absent. |
+| `--claude` | Install Claude Code skills and import `AGENTS.md` from `CLAUDE.md`, even when `.claude/` is absent. |
 | `--check` | Show what would be created, refreshed, or skipped without writing files. |
 | `--dry-run` | Alias for `--check`. |
 | `--no-agents-md` | Skip `AGENTS.md` updates. |
@@ -292,25 +407,9 @@ Options:
 
 `AGENTS.md` is updated between `<!-- contentbit:start -->` and
 `<!-- contentbit:end -->` markers. Content outside those markers is left alone.
-
-## links
-
-Build `.contentbit/link-index.json` from frontmatter slugs, aliases, and
-`linksTo` values.
-
-```bash
-contentbit links [globs...] [--fix] [--out <file>]
-```
-
-Options:
-
-| Option | Meaning |
-| --- | --- |
-| `--fix` | Rewrite stale alias references inside `linksTo`. |
-| `--out <file>` | Write the index somewhere other than `.contentbit/link-index.json`. |
-| Link resolver options | See [Shared link options](#shared-link-options). |
-
-`--fix` is narrow. It only rewrites `linksTo` values that point at known aliases.
+The guidance names the project's `content:check`, `content:context` and
+`build` scripts, run with the package manager of its lockfile. `--check`
+reports guidance that a rerun would change as stale.
 
 ## Shared registry options
 
@@ -326,8 +425,8 @@ block set, including generic names such as `callout` or `comparison`.
 
 ## Shared link options
 
-`validate`, `brief`, `doctor`, `studio`, and `links` accept the same internal
-link resolver options:
+`validate` accepts these internal link resolver options, and `check` and
+`studio` all but `--link-resolve`:
 
 | Option | Meaning |
 | --- | --- |
@@ -346,4 +445,11 @@ Resolver modes:
 | `same-locale-key` | Translations share stable keys and have localized slugs. |
 | `prefer-same-locale-key-fallback-slug` | Prefer keys, but allow same-locale slug links. |
 
-See [Internal linking](/docs/guides/internal-linking) for examples.
+See [Link resolver fields](/docs/reference/configuration#link-resolver-fields)
+for the config fields that set them for every command.
+
+## Removed commands
+
+2.0 removed `doctor`, which `check` replaces, and `links`, `stats`, `snapshot`,
+and `brief`, which `context` replaces. Each exits 2 and names its replacement.
+[Upgrade from 1.x](/docs/guides/upgrade) maps their options.

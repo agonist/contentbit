@@ -1,11 +1,10 @@
 {
   "pages": [
+    "---Start---",
     "index",
-    "guides",
-    "concepts",
-    "reference",
-    "compatibility",
-    "maintainers",
+    "...guides",
+    "---Reference---",
+    "...reference",
     "changelog"
   ]
 }

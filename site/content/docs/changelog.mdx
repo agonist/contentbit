@@ -8,19 +8,50 @@ description: What shipped in each release.
 
 Terse by design - each release links its announcement post when there is one.
 
-## Next
+## 2.0.0
 
-- **First-run proof.** Standalone Astro and TanStack starters track the current
-  contentbit package version and exercise validate, links, doctor, build, and
-  smoke gates. Their first-run docs also include Studio as the human inspection
-  step.
+- **Check the built pages.** `contentbit check` replaces `contentbit doctor`.
+  It reads the built pages and their Markdown, and points each finding at a
+  Markdown line, a template element or a page. `check.severity` and
+  `check.ignore` tune the findings. See [Check a site](/docs/guides/check).
+- **Page context for agents.** `contentbit context` prints what a built page
+  serves, says, and links, or the whole site, and replaces `links`, `stats`,
+  `snapshot`, and `brief`. The agent guidance teaches the loop of check,
+  context, fix and rebuild. See
+  [Give an agent a page's context](/docs/guides/context).
+- **Set up from the build.** `init` and `adopt` propose the page routes that
+  attach Markdown files to built pages, and `init --ci github` writes a
+  workflow that runs `check`. See [Run check in CI](/docs/guides/ci).
+- **Typed blocks are opt-in.** `init` installs only `contentbit`, and
+  `init --blocks` adds the block registry, a renderer and Studio.
+- **Studio on the built pages.** Studio shows each built page's context.
+- **Breaking changes.** [Upgrade from 1.x](/docs/guides/upgrade) lists every
+  breaking change.
+
+## 1.0.0
+
+- **A compatibility promise.** The public interfaces of 1.x are documented and
+  kept stable within the major version. Upgrade all contentbit packages
+  together.
+- **Page routes.** `links.routes` maps each content directory to the URL
+  pattern a site serves it at, and `links.hostRoutes` lists the pages the host
+  app serves outside content, so internal URLs are checked against real routes.
+- **Matching installs.** `contentbit init` installs the packages that match the
+  running CLI, `@contentbit/core` uses the project's zod, and Studio pins its
+  TanStack dependencies to the tested versions.
+- **Adoption without a config.** `contentbit adopt` discovers page facts with
+  their provenance, and groups families and locales conservatively.
+- **Fewer false findings.** Windows line endings, byte order marks, code
+  fences, heading anchors, links to the site root, and YAML frontmatter edge
+  cases are read the way editors and renderers read them.
+- **Safer Studio.** Studio serves only its own files, not the project's.
 
 ## 0.7.0
 
 - **Shared project configuration.** Commands discover the nearest
   `contentbit.config.*`, so content globs, custom blocks, link resolution, and
-  SEO contracts live in one place instead of package-script flags. See
-  [Configure a Contentbit project](/docs/guides/project-config).
+  SEO contracts live in one place instead of package-script flags. See the
+  [configuration reference](/docs/reference/configuration).
 - **Existing-project adoption.** `contentbit adopt` scans a Markdown library and
   prints a read-only integrity report plus reviewable configuration proposals.
   See [Adopt an existing content library](/docs/guides/adoption).
@@ -46,11 +77,11 @@ Terse by design - each release links its announcement post when there is one.
 
 - **SEO contracts.** `contentbit.seo.config.ts` can define reusable page types,
   planned pages, required sections, required blocks, link requirements, and
-  strict SEO checks. See
-  [Programmatic SEO workflows](/docs/guides/programmatic-seo).
+  strict SEO checks. See [SEO contracts](/docs/guides/seo-contracts).
 - **SEO briefs.** New `contentbit brief` command prints an agent-ready writing
-  contract for existing or planned pages, in Markdown or JSON. See
-  [SEO briefs and contracts](/docs/guides/seo-briefs).
+  contract for existing or planned pages, in Markdown or JSON.
+  `contentbit context <page>` replaced it in 2.0. See
+  [Give an agent a page's context](/docs/guides/context).
 - **SEO-aware Doctor and Studio.** Doctor folds SEO findings into the repair
   plan, and Studio shows SEO counts plus per-document Brief views.
 
@@ -75,7 +106,7 @@ Terse by design - each release links its announcement post when there is one.
 - **Content doctor.** New `contentbit doctor` command reads matched content once
   and prints a ranked repair plan across block validation, internal-link
   diagnostics, thin sections, block-less long documents, and missing image alt
-  text. Use `--json` for agents and CI. See [Content doctor](/docs/guides/doctor).
+  text. Use `--json` for agents and CI. See [Check a site](/docs/guides/check), which replaced it in 2.0.
 
 ## 0.3.0
 
@@ -85,8 +116,9 @@ Terse by design - each release links its announcement post when there is one.
   `.contentbit/link-index.json` from frontmatter `slug`, `linksTo`, `aliases`,
   and `keywords`, derives backlinks, validates broken slug references, and
   heals alias references with `--fix`. `contentbit validate` runs link checks
-  automatically when matched files declare slugs. See
-  [Internal linking](/docs/guides/internal-linking).
+  automatically when matched files declare slugs. `contentbit context`
+  replaced the command in 2.0. See
+  [Upgrade from 1.x](/docs/guides/upgrade).
 - **LLM link context.** `contentbit agents` teaches generated skills and
   `AGENTS.md` blocks to load the link index, choose existing slugs, and validate
   the full graph when authoring linked content.
@@ -105,7 +137,8 @@ release. [Read the announcement →](/blog/contentbit-0-2-0)
 - **Document stats.** `analyzeDocument` in `@contentbit/core` and a
   `contentbit stats` command: heading outlines with per-section word counts,
   block usage, link domains, and a validation summary, as JSON. Accepts
-  multiple files and globs. See [Document stats & auditing](/docs/guides/stats).
+  multiple files and globs. `contentbit context` replaced the command in
+  2.0. See [Give an agent a page's context](/docs/guides/context).
 - **`@contentbit/astro`.** Renderer-only Astro integration: render validated
   documents with `.astro` components, per-block overrides included. See
   [Astro](/docs/guides/astro).
