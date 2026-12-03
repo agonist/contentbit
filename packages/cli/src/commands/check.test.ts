@@ -1177,7 +1177,7 @@ test('an unknown finding code or field in the check settings is a config error t
   const code = await check(root)
   expect(code.code).toBe(2)
   expect(code.err).toMatch(
-    /^Contentbit config "check.severity" names CB_PAGE_TITLE_MISING, which is not a finding code: .*contentbit\.config\.mjs\. Did you mean CB_PAGE_TITLE_MISSING\?$/,
+    /^Contentbit config "check.severity" names CB_PAGE_TITLE_MISING, which check does not report: .*contentbit\.config\.mjs\. Did you mean CB_PAGE_TITLE_MISSING\?$/,
   )
 
   await writeFile(
@@ -1187,6 +1187,22 @@ test('an unknown finding code or field in the check settings is a config error t
   const field = await check(root)
   expect(field.code).toBe(2)
   expect(field.err).toMatch(/"check.ignore\[0\]" has no field "page": .*\. Did you mean "pages"\?$/)
+})
+
+test('a frontmatter link code, which validate reports and check does not, is a config error in the check settings', async () => {
+  const root = await project({
+    'contentbit.config.mjs': withCheckSettings(
+      "{ ignore: [{ code: ['CB_LINK_PAGE_MISSING', 'CB_LINK_ORPHAN'], files: 'content/bread.md' }] }",
+    ),
+    'content/bread.md': '---\nslug: bread\ntitle: Bread\n---\n\n# Bread\n',
+    'dist/index.html': page('https://example.com/'),
+  })
+
+  const result = await check(root)
+  expect(result.code).toBe(2)
+  expect(result.err).toMatch(
+    /^Contentbit config "check.ignore\[0\].code" names CB_LINK_ORPHAN, which check does not report: /,
+  )
 })
 
 test('--watch cannot be combined with --json', async () => {
