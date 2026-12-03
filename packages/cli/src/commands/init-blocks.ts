@@ -114,7 +114,7 @@ and out, as the built pages render them.
 :::
 `
 
-const GUIDE_PATH = 'contentbit-guide.md'
+export const GUIDE_PATH = 'contentbit-guide.md'
 
 /** blocks/package.json in a package that declares CommonJS, so that Node reads the registry and
  * every module it imports from blocks/ as an ES module, as bundlers already do. */
