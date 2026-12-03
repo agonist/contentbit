@@ -394,14 +394,17 @@ function evaluatePage(page: SeoPage, config: SeoConfig): SeoFinding[] {
 
   for (const field of contract.requiredFrontmatter ?? []) {
     if (isBlank(getPath(page.frontmatter, field))) {
-      findings.push(
-        finding(
+      findings.push({
+        ...finding(
           page,
           'warning',
           'CB_SEO_FRONTMATTER_MISSING',
           `required frontmatter "${field}" is missing`,
         ),
-      )
+        line: 1,
+        column: 1,
+        hint: `Add ${field} to the frontmatter, with a value that is not empty.`,
+      })
     }
   }
 

@@ -578,6 +578,46 @@ test('a page with no type is reported at the top of its file, with where a type 
   ])
 })
 
+test('missing required frontmatter is reported at the top of its file, with the field to add', () => {
+  const evaluation = evaluateSeoProject({
+    config: defineSeoConfig({
+      pageTypes: { guide: { requiredFrontmatter: ['author', 'keywords.primary'] } },
+    }),
+    files: [
+      {
+        path: 'content/proofing.md',
+        frontmatter: { slug: 'proofing', type: 'guide' },
+        stats: analyzeDocument('# Proofing\n'),
+      },
+    ],
+  })
+
+  expect(evaluation.findings).toEqual([
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_FRONTMATTER_MISSING',
+      file: 'content/proofing.md',
+      line: 1,
+      column: 1,
+      message: 'required frontmatter "author" is missing',
+      hint: 'Add author to the frontmatter, with a value that is not empty.',
+      pageId: 'proofing',
+    },
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_FRONTMATTER_MISSING',
+      file: 'content/proofing.md',
+      line: 1,
+      column: 1,
+      message: 'required frontmatter "keywords.primary" is missing',
+      hint: 'Add keywords.primary to the frontmatter, with a value that is not empty.',
+      pageId: 'proofing',
+    },
+  ])
+})
+
 test('blank required frontmatter counts as missing, as in page facts', () => {
   const evaluation = evaluateSeoProject({
     config: {
