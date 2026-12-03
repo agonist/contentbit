@@ -1,5 +1,0 @@
----
-'contentbit': patch
----
-
-`check`, `context` and Studio leave a docs theme's table of contents, breadcrumbs, edit link, last-updated date and pagination out of a built page's content, so they no longer add to its words, its outline or its content links, and count a callout as content. On a Docusaurus or Fumadocs page, where the table of contents sits in `main` beside the page's `article`, the page content is that `article` when it holds the `h1`. A `footer` is layout as the footer of the page, of `main` or of that `article`, where Starlight and Docusaurus put the edit link and pagination; a testimonial's attribution in a `blockquote` and a card's footer stay content. An `aside` is layout when at least half of its words are link text, as in a sidebar or a table of contents, and content otherwise: the text and links of a callout, such as Starlight's asides and the callout block of the starters, now count. A link outside the page content, such as a skip link or the breadcrumbs that Nextra renders around `main`, is a layout link, so it no longer counts toward a link contract or makes a page linked.

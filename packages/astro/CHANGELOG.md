@@ -1,5 +1,21 @@
 # @contentbit/astro
 
+## 2.0.0
+
+### Major Changes
+
+- e94065e: This package has no changes of its own. Contentbit packages share one version, so move it to 2.0 with the other Contentbit packages.
+
+### Patch Changes
+
+- Updated dependencies [e94065e]
+- Updated dependencies [3140615]
+- Updated dependencies [83b896b]
+- Updated dependencies [dd26836]
+- Updated dependencies [91acc63]
+- Updated dependencies [f49c869]
+  - @contentbit/core@2.0.0
+
 ## 2.0.0-next.2
 
 ### Patch Changes

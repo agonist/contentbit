@@ -1,5 +1,32 @@
 # @contentbit/studio
 
+## 2.0.0
+
+### Major Changes
+
+- e94065e: Studio shows the site the way `check` and `context` see it. It opens on the built pages: the build, the origin, the counts that `check` gives, and every page with its source file, words, links in by placement and findings. A page opens its page context, template findings have their own view, and a panel shows the check settings and the number of findings they ignore. A document lists the built-page findings that `check` puts at its lines. `contentbit studio` takes `--build` and `--origin`, starts on a build with no Markdown, and stops where `check` would, with the same message. Without `@contentbit/studio` installed, it exits 2 and prints the install command.
+
+  Breaking changes:
+
+  - The Markdown dashboard moves to `/documents`. It has no link graph, and a document lists no frontmatter links or backlinks, since its built page lists the links in and out.
+  - `contentbit studio` has no `--link-resolve` or `--min-section-words`.
+  - `startStudio`, `scanProject` and `scanDocument` take `loadSeo`, a function that reads the SEO config, in place of `seoConfig` and `seoConfigPath`, and take no `minSectionWords`. `scanGraph` and the `StudioGraph` type are removed. A `StudioProject` has no `linkGraph`, and a `StudioDocument` has no `linksTo` or `linkedFrom`.
+
+### Patch Changes
+
+- 2935353: Studio gives every path from the project root, as the CLI does. Its SEO brief, in the JSON view, Copy JSON and Download JSON, named the page and its related pages by their absolute paths, such as `/home/me/site/content/fr/pain.md`; they are now `content/fr/pain.md`, ready to paste to an agent. Every response of Studio's API does the same for its files, findings, build folder and page sources, and a document's address in Studio is `/document?path=content/fr/pain.md`. A path outside the project root, such as a build folder passed with `--build ../other/dist`, stays absolute.
+- 5df9e49: Studio pins `@tanstack/react-start` 1.168.60, `@tanstack/react-router` 1.170.41 and `@tanstack/router-plugin` 1.168.42. That TanStack Start release fixes GHSA-qx66-fv34-fjm8, an unauthenticated reflected XSS in TanStack Start server-function responses. With 1.168.27, a fresh install of Studio ended with 6 critical findings from `npm audit`, all from that advisory. It now reports none.
+- Updated dependencies [e94065e]
+- Updated dependencies [3140615]
+- Updated dependencies [e94065e]
+- Updated dependencies [83b896b]
+- Updated dependencies [dd26836]
+- Updated dependencies [91acc63]
+- Updated dependencies [f49c869]
+  - @contentbit/core@2.0.0
+  - @contentbit/react@2.0.0
+  - @contentbit/blocks@2.0.0
+
 ## 2.0.0-next.2
 
 ### Patch Changes
