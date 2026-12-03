@@ -136,6 +136,7 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
     now: new Date(),
   }
   const scan = scanContentProject(project.sources, project.registry, {
+    root,
     linkOptions: { resolve: linkResolve },
     isUnpublished: ({ frontmatter }) => isUnpublished(frontmatter, publishing),
   })

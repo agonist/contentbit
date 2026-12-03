@@ -130,28 +130,50 @@ test("--json prints one site check with every built page's path and file and its
   expect(result.content).toBeUndefined()
 })
 
-test('check --json and context --json print every path in the project or its build relative to the project root', async () => {
+test('check, context, adopt and validate print every path in the project or its build relative to the project root, in messages too', async () => {
   const root = await project({
     'contentbit.config.mjs': `export default { content: 'content/*.md', seo: './seo.mjs' }`,
     'seo.mjs': `export default { pageTypes: { post: { requiredSections: ['Summary'] } }, pageDefaults: [{ pathPrefix: 'content/', type: 'post' }] }`,
     'content/bread.md': '---\ntitle: Bread\n---\n\n# Bread\n\nFlour and water.\n',
+    'content/buns.md':
+      '---\ntitle: Buns\nslug: buns\nkey: rolls\n---\n\n# Buns\n\nFlour and milk.\n',
+    'content/rolls.md': '---\ntitle: Bread\nslug: rolls\nkey: rolls\n---\n\n# Rolls\n\nFlour.\n',
   })
   const elsewhere = await project({ 'dist/index.html': page('https://example.com/') })
   const build = join(elsewhere, 'dist')
 
   const checked = (await check(root, [build, '--json'])).out
   const site = (await cli(root, ['context', '--build', build, '--json'])).out
+  const markdown = (await check(root, ['--json'])).out
+  const report = (await check(root)).out
+  const adopted = (await cli(root, ['adopt', '--json'])).out
+  const validated = (await cli(root, ['validate'])).err
 
   expect(JSON.parse(checked).input).toEqual({ kind: 'folder', path: relative(root, build) })
-  expect(JSON.parse(checked).content.findings).toContainEqual(
+  expect(JSON.parse(checked).content.findings).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        code: 'CB_SEO_SECTION_MISSING',
+        file: 'content/bread.md',
+        pageId: 'content/bread.md',
+      }),
+      expect.objectContaining({
+        code: 'CB_SEO_PAGE_ID_DUPLICATE',
+        file: 'content/rolls.md',
+        message: 'SEO page id "rolls" is also used by content/buns.md',
+      }),
+    ]),
+  )
+  expect(JSON.parse(markdown).content.findings).toContainEqual(
     expect.objectContaining({
-      code: 'CB_SEO_SECTION_MISSING',
-      file: 'content/bread.md',
-      pageId: 'content/bread.md',
+      code: 'CB_TITLE_DUPLICATE',
+      file: 'content/rolls.md',
+      message: 'title "Bread" also appears in content/bread.md',
     }),
   )
+  expect(validated).toContain('key "rolls" also used by content/buns.md')
   expect(JSON.parse(site).build).toBe(relative(root, build))
-  for (const out of [checked, site]) {
+  for (const out of [checked, site, markdown, report, adopted, validated]) {
     expect(out).not.toContain(root)
     expect(out).not.toContain(elsewhere)
   }

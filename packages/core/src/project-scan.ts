@@ -65,6 +65,8 @@ export interface ScanContentProjectOptions {
   includeIntegrityFindings?: boolean
   seoConfig?: unknown
   seoConfigPath?: string
+  /** The project root: a finding names another file by its path from here. */
+  root?: string
   /** Unpublished documents, such as drafts, are read for their facts and outline and never
    * checked: they get no finding, and the checks across documents leave them out. */
   isUnpublished?: (file: { path: string; frontmatter: Record<string, unknown> }) => boolean
@@ -115,7 +117,7 @@ export function scanContentProject(
   let linkGraph: ContentProjectLinkGraph | undefined
   let linkDiagnostics: LinkDiagnostic[] | undefined
   if (hasLinkFrontmatter(linkInputs, options.linkOptions?.slugField)) {
-    const links = analyzeLinks(linkInputs, options.linkOptions)
+    const links = analyzeLinks(linkInputs, { ...options.linkOptions, root: options.root })
     linkIndex = links.index
     linkDiagnostics = links.diagnostics
     for (const { file, diagnostic } of linkDiagnostics) {
@@ -129,7 +131,10 @@ export function scanContentProject(
   }
 
   if (includeIntegrityFindings) {
-    for (const integrity of scanContentIntegrity(published, options.linkOptions)) {
+    for (const integrity of scanContentIntegrity(published, {
+      ...options.linkOptions,
+      root: options.root,
+    })) {
       const finding: ContentProjectFinding = { source: 'integrity', ...integrity }
       findings.push(finding)
       const scanned = scannedByPath.get(finding.file)
@@ -147,6 +152,7 @@ export function scanContentProject(
           stats: file.stats,
         })),
         linkOptions: options.linkOptions,
+        root: options.root,
       })
     : undefined
   if (seo) {

@@ -8,6 +8,7 @@ import {
   readContentPageFacts,
   type ContentPageKeywords,
 } from './page-facts.js'
+import { projectRelativePath } from './project-path.js'
 
 export const SEO_BRIEF_SCHEMA_VERSION = 'contentbit.seo.brief.v2'
 export const SEO_RESULT_SCHEMA_VERSION = 'contentbit.seo.v1'
@@ -155,6 +156,8 @@ export interface EvaluateSeoProjectInput {
   files: SeoProjectFile[]
   linkOptions?: LinkResolverOptions
   configPath?: string
+  /** The project root: a message names another file by its path from here. */
+  root?: string
 }
 
 export type ParseSeoConfigResult =
@@ -195,7 +198,7 @@ export function evaluateSeoProject(input: EvaluateSeoProjectInput): SeoProjectEv
   }
 
   const pages = normalizeSeoPages(parsed.config, input.files, input.linkOptions)
-  const findings = duplicatePageIdFindings(pages)
+  const findings = duplicatePageIdFindings(pages, input.root)
   for (const page of pages) {
     if (page.source === 'planned') continue
     findings.push(...evaluatePage(page, parsed.config))
@@ -346,13 +349,13 @@ function normalizeSeoPages(
   return [...existing, ...unclaimed].toSorted((a, b) => a.id.localeCompare(b.id))
 }
 
-function duplicatePageIdFindings(pages: SeoPage[]): SeoFinding[] {
+function duplicatePageIdFindings(pages: SeoPage[], root: string | undefined): SeoFinding[] {
   const firstPath = new Map<string, string>()
   const findings: SeoFinding[] = []
   for (const page of pages) {
     const prior = firstPath.get(page.id)
     if (prior === undefined) {
-      firstPath.set(page.id, page.path ?? page.id)
+      firstPath.set(page.id, page.path ? projectRelativePath(page.path, root) : page.id)
       continue
     }
     findings.push(
