@@ -168,9 +168,11 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
   }
 
   const markdown = await findMarkdown(cwd)
-  // The configs are written with import and export. Node reads a .ts file as CommonJS in a
-  // package that declares it, which is what npm init writes, so there they are .mts files.
-  const extension = pkg.type === 'commonjs' ? 'mts' : 'ts'
+  // The configs and the modules in blocks/ are written with import and export. Node reads a .ts
+  // file as CommonJS in a package that declares it, which is what npm init writes, so there the
+  // configs are .mts files and blocks/ gets a package.json that declares ES modules.
+  const commonjs = pkg.type === 'commonjs'
+  const extension = commonjs ? 'mts' : 'ts'
   const seoConfigName = `contentbit.seo.config.${extension}`
   const existing = await existingConfig(cwd, io)
   const configured = existing?.config.content
@@ -219,6 +221,7 @@ export async function initCommand(input: InitCommandInput, io: Io): Promise<numb
           cwd,
           deps,
           examples,
+          commonjs,
           noPage: Boolean(input.noPage),
           noStyled: Boolean(input.noStyled),
           noInstall: Boolean(input.noInstall),

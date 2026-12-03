@@ -274,6 +274,7 @@ test('the scaffolded content validates against the scaffolded registry', async (
   expect(out).toMatch(/Warnings\s+0/)
   // With modules resolvable, the generated guide covers the custom block too.
   await expect(readFile(join(dir, 'contentbit-guide.md'), 'utf8')).resolves.toContain(':::quote')
+  expect(existsSync(join(dir, 'blocks/package.json'))).toBe(false)
 })
 
 test('init installs the agent integration by default', async () => {
@@ -539,3 +540,21 @@ test('a config written with export in a CommonJS package says to rename it', asy
   expect(result.status).toBe(2)
   expect(result.stderr).toContain('Rename it to contentbit.config.mts')
 })
+
+test.each(['markdown', 'react', 'astro'] as const)(
+  'init --blocks --target %s writes a registry that check and validate load in a package that declares CommonJS',
+  async (target) => {
+    const dir = await project({ name: 'x', type: 'commonjs' })
+    await linkModules(dir)
+    const args = ['init', '--blocks', '--target', target, '-y', '--no-install', '--no-agents']
+    expect(await run([...args, '--cwd', dir], fakeIo())).toBe(0)
+
+    for (const command of ['validate', 'check']) {
+      const result = spawnSync(process.execPath, [CLI, command], { cwd: dir, encoding: 'utf8' })
+      expect(result.stderr).not.toContain('"type": "commonjs"')
+      expect(result.status).toBe(0)
+      expect(result.stdout).toMatch(/Errors\s+0/)
+    }
+    await expect(readFile(join(dir, 'contentbit-guide.md'), 'utf8')).resolves.toContain(':::quote')
+  },
+)

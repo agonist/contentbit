@@ -172,6 +172,8 @@ async function starter(name) {
   await studio(dir, name === 'tanstack' ? ['--built', '--styled', '--quote'] : ['--built'])
 }
 
+// A Next app in a package that declares CommonJS, as npm init writes it, so init has to write
+// configs and blocks that Node imports as ES modules there.
 async function nextProject() {
   const dir = join(temp, 'next')
   await mkdir(join(dir, 'src/app'), { recursive: true })
@@ -194,7 +196,7 @@ async function nextProject() {
   await writeJson(join(dir, 'package.json'), {
     name: 'contentbit-packed-next',
     private: true,
-    type: 'module',
+    type: 'commonjs',
     dependencies,
     devDependencies: {
       typescript: await version('site', 'typescript'),
