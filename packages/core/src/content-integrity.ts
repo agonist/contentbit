@@ -2,11 +2,17 @@ import type { DocumentStats } from './analyze.js'
 import type { LinkResolverOptions } from './links.js'
 
 import { readContentPageFacts, type ContentPageFacts } from './page-facts.js'
+import { projectRelativePath } from './project-path.js'
 
 export interface ContentIntegrityFile {
   path: string
   frontmatter: Record<string, unknown>
   stats: DocumentStats
+}
+
+export interface ContentIntegrityOptions extends LinkResolverOptions {
+  /** The project root: a message names another file by its path from here. */
+  root?: string
 }
 
 interface IntegrityPage {
@@ -40,7 +46,7 @@ export interface ContentIntegrityFinding {
  */
 export function scanContentIntegrity(
   files: ContentIntegrityFile[],
-  options: LinkResolverOptions = {},
+  { root, ...options }: ContentIntegrityOptions = {},
 ): ContentIntegrityFinding[] {
   const findings: ContentIntegrityFinding[] = []
   const pages = files.map((file) => ({
@@ -52,8 +58,15 @@ export function scanContentIntegrity(
   const titles = new Map<string, string>()
   const descriptions = new Map<string, string>()
   for (const page of pages) {
-    addDuplicateFinding(findings, titles, page, 'title', 'CB_TITLE_DUPLICATE')
-    addDuplicateFinding(findings, descriptions, page, 'description', 'CB_DESCRIPTION_DUPLICATE')
+    addDuplicateFinding(findings, titles, page, 'title', 'CB_TITLE_DUPLICATE', root)
+    addDuplicateFinding(
+      findings,
+      descriptions,
+      page,
+      'description',
+      'CB_DESCRIPTION_DUPLICATE',
+      root,
+    )
     findings.push(...documentStructureFindings(page.file))
   }
   findings.push(...localeKeyFindings(pages, options))
@@ -129,12 +142,13 @@ function addDuplicateFinding(
   { file, facts }: IntegrityPage,
   field: 'title' | 'description',
   code: 'CB_TITLE_DUPLICATE' | 'CB_DESCRIPTION_DUPLICATE',
+  root: string | undefined,
 ): void {
   const value = normalizedFact(facts[field])
   if (!value) return
   const prior = seen.get(value)
   if (!prior) {
-    seen.set(value, file.path)
+    seen.set(value, projectRelativePath(file.path, root))
     return
   }
   findings.push({

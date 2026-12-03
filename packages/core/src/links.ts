@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { closest } from './closest.js'
 import type { Diagnostic, SourceRange } from './diagnostics.js'
 import { readContentPageFacts, type ContentPageKeywords } from './page-facts.js'
+import { projectRelativePath } from './project-path.js'
 
 const LinkTarget = z.union([
   z.string(),
@@ -213,9 +214,10 @@ function indexLinkPages(
   return { pages, options: resolvedOptions }
 }
 
+/** A message names another file by its path from `root`, the project root. */
 export function analyzeLinks(
   inputs: LinkInput[],
-  options: LinkResolverOptions = {},
+  { root, ...options }: LinkResolverOptions & { root?: string } = {},
 ): { index: LinkIndex; diagnostics: LinkDiagnostic[] } {
   const resolvedOptions = { ...DEFAULT_OPTIONS, ...options }
   const out: LinkDiagnostic[] = []
@@ -240,7 +242,7 @@ export function analyzeLinks(
     const prior = seenSlug.get(slugKey)
     if (prior)
       out.push(diag(path, 'CB_SLUG_DUPLICATE', 'error', `slug "${fm.slug}" also used by ${prior}`))
-    else seenSlug.set(slugKey, path)
+    else seenSlug.set(slugKey, projectRelativePath(path, root))
 
     if (usesKeyResolution(resolvedOptions) && !fm.key) {
       out.push(diag(path, 'CB_KEY_MISSING', 'error', `page "${fm.slug}" is missing key`))
@@ -252,7 +254,7 @@ export function analyzeLinks(
         out.push(
           diag(path, 'CB_KEY_DUPLICATE', 'error', `key "${fm.key}" also used by ${priorKey}`),
         )
-      else seenKey.set(keyKey, path)
+      else seenKey.set(keyKey, projectRelativePath(path, root))
     }
 
     for (const alias of fm.aliases ?? []) {
@@ -266,7 +268,7 @@ export function analyzeLinks(
             `alias "${alias}" already declared by ${seenAlias.get(aliasKey)}`,
           ),
         )
-      else seenAlias.set(aliasKey, path)
+      else seenAlias.set(aliasKey, projectRelativePath(path, root))
     }
   }
 
