@@ -1,5 +1,18 @@
 # @contentbit/studio
 
+## 2.0.0-next.2
+
+### Patch Changes
+
+- 2935353: Studio gives every path from the project root, as the CLI does. Its SEO brief, in the JSON view, Copy JSON and Download JSON, named the page and its related pages by their absolute paths, such as `/home/me/site/content/fr/pain.md`; they are now `content/fr/pain.md`, ready to paste to an agent. Every response of Studio's API does the same for its files, findings, build folder and page sources, and a document's address in Studio is `/document?path=content/fr/pain.md`. A path outside the project root, such as a build folder passed with `--build ../other/dist`, stays absolute.
+- Updated dependencies [3140615]
+- Updated dependencies [83b896b]
+- Updated dependencies [dd26836]
+- Updated dependencies [91acc63]
+  - @contentbit/core@2.0.0-next.2
+  - @contentbit/blocks@2.0.0-next.2
+  - @contentbit/react@2.0.0-next.2
+
 ## 2.0.0-next.1
 
 ### Patch Changes

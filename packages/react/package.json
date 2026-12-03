@@ -1,6 +1,6 @@
 {
   "name": "@contentbit/react",
-  "version": "2.0.0-next.1",
+  "version": "2.0.0-next.2",
   "description": "Headless React renderer for documents written with contentbit's typed Markdown blocks.",
   "keywords": [
     "contentbit",
