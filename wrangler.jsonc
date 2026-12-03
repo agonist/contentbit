@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "contentbit-site",
+  "compatibility_date": "2026-10-01",
+  "routes": [{ "pattern": "contentbit.dev", "custom_domain": true }],
+  "assets": {
+    "directory": "site/out",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+  },
+}
