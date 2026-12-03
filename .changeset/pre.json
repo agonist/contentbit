@@ -41,6 +41,7 @@
     "studio-paths-from-project-root",
     "studio-reads-built-pages",
     "studio-same-version",
+    "studio-tanstack-advisory",
     "usage-errors-exit-2"
   ]
 }
