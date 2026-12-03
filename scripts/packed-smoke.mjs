@@ -240,6 +240,10 @@ async function nextProject() {
   const page = await readFile(join(dir, 'out/example.html'), 'utf8')
   assert(page.includes('Ada Lovelace'), 'generated Next page did not render the custom block')
   assert(page.includes('Hello, Content Blocks'), 'generated Next page did not render Markdown')
+  // The page also carries the Markdown source as a prop, so look at the rendered main alone.
+  const main = page.slice(page.indexOf('<main'), page.indexOf('</main>'))
+  assert(main.includes('<strong>Try breaking this file</strong>'), 'the callout title is missing')
+  assert.match(main, /<li>[\s\S]*Edit this file and add or break a block/, 'steps are not a list')
   await studio(dir, ['--quote'])
 }
 

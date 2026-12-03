@@ -84,7 +84,35 @@ export async function renderMarkdown(markdown: string): Promise<string> {
 `
 }
 
-/** blocks/components.tsx — React components for custom blocks, next to their definitions. */
+/** Components for the generic blocks that the example uses, for a project without the styled
+ * pack, which renders every generic block. */
+const REACT_GENERIC_COMPONENTS = `// callout and steps are generic blocks from @contentbit/blocks.
+const CalloutBlock = defineBlockComponent(calloutBlock, ({ node, ctx }) => (
+  <aside
+    data-type={node.props.type}
+    style={{ margin: '1.5rem 0', border: '1px solid #d4d4d4', borderRadius: '0.5rem', padding: '0 1rem' }}
+  >
+    {node.props.title ? (
+      <p>
+        <strong>{node.props.title}</strong>
+      </p>
+    ) : null}
+    {ctx.renderMarkdown(node.data.markdown)}
+  </aside>
+))
+
+const StepsBlock = defineBlockComponent(stepsBlock, ({ node, ctx }) => (
+  <ol style={{ margin: '1.5rem 0', paddingLeft: '1.5rem' }}>
+    {node.data.items.map((item, index) => (
+      <li key={index}>{ctx.renderMarkdown(item.text)}</li>
+    ))}
+  </ol>
+))
+
+`
+
+/** blocks/components.tsx — React components for custom blocks, next to their definitions, and
+ * for the generic blocks of the example when no styled pack renders them. */
 function blockComponentsTemplate(styled: boolean): string {
   const body = styled
     ? `  return (
@@ -105,11 +133,14 @@ function blockComponentsTemplate(styled: boolean): string {
       </figcaption>
     </figure>
   )`
-  return `import { defineBlockComponent, defineBlockComponents } from '@contentbit/react'
+  const genericImport = styled
+    ? ''
+    : "import { calloutBlock, stepsBlock } from '@contentbit/blocks'\n"
+  return `${genericImport}import { defineBlockComponent, defineBlockComponents } from '@contentbit/react'
 
 import { quote } from './registry'
 
-// One React component per custom block, keyed by block name. Definitions
+${styled ? '' : REACT_GENERIC_COMPONENTS}// One React component per custom block, keyed by block name. Definitions
 // live in ./registry.ts — add a block there, add its component here, and
 // the rest of the app never changes.
 const QuoteBlock = defineBlockComponent(quote, ({ node, ctx }) => {
@@ -117,8 +148,8 @@ const QuoteBlock = defineBlockComponent(quote, ({ node, ctx }) => {
 ${body}
 })
 
-export const blockComponents = defineBlockComponents([quote], {
-  quote: QuoteBlock,
+export const blockComponents = defineBlockComponents(${styled ? '[quote]' : '[calloutBlock, stepsBlock, quote]'}, {
+${styled ? '' : '  callout: CalloutBlock,\n  steps: StepsBlock,\n'}  quote: QuoteBlock,
 })
 `
 }

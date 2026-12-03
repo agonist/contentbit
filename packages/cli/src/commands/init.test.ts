@@ -167,6 +167,21 @@ test('next projects get an app-router page reading the file, with the title and 
   expect(component).toContain("'use client'")
 })
 
+test('without the styled pack, the React components have one for every block of the example', async () => {
+  const dir = await project({ name: 'x', dependencies: { react: '^19.0.0', next: '^16.0.0' } })
+  await mkdir(join(dir, 'app'), { recursive: true })
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
+
+  const example = await readFile(join(dir, 'content/example.md'), 'utf8')
+  const blocks = parseDocument(stripFrontmatter(example)).document.children.flatMap((node) =>
+    node.type === 'block' ? [node.name] : [],
+  )
+  expect(blocks).toEqual(['callout', 'steps', 'quote'])
+  const components = await readFile(join(dir, 'blocks/components.tsx'), 'utf8')
+  const map = /defineBlockComponents\(\[.*\], \{\n([^}]*)\}\)/.exec(components)?.[1]
+  for (const name of blocks) expect(map).toContain(`  ${name}: `)
+})
+
 test.each(['app', 'src/app'])(
   'Next init resolves example imports without aliases in %s',
   async (appDir) => {
