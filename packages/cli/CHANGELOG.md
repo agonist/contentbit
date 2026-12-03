@@ -1,5 +1,12 @@
 # contentbit
 
+## 2.0.0-next.3
+
+### Patch Changes
+
+- @contentbit/core@2.0.0-next.3
+- @contentbit/blocks@2.0.0-next.3
+
 ## 2.0.0-next.2
 
 ### Patch Changes
