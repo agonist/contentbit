@@ -121,9 +121,11 @@ Options:
 installs `@contentbit/core`, `@contentbit/blocks`, zod 4 when the project has no
 zod, the renderer for the target, and Studio, and writes `blocks/registry.ts`,
 the renderer's files and `contentbit-guide.md`, the block guide for agents.
-When the project has no Markdown, it also adds two example documents and an
-example page. Block props are zod 4 schemas, so a project on zod 3 stops
-before anything is installed or written.
+When the project's `package.json` sets `"type": "commonjs"`, as `npm init`
+writes it, `init` also writes `blocks/package.json`, which declares ES modules,
+so that Node can import the registry. When the project has no Markdown, it also
+adds two example documents and an example page. Block props are zod 4 schemas,
+so a project on zod 3 stops before anything is installed or written.
 
 | Option | Meaning |
 | --- | --- |

@@ -167,6 +167,21 @@ test('next projects get an app-router page reading the file, with the title and 
   expect(component).toContain("'use client'")
 })
 
+test('without the styled pack, the React components have one for every block of the example', async () => {
+  const dir = await project({ name: 'x', dependencies: { react: '^19.0.0', next: '^16.0.0' } })
+  await mkdir(join(dir, 'app'), { recursive: true })
+  expect(await run(['init', '--blocks', '-y', '--no-install', '--cwd', dir], fakeIo())).toBe(0)
+
+  const example = await readFile(join(dir, 'content/example.md'), 'utf8')
+  const blocks = parseDocument(stripFrontmatter(example)).document.children.flatMap((node) =>
+    node.type === 'block' ? [node.name] : [],
+  )
+  expect(blocks).toEqual(['callout', 'steps', 'quote'])
+  const components = await readFile(join(dir, 'blocks/components.tsx'), 'utf8')
+  const map = /defineBlockComponents\(\[.*\], \{\n([^}]*)\}\)/.exec(components)?.[1]
+  for (const name of blocks) expect(map).toContain(`  ${name}: `)
+})
+
 test.each(['app', 'src/app'])(
   'Next init resolves example imports without aliases in %s',
   async (appDir) => {
@@ -274,6 +289,7 @@ test('the scaffolded content validates against the scaffolded registry', async (
   expect(out).toMatch(/Warnings\s+0/)
   // With modules resolvable, the generated guide covers the custom block too.
   await expect(readFile(join(dir, 'contentbit-guide.md'), 'utf8')).resolves.toContain(':::quote')
+  expect(existsSync(join(dir, 'blocks/package.json'))).toBe(false)
 })
 
 test('init installs the agent integration by default', async () => {
@@ -539,3 +555,21 @@ test('a config written with export in a CommonJS package says to rename it', asy
   expect(result.status).toBe(2)
   expect(result.stderr).toContain('Rename it to contentbit.config.mts')
 })
+
+test.each(['markdown', 'react', 'astro'] as const)(
+  'init --blocks --target %s writes a registry that check and validate load in a package that declares CommonJS',
+  async (target) => {
+    const dir = await project({ name: 'x', type: 'commonjs' })
+    await linkModules(dir)
+    const args = ['init', '--blocks', '--target', target, '-y', '--no-install', '--no-agents']
+    expect(await run([...args, '--cwd', dir], fakeIo())).toBe(0)
+
+    for (const command of ['validate', 'check']) {
+      const result = spawnSync(process.execPath, [CLI, command], { cwd: dir, encoding: 'utf8' })
+      expect(result.stderr).not.toContain('"type": "commonjs"')
+      expect(result.status).toBe(0)
+      expect(result.stdout).toMatch(/Errors\s+0/)
+    }
+    await expect(readFile(join(dir, 'contentbit-guide.md'), 'utf8')).resolves.toContain(':::quote')
+  },
+)
