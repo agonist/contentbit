@@ -578,6 +578,133 @@ test('a page with no type is reported at the top of its file, with where a type 
   ])
 })
 
+test('missing required frontmatter is reported at the top of its file, with the field to add', () => {
+  const evaluation = evaluateSeoProject({
+    config: defineSeoConfig({
+      pageTypes: { guide: { requiredFrontmatter: ['author', 'keywords.primary'] } },
+    }),
+    files: [
+      {
+        path: 'content/proofing.md',
+        frontmatter: { slug: 'proofing', type: 'guide' },
+        stats: analyzeDocument('# Proofing\n'),
+      },
+    ],
+  })
+
+  expect(evaluation.findings).toEqual([
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_FRONTMATTER_MISSING',
+      file: 'content/proofing.md',
+      line: 1,
+      column: 1,
+      message: 'required frontmatter "author" is missing',
+      hint: 'Add author to the frontmatter, with a value that is not empty.',
+      pageId: 'proofing',
+    },
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_FRONTMATTER_MISSING',
+      file: 'content/proofing.md',
+      line: 1,
+      column: 1,
+      message: 'required frontmatter "keywords.primary" is missing',
+      hint: 'Add keywords.primary to the frontmatter, with a value that is not empty.',
+      pageId: 'proofing',
+    },
+  ])
+})
+
+test('a page type the SEO config does not define is reported at the top of its file, with the types it defines', () => {
+  const news = {
+    path: 'content/news.md',
+    frontmatter: { slug: 'news', type: 'news' },
+    stats: analyzeDocument('# News\n'),
+  }
+  const unknownType = (pageTypes: Record<string, object>) =>
+    evaluateSeoProject({ config: { pageTypes }, files: [news] }).findings
+
+  expect(unknownType({ guide: {}, recipe: {} })).toEqual([
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_TYPE_UNKNOWN',
+      file: 'content/news.md',
+      line: 1,
+      column: 1,
+      message: 'page type "news" is not defined in SEO config',
+      hint: 'Set type in the frontmatter to a page type the SEO config defines (guide or recipe), or add news to its pageTypes.',
+      pageId: 'news',
+    },
+  ])
+  expect(unknownType({}).map(({ hint }) => hint)).toEqual([
+    'The SEO config defines no page types. Add news to its pageTypes.',
+  ])
+})
+
+test('a missing section or block is reported at its file, with what to add', () => {
+  const evaluation = evaluateSeoProject({
+    config: defineSeoConfig({
+      pageTypes: {
+        recipe: {
+          requiredSections: ['Ingredients', { id: 'faq', headings: ['FAQ', 'Questions'] }],
+          requiredBlocks: ['steps'],
+          recommendedBlocks: ['tip'],
+        },
+      },
+    }),
+    files: [
+      {
+        path: 'content/bread.md',
+        frontmatter: { slug: 'bread', type: 'recipe' },
+        stats: analyzeDocument('# Bread\n\n## Method\n\nMix and bake.\n'),
+      },
+    ],
+  })
+
+  expect(evaluation.findings).toEqual([
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_BLOCK_REQUIRED',
+      file: 'content/bread.md',
+      message: 'required block "steps" is missing',
+      hint: 'Add a :::steps block to the page. contentbit instructions shows how to write it.',
+      pageId: 'bread',
+    },
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_SECTION_MISSING',
+      file: 'content/bread.md',
+      message: 'required section "Ingredients" is missing',
+      hint: 'Add a section with the heading "Ingredients", at any level.',
+      pageId: 'bread',
+    },
+    {
+      severity: 'warning',
+      source: 'seo',
+      code: 'CB_SEO_SECTION_MISSING',
+      file: 'content/bread.md',
+      message: 'required section "FAQ" is missing',
+      hint: 'Add a section with the heading "FAQ" or "Questions", at any level.',
+      pageId: 'bread',
+    },
+    {
+      severity: 'info',
+      source: 'seo',
+      code: 'CB_SEO_BLOCK_RECOMMENDED',
+      file: 'content/bread.md',
+      message: 'recommended block "tip" is missing',
+      hint: 'Add a :::tip block to the page if it fits. contentbit instructions shows how to write it.',
+      pageId: 'bread',
+    },
+  ])
+})
+
 test('blank required frontmatter counts as missing, as in page facts', () => {
   const evaluation = evaluateSeoProject({
     config: {
@@ -624,6 +751,8 @@ test('pages that share an SEO id are both kept and reported', () => {
       code: 'CB_SEO_PAGE_ID_DUPLICATE',
       severity: 'warning',
       file: 'b.md',
+      line: 1,
+      column: 1,
       pageId: 'contact',
       message: expect.stringContaining('a.md'),
     },

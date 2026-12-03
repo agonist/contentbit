@@ -41,6 +41,7 @@ export {
   scanContentIntegrity,
   type ContentIntegrityFile,
   type ContentIntegrityFinding,
+  type ContentIntegrityOptions,
 } from './content-integrity.js'
 export { contentPageUrlResolver } from './page-routes.js'
 export {

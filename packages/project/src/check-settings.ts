@@ -2,7 +2,7 @@ import type { CheckIgnoreEntry, ContentbitCheckConfig, Severity } from '@content
 import { DEFAULT_SEVERITY_BY_CODE, type ContentFinding } from '@contentbit/built-site'
 import picomatch from 'picomatch'
 
-/** The check settings of a contentbit config, every code in them a known finding code. */
+/** The check settings of a contentbit config, every code in them a code that check reports. */
 export interface CheckSettings extends ContentbitCheckConfig {
   /** The config file. An ignore entry that matches no finding is reported there, and its
    * files globs are relative to the project root, the folder of this file. */

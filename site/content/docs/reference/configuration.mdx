@@ -97,8 +97,9 @@ An entry of `ignore` takes these fields:
 A finding is ignored when its code is `off`, or when an entry names its code
 and every one of `pages`, `files` and `targets` that the entry gives matches
 it. `check`, `context` and Studio apply these settings, and `validate` does
-not. A code that [Finding codes](/docs/reference/finding-codes) does not list,
-or a field an entry does not have, is a config error.
+not. A code that `check` does not report, or a field an entry does not have,
+is a config error. Of the codes that [Finding codes](/docs/reference/finding-codes)
+lists, only `validate` reports the frontmatter link codes.
 
 ## Link resolver fields
 

@@ -1,5 +1,15 @@
 # @contentbit/blocks
 
+## 2.0.0-next.2
+
+### Patch Changes
+
+- Updated dependencies [3140615]
+- Updated dependencies [83b896b]
+- Updated dependencies [dd26836]
+- Updated dependencies [91acc63]
+  - @contentbit/core@2.0.0-next.2
+
 ## 2.0.0-next.1
 
 ### Patch Changes

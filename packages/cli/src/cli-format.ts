@@ -1,7 +1,7 @@
-import { relative, sep } from 'node:path'
+import { relative } from 'node:path'
 
 import type { ContentProjectFinding, Diagnostic, Severity } from '@contentbit/core'
-import { displayPath } from '@contentbit/project'
+import { displayPath, pathsFromRoot } from '@contentbit/project'
 
 export { displayPath }
 
@@ -28,22 +28,17 @@ export function color(text: string, tone: Tone | 'bold'): string {
   return `${open}${text}${close}`
 }
 
-/**
- * A report as JSON, with every path in the project or its build relative to the project root, in
- * forward slashes, so it reads the same on any machine.
- */
 export function reportJson(value: unknown, root: string, build?: string): string {
-  const folders = build === undefined ? [root] : [root, build]
-  const isPath = (text: string) =>
-    folders.some((folder) => text === folder || text.startsWith(`${folder}${sep}`))
-  return JSON.stringify(
-    value,
-    (_key, item: unknown) =>
-      typeof item === 'string' && isPath(item)
-        ? relative(root, item).split(sep).join('/') || '.'
-        : item,
-    2,
-  )
+  return JSON.stringify(value, pathsFromRoot(root, build), 2)
+}
+
+/** Every path a command prints is from the project root, so a command run from another folder
+ * says which folder that is. */
+export function projectRootNote(cmd: string, root: string): string | undefined {
+  const path = relative(process.cwd(), root)
+  return path === ''
+    ? undefined
+    : `${cmd}: paths are relative to the project root, ${path}, not to the current folder.`
 }
 
 export function section(title: string): string {
@@ -64,8 +59,8 @@ export function formatCommandList(commands: string[]): string[] {
   return commands.map((command) => `  ${color('$', 'muted')} ${command}`)
 }
 
-export function formatDiagnosticForCli(diagnostic: Diagnostic, file: string): string {
-  const location = `${displayPath(file)}:${diagnostic.position.start.line}:${diagnostic.position.start.column}`
+export function formatDiagnosticForCli(diagnostic: Diagnostic, file: string, root: string): string {
+  const location = `${displayPath(file, root)}:${diagnostic.position.start.line}:${diagnostic.position.start.column}`
   const lines = [
     `${color(location, 'muted')} ${severityLabel(diagnostic.severity)} ${diagnostic.code}`,
     `  ${diagnostic.message}`,
@@ -77,11 +72,12 @@ export function formatDiagnosticForCli(diagnostic: Diagnostic, file: string): st
 export function formatFinding(
   index: number,
   finding: Omit<ContentProjectFinding, 'source'> & { source: string },
+  root: string,
 ): string[] {
   const location =
     finding.line !== undefined && finding.column !== undefined
-      ? `${displayPath(finding.file)}:${finding.line}:${finding.column}`
-      : displayPath(finding.file)
+      ? `${displayPath(finding.file, root)}:${finding.line}:${finding.column}`
+      : displayPath(finding.file, root)
   const lines = [
     `  ${index}. ${severityLabel(finding.severity)} ${finding.source} ${finding.code}`,
     `     ${color('at', 'muted')} ${location}`,

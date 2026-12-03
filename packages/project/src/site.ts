@@ -213,18 +213,18 @@ export async function readBuild(cmd: string, path: string, root: string): Promis
     if (code === 'ENOENT') {
       throw new ProjectLoadError(
         2,
-        `${cmd}: the build folder ${displayPath(path)} does not exist. ${buildAdvice(root)}`,
+        `${cmd}: the build folder ${displayPath(path, root)} does not exist. ${buildAdvice(root)}`,
       )
     }
     if (code === 'ENOTDIR') {
-      throw new ProjectLoadError(2, `${cmd}: ${displayPath(path)} is not a folder.`)
+      throw new ProjectLoadError(2, `${cmd}: ${displayPath(path, root)} is not a folder.`)
     }
     throw error
   }
   if (site.pages.length === 0) {
     throw new ProjectLoadError(
       2,
-      `${cmd}: the build folder ${displayPath(path)} holds no HTML page. ${buildAdvice(root)}`,
+      `${cmd}: the build folder ${displayPath(path, root)} holds no HTML page. ${buildAdvice(root)}`,
     )
   }
   return site
@@ -237,8 +237,27 @@ function buildAdvice(root: string): string {
   return `Build the site with ${buildCommand(root)} first, or set site.build in contentbit.config.ts to the folder its build writes.`
 }
 
-export function displayPath(file: string): string {
-  return relativeInside(process.cwd(), file) ?? file
+/** A path as the CLI prints it: from the project root, or whole for a file outside the root. */
+export function displayPath(file: string, root: string): string {
+  if (relative(root, file) === '') return '.'
+  return relativeInside(root, file) ?? file
+}
+
+/**
+ * A JSON.stringify replacer that writes every path in the project or its build relative to the
+ * project root, in forward slashes, so a report reads the same on any machine.
+ */
+export function pathsFromRoot(
+  root: string,
+  build?: string,
+): (key: string, value: unknown) => unknown {
+  const folders = build === undefined ? [root] : [root, build]
+  const isPath = (text: string) =>
+    folders.some((folder) => text === folder || text.startsWith(`${folder}${sep}`))
+  return (_key, value) =>
+    typeof value === 'string' && isPath(value)
+      ? relative(root, value).split(sep).join('/') || '.'
+      : value
 }
 
 export function relativeInside(folder: string, file: string): string | undefined {

@@ -1,6 +1,6 @@
 {
   "name": "@contentbit/blocks",
-  "version": "2.0.0-next.1",
+  "version": "2.0.0-next.2",
   "description": "Generic typed Markdown blocks for contentbit: callout, steps, comparison, tabs, faq, and more.",
   "keywords": [
     "components",

@@ -4,13 +4,14 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 
 import type { Io } from '../run.js'
 
-import { loadContentbitConfig } from '../project-config.js'
+import { resolveContentCommandConfig } from '../command-config.js'
 import { writeFileAtomic } from '../write-file.js'
 import agentsMdTemplate from './agent-templates/AGENTS.md?raw'
 import auditSkill from './agent-templates/contentbit-audit/SKILL.md?raw'
 import authorSkill from './agent-templates/contentbit-author/SKILL.md?raw'
 import loopTemplate from './agent-templates/loop.md?raw'
 import type { PackageManager } from './init-ci.js'
+import { GUIDE_PATH } from './init-blocks.js'
 import { detectPackageManager } from './package-manager.js'
 
 // The templates hold no project data: the commands they name print it. They
@@ -22,16 +23,14 @@ const SKILLS: Array<[string, string]> = [
   ['contentbit-audit', auditSkill],
 ]
 
-const BLOCKS_LINE =
-  'This project defines typed blocks (`:::name{props}`). Read `contentbit-guide.md` before you write or change one.'
-
 /** How the guidance names each command in this project. */
 interface Guidance {
   check: string
   context: string
   /** The build command in code font, or words for it when package.json has no build script. */
   build: string
-  blocks: boolean
+  /** The line on blocks, when the project defines them. */
+  blocks?: string
 }
 
 const EXEC: Record<PackageManager, string> = {
@@ -50,8 +49,16 @@ async function projectGuidance(cwd: string, io: Io): Promise<Guidance> {
     check: command('content:check', 'check'),
     context: command('content:context', 'context'),
     build: scripts.build ? `\`${pm} run build\`` : "the site's build command",
-    blocks: await definesBlocks(cwd, io),
+    blocks: (await definesBlocks(cwd, io)) ? blocksLine(cwd, pm) : undefined,
   }
+}
+
+/** Sends the agent to the saved block guide, or to the command that prints it. */
+function blocksLine(cwd: string, pm: PackageManager): string {
+  const guide = existsSync(join(cwd, GUIDE_PATH))
+    ? `Read \`${GUIDE_PATH}\``
+    : `Run \`${EXEC[pm]} contentbit instructions\` and read the guide it prints`
+  return `This project defines typed blocks (\`:::name{props}\`). ${guide} before you write or change one.`
 }
 
 async function readScripts(cwd: string): Promise<Record<string, string>> {
@@ -65,9 +72,11 @@ async function readScripts(cwd: string): Promise<Record<string, string>> {
   }
 }
 
+/** Whether the project defines blocks, as check decides it, so the guidance names blocks exactly
+ * when check reports their findings. */
 async function definesBlocks(cwd: string, io: Io): Promise<boolean> {
   try {
-    return Boolean((await loadContentbitConfig(cwd))?.config.registry)
+    return (await resolveContentCommandConfig('check', { globs: [] }, cwd)).blocks
   } catch (error) {
     const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0]
     io.stdout(
@@ -84,7 +93,7 @@ function render(template: string, guidance: Guidance): string {
     build: guidance.build,
   }
   return template
-    .replace(/\{\{blocks\}\}\n+/, guidance.blocks ? `${BLOCKS_LINE}\n\n` : '')
+    .replace(/\{\{blocks\}\}\n+/, guidance.blocks ? `${guidance.blocks}\n\n` : '')
     .replace('{{loop}}', () => loopTemplate.trimEnd())
     .replace(/\{\{(\w+)\}\}/g, (_, name: string) => commands[name])
     .replace(/\n+$/, '\n')

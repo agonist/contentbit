@@ -34,7 +34,9 @@ export async function renderCommand(input: RenderCommandInput, io: Io): Promise<
   const source = await readFile(input.file, 'utf8')
   const result = compileDocument(source, registry)
   if (!result.ok) {
-    for (const d of result.diagnostics) io.stderr(formatDiagnosticForCli(d, input.file))
+    for (const d of result.diagnostics) {
+      io.stderr(formatDiagnosticForCli(d, input.file, process.cwd()))
+    }
     return 1
   }
   const output = renderToMarkdown(result.document, {

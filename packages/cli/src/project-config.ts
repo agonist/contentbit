@@ -157,7 +157,7 @@ function checkSettings(value: unknown, path: string): CheckSettings {
     const list = strings(field, item)
     const unknown = list.find((code) => !FINDING_CODES.includes(code))
     if (unknown)
-      fail(field, `names ${unknown}, which is not a finding code`, closest(unknown, FINDING_CODES))
+      fail(field, `names ${unknown}, which check does not report`, closest(unknown, FINDING_CODES))
     return list
   }
 

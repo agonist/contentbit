@@ -1,6 +1,6 @@
 {
   "name": "@contentbit/studio",
-  "version": "2.0.0-next.1",
+  "version": "2.0.0-next.2",
   "description": "Local read-only dashboard for contentbit: a site's built pages, page context, template findings, and Markdown.",
   "keywords": [
     "contentbit",
@@ -53,9 +53,9 @@
     "@contentbit/react": "workspace:*",
     "@fontsource-variable/inter": "^5.2.8",
     "@tailwindcss/vite": "^4",
-    "@tanstack/react-router": "1.170.17",
-    "@tanstack/react-start": "1.168.27",
-    "@tanstack/router-plugin": "1.168.19",
+    "@tanstack/react-router": "1.170.41",
+    "@tanstack/react-start": "1.168.60",
+    "@tanstack/router-plugin": "1.168.42",
     "@vitejs/plugin-react": "^6",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

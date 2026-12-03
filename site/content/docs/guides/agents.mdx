@@ -86,9 +86,12 @@ with the package manager that the lockfile names, such as
 its package manager, such as `npx contentbit check`. Rerun `contentbit agents`
 after you add the scripts or change the package manager.
 
-When the contentbit config names a block `registry`, the guidance adds one
-line that sends the agent to `contentbit-guide.md` before it writes a block.
-Without a registry, it says nothing about blocks.
+When the project defines blocks, the guidance adds one line that sends the
+agent to the block guide before it writes a block: to `contentbit-guide.md`
+when the project has one, or else to `contentbit instructions`, which prints
+the guide. A project defines blocks when its contentbit config names a block
+`registry` or sets `genericBlocks: true`, which is also when `check` reports
+block findings. Otherwise the guidance says nothing about blocks.
 
 On a project with no `.claude/` directory:
 

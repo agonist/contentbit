@@ -152,7 +152,7 @@ export interface LoadContentProjectInput {
   registry?: string
   includeGenericBlocks?: boolean
   linkOptions?: LinkResolverOptions
-  scan?: Omit<ScanContentProjectOptions, 'linkOptions'>
+  scan?: Omit<ScanContentProjectOptions, 'linkOptions' | 'root'>
   allowEmpty?: boolean
 }
 
@@ -188,6 +188,7 @@ export async function loadContentFiles(
   const linkOptions = input.linkOptions ?? {}
   const scan = scanContentProject(sources, registry, {
     linkOptions,
+    root: input.cwd ?? process.cwd(),
     ...input.scan,
   })
   return { files, registry, sources, linkOptions, scan }

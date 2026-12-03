@@ -114,7 +114,11 @@ and out, as the built pages render them.
 :::
 `
 
-const GUIDE_PATH = 'contentbit-guide.md'
+export const GUIDE_PATH = 'contentbit-guide.md'
+
+/** blocks/package.json in a package that declares CommonJS, so that Node reads the registry and
+ * every module it imports from blocks/ as an ES module, as bundlers already do. */
+const BLOCKS_PACKAGE_JSON = `${JSON.stringify({ type: 'module' }, null, 2)}\n`
 
 export const BLOCKS_CONFIG = ["  registry: './blocks/registry.ts',", '  genericBlocks: true,']
 
@@ -218,6 +222,7 @@ export async function blocksFiles(
     cwd,
     deps,
     examples,
+    commonjs,
     noPage,
     noStyled,
     noInstall,
@@ -226,6 +231,7 @@ export async function blocksFiles(
     cwd: string
     deps: Record<string, string>
     examples: boolean
+    commonjs: boolean
     noPage: boolean
     noStyled: boolean
     noInstall: boolean
@@ -246,6 +252,9 @@ export async function blocksFiles(
   return {
     files: [
       ['blocks/registry.ts', REGISTRY_TEMPLATE],
+      ...(commonjs
+        ? ([['blocks/package.json', BLOCKS_PACKAGE_JSON]] as Array<[string, string]>)
+        : []),
       ...(examples
         ? ([
             ['content/example.md', EXAMPLE_CONTENT],

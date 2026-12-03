@@ -26,6 +26,7 @@ import {
   displayPath,
   formatFinding,
   formatRows,
+  projectRootNote,
   reportJson,
   section,
 } from '../cli-format.js'
@@ -100,6 +101,8 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
     startDir,
   )
   const root = config.cwd ?? startDir
+  const note = projectRootNote('adopt', root)
+  if (note) io.stderr(note)
   const globs = config.globs.length > 0 ? config.globs : (await findMarkdown(root)).globs
   const project = await loadContentProject({
     cmd: 'adopt',
@@ -136,6 +139,7 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
     now: new Date(),
   }
   const scan = scanContentProject(project.sources, project.registry, {
+    root,
     linkOptions: { resolve: linkResolve },
     isUnpublished: ({ frontmatter }) => isUnpublished(frontmatter, publishing),
   })
@@ -165,7 +169,7 @@ export async function adoptCommand(input: AdoptCommandInput, io: Io): Promise<nu
   )
 
   if (input.json) io.stdout(reportJson(report, root, site?.root))
-  else io.stdout(formatAdoptionReport(report))
+  else io.stdout(formatAdoptionReport(report, root))
   return 0
 }
 
@@ -177,7 +181,7 @@ function pageRoutesReport(
 ): PageRoutesReport {
   const none = { routes: [], unmatched: [], files: files.length, attached: 0 }
   if (!site) {
-    const folders = buildFolders(root).map(displayPath)
+    const folders = buildFolders(root).map((folder) => displayPath(folder, root))
     return {
       ...none,
       reason: `No build folder in ${folders.slice(0, -1).join(', ')} or ${folders.at(-1)}, so no page routes are proposed. Build the site first with ${buildCommand(root)}, or pass its folder: contentbit adopt --build <folder>`,
@@ -394,7 +398,7 @@ ${pageTypes}
 `
 }
 
-function formatAdoptionReport(report: AdoptionReport): string {
+function formatAdoptionReport(report: AdoptionReport, root: string): string {
   const lines = [
     section('contentbit adopt'),
     '',
@@ -419,7 +423,9 @@ function formatAdoptionReport(report: AdoptionReport): string {
   ]
   if (report.findings.length > 0) {
     lines.push('', section('Markdown Findings'))
-    report.findings.forEach((finding, index) => lines.push(...formatFinding(index + 1, finding)))
+    report.findings.forEach((finding, index) =>
+      lines.push(...formatFinding(index + 1, finding, root)),
+    )
   }
   lines.push('', ...formatPageRoutes(report.pageRoutes))
   if (report.localeCoverage.length > 0) {

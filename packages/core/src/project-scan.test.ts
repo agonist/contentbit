@@ -253,3 +253,45 @@ test('an unpublished document is read but never checked, and the checks across d
   expect(scan.files[2].stats.outline.map(({ text }) => text)).toEqual(['Salz', 'Skipped'])
   expect(scan.findings.filter(({ source }) => source !== 'links')).toEqual([])
 })
+
+test('a finding names another file by its path from the project root', () => {
+  const page =
+    '---\ntitle: Bread\ndescription: Flour and water.\nslug: bread\nkey: bread\naliases: [loaf]\n---\n\n# Bread\n'
+  const scan = scanContentProject(
+    [
+      { path: '/site/content/a.md', source: page },
+      { path: '/site/content/b.md', source: page },
+    ],
+    registry(),
+    { root: '/site', seoConfig: { pageTypes: {} } },
+  )
+
+  const at = (code: string, message: string) =>
+    expect.objectContaining({ code, file: '/site/content/b.md', message })
+  expect(scan.findings).toEqual(
+    expect.arrayContaining([
+      at('CB_SLUG_DUPLICATE', 'slug "bread" also used by content/a.md'),
+      at('CB_KEY_DUPLICATE', 'key "bread" also used by content/a.md'),
+      at('CB_ALIAS_CONFLICT', 'alias "loaf" already declared by content/a.md'),
+      at('CB_TITLE_DUPLICATE', 'title "Bread" also appears in content/a.md'),
+      at('CB_DESCRIPTION_DUPLICATE', 'description "Flour and water." also appears in content/a.md'),
+      at('CB_SEO_PAGE_ID_DUPLICATE', 'SEO page id "bread" is also used by content/a.md'),
+    ]),
+  )
+  for (const { message, hint } of scan.findings) {
+    expect(`${message} ${hint ?? ''}`).not.toContain('/site')
+  }
+})
+
+test('a page with no key and no slug has an SEO page id from its path from the project root', () => {
+  const scan = scanContentProject(
+    [
+      { path: '/site/content/bread.md', source: '# Bread\n' },
+      { path: '/site/content/fr/pain.md', source: '---\nlocale: fr\n---\n\n# Pain\n' },
+    ],
+    registry(),
+    { root: '/site', seoConfig: { pageTypes: {} } },
+  )
+
+  expect(scan.seo?.pages.map(({ id }) => id)).toEqual(['content/bread.md', 'content/fr/pain.md:fr'])
+})

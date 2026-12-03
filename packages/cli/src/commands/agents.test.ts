@@ -69,12 +69,33 @@ test('a project that defines blocks gets one line that sends the agent to its bl
     'package.json': scripts,
     'contentbit.config.mjs':
       "export default { content: 'content/**/*.md', registry: './blocks/registry.ts' }",
+    'contentbit-guide.md': '# Content block authoring rules\n',
   })
   const line =
     'This project defines typed blocks (`:::name{props}`). Read `contentbit-guide.md` before you write or change one.'
   expect(agentsMd).toContain(`${line}\n\n<!-- contentbit:end -->`)
   expect(author.endsWith(`${line}\n`)).toBe(true)
   expect(audit).not.toContain('contentbit-guide')
+})
+
+test('a project that uses the generic blocks without a registry gets the line, which names the command that prints the guide when no guide is saved', async () => {
+  const { agentsMd, author } = await guidance({
+    'package.json': scripts,
+    'pnpm-lock.yaml': '',
+    'contentbit.config.mjs': "export default { content: 'content/**/*.md', genericBlocks: true }",
+  })
+  const line =
+    'This project defines typed blocks (`:::name{props}`). Run `pnpm exec contentbit instructions` and read the guide it prints before you write or change one.'
+  expect(agentsMd).toContain(`${line}\n\n<!-- contentbit:end -->`)
+  expect(author.endsWith(`${line}\n`)).toBe(true)
+})
+
+test('a config that neither names a registry nor sets genericBlocks: true gets no line about blocks, as check reports no block finding there', async () => {
+  const { agentsMd, author } = await guidance({
+    'package.json': scripts,
+    'contentbit.config.mjs': "export default { content: 'content/**/*.md' }",
+  })
+  for (const text of [agentsMd, author]) expect(text).not.toMatch(/blocks|:::|contentbit-guide/)
 })
 
 test('a second run changes no file and says so', async () => {

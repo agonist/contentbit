@@ -1,5 +1,30 @@
 # contentbit
 
+## 2.0.0-next.2
+
+### Patch Changes
+
+- 892b044: `contentbit agents` and `init` write the line about typed blocks for every project that defines blocks, as `check` decides it: its config names a `registry` or sets `genericBlocks: true`. A project that used the generic blocks without a registry got no word about blocks, while `check` reported their findings. The line sends the agent to `contentbit-guide.md` when the project has it, and otherwise to `contentbit instructions`, which prints the guide, where it named `contentbit-guide.md` even when no such file existed. Run `contentbit agents` again to refresh the guidance in such a project.
+- 9cd8179: `init --blocks` sets up typed blocks that load in a project whose `package.json` sets `"type": "commonjs"`, which is what `npm init` writes. There it also writes `blocks/package.json`, which declares ES modules, so Node reads `blocks/registry.ts` and the modules it imports from `blocks/` as the bundlers already did. `check` and `validate` exited 2 on that registry and said to rename it, and the block guide that `init` wrote left out the custom blocks. This holds for the React, Astro and plain Markdown targets.
+- 1cc39b2: The check settings take only the codes that `check` reports. They also took the ten frontmatter link codes, such as `CB_LINK_ORPHAN` and `CB_LINK_UNRESOLVED`, which only `validate` reports, since `check` reads links from the built pages. A severity for one of them did nothing, and an ignore entry for one was reported as unused. A config that names one is now a config error, as an unknown code is, and the error says that `check` does not report the code.
+- 5836a4c: `init` writes configs that load in a project whose `package.json` sets `"type": "commonjs"`, which is what `npm init` writes. There the files are `contentbit.config.mts` and `contentbit.seo.config.mts`, and `contentbit.seo.config.mts` is found without a `seo` field. A config, SEO config or registry written with `import` or `export` in such a project used to fail with "Unexpected token 'export'". It now exits 2 and says which file to rename.
+- ee98a5b: `check`, `context`, `adopt` and `validate` print every path relative to the project root when they run from another folder too, as they do from the root and in `--json`. Run from a subfolder such as `content/`, a finding at a file outside that folder showed its absolute path, `at /home/me/site/content/bread.md`, and a file inside it showed its path from the subfolder; both are now `at content/bread.md`. The command first says where the project root is, on stderr: `check: paths are relative to the project root, .., not to the current folder.` A build folder that is the project root itself shows as `.`, not as its absolute path. In the text output, only a file outside the project root shows its absolute path.
+- d64f5a2: The example page that `init --blocks` writes in a React, Next or TanStack project renders its `callout` and `steps` blocks. Without the styled pack, `blocks/components.tsx` had a component for the custom `quote` block alone, so the callout showed as a plain paragraph without its title, and the steps as one paragraph of numbered lines. It now also has components for `callout` and `steps`, which `Content` and Studio previews use.
+- 3140615: A finding about a value that another Markdown file has too names that file by its path from the project root, as every other path `check`, `context`, `adopt`, `validate` and Studio print. `CB_TITLE_DUPLICATE`, `CB_DESCRIPTION_DUPLICATE`, `CB_SEO_PAGE_ID_DUPLICATE`, `CB_SLUG_DUPLICATE`, `CB_KEY_DUPLICATE` and `CB_ALIAS_CONFLICT` named it by its absolute path, in the text output and in `--json`: `title "Bread" also appears in /home/me/site/content/bread.md` is now `title "Bread" also appears in content/bread.md`.
+
+  `scanContentProject` takes `root`, the project root, and names another file by its path from there. `scanContentIntegrity` and `evaluateSeoProject` take `root` as well. Without it, a message names the file by the path it was given.
+
+- 83b896b: Every SEO contract finding about a page has a hint, and the ones about the frontmatter point at line 1 of the Markdown file. `CB_SEO_TYPE_UNKNOWN` is at line 1, and its hint names the page types the SEO config defines. `CB_SEO_PAGE_ID_DUPLICATE` is at line 1, where the key goes. `CB_SEO_SECTION_MISSING` names every heading that counts for the section, and `CB_SEO_BLOCK_REQUIRED` and `CB_SEO_BLOCK_RECOMMENDED` name the block to add. A missing section or block still names the file alone, since the page type does not say where it goes.
+- dd26836: `CB_SEO_FRONTMATTER_MISSING` points at line 1 of the Markdown file, as `CB_SEO_TYPE_MISSING` does, and its hint names the field to add to the frontmatter. It named the file alone, with no hint.
+- 91acc63: A page with no key and no slug gets an SEO page id from its path from the project root, such as `content/fr/pain.md:fr`, not from its absolute path. Studio's brief showed the absolute path as the Page ID, and `context` showed it in the related pages of a contract when that page has no title. `evaluateSeoProject` builds the id from `root` when it is given, as `scanContentProject` does.
+- 2935353: Studio gives every path from the project root, as the CLI does. Its SEO brief, in the JSON view, Copy JSON and Download JSON, named the page and its related pages by their absolute paths, such as `/home/me/site/content/fr/pain.md`; they are now `content/fr/pain.md`, ready to paste to an agent. Every response of Studio's API does the same for its files, findings, build folder and page sources, and a document's address in Studio is `/document?path=content/fr/pain.md`. A path outside the project root, such as a build folder passed with `--build ../other/dist`, stays absolute.
+- Updated dependencies [3140615]
+- Updated dependencies [83b896b]
+- Updated dependencies [dd26836]
+- Updated dependencies [91acc63]
+  - @contentbit/core@2.0.0-next.2
+  - @contentbit/blocks@2.0.0-next.2
+
 ## 2.0.0-next.1
 
 ### Patch Changes
