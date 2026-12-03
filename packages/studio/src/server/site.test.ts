@@ -5,8 +5,8 @@ import { afterEach, assert, expect, test } from 'vitest'
 
 import { startStudio, type StudioServer } from './index'
 import { scanDocument, scanProject } from './scan'
-import { scanPage, scanSite } from './site'
-import type { StudioOptions } from './types'
+import { scanPage, scanSite, type StudioPage, type StudioSite } from './site'
+import type { StudioDocument, StudioOptions, StudioProject } from './types'
 import { tempDir } from '../../../../test/temp-dir.js'
 
 const runningServers: StudioServer[] = []
@@ -308,6 +308,35 @@ test('startStudio serves the site and page context endpoints from the build fold
   expect(missing.status).toBe(404)
   expect(await missing.json()).toEqual({ error: 'The build has no page /blog/lost/.' })
   expect(noPath.status).toBe(400)
+})
+
+test('every path in a Studio API response is from the project root, and a document opens by it', async () => {
+  const dir = await fixture(bakery)
+  const server = await startStudio({ ...options(dir), port: 0, open: false })
+  runningServers.push(server)
+  const get = async (path: string) => {
+    const response = await fetch(new URL(path, server.url))
+    expect(response.status, path).toBe(200)
+    return response.text()
+  }
+  const query = (route: string, path: string) => `${route}?path=${encodeURIComponent(path)}`
+
+  const project = await get('/api/project')
+  const site = await get('/api/site')
+  const built = JSON.parse(site) as Extract<StudioSite, { kind: 'built' }>
+  const pages = await Promise.all(
+    built.context.pages.map(({ path }) => get(query('/api/page', path))),
+  )
+  const files = (JSON.parse(project) as StudioProject).files.map(({ path }) => path)
+  const documents = await Promise.all(files.map((file) => get(query('/api/document', file))))
+  const sourdough = JSON.parse(await get(query('/api/page', '/blog/sourdough/'))) as StudioPage
+  const rye = JSON.parse(await get(query('/api/document', 'content/blog/rye.md'))) as StudioDocument
+
+  expect(sourdough.context.source?.file).toBe('content/blog/sourdough.md')
+  await get(query('/api/document', sourdough.context.source?.file ?? ''))
+  expect(rye.seoBrief?.target.path).toBe('content/blog/rye.md')
+  expect(rye.seoBrief?.relatedPages.map(({ path }) => path)).toEqual(['content/blog/spelt.md'])
+  for (const body of [project, site, ...pages, ...documents]) expect(body).not.toContain(dir)
 })
 
 test('a request whose URL Studio cannot parse gets an error, and Studio keeps serving', async () => {
