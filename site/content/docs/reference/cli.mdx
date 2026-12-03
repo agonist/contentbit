@@ -92,7 +92,10 @@ It writes `contentbit.config.ts` with what `check` needs:
   the site and run `contentbit adopt`.
 
 The config imports only a type, so `check` loads it with nothing but
-`contentbit` installed. `init` adds the `content:check` and `content:context`
+`contentbit` installed. When the project's `package.json` sets
+`"type": "commonjs"`, as `npm init` writes it, the config is
+`contentbit.config.mts`, because Node reads a `.ts` file there as CommonJS.
+`init` adds the `content:check` and `content:context`
 scripts, and writes the `AGENTS.md` block and, when `.claude/` exists, the
 Claude Code skills and a `CLAUDE.md` that imports `AGENTS.md`.
 
@@ -111,7 +114,7 @@ Options:
 | `--no-install` | Write files without installing packages. |
 | `--no-agents` | Skip `AGENTS.md` and Claude Code skills. |
 | `--claude` | Create `.claude/`, install Claude Code skills, and import `AGENTS.md` from `CLAUDE.md`. |
-| `--seo` | Scaffold `contentbit.seo.config.ts`. |
+| `--seo` | Scaffold `contentbit.seo.config.ts`, or `contentbit.seo.config.mts` in a CommonJS project. |
 | `--ci github` | Write a GitHub Actions workflow that installs, builds the site with its `build` script and runs `content:check`. See [Run check in CI](/docs/guides/ci). |
 | `--blocks` | Also set up typed blocks. See below. |
 
