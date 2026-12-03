@@ -156,7 +156,7 @@ export interface EvaluateSeoProjectInput {
   files: SeoProjectFile[]
   linkOptions?: LinkResolverOptions
   configPath?: string
-  /** The project root: a message names another file by its path from here. */
+  /** The project root: a page id or a message names a file by its path from here. */
   root?: string
 }
 
@@ -197,7 +197,7 @@ export function evaluateSeoProject(input: EvaluateSeoProjectInput): SeoProjectEv
     }
   }
 
-  const pages = normalizeSeoPages(parsed.config, input.files, input.linkOptions)
+  const pages = normalizeSeoPages(parsed.config, input.files, input.linkOptions, input.root)
   const findings = duplicatePageIdFindings(pages, input.root)
   for (const page of pages) {
     if (page.source === 'planned') continue
@@ -282,6 +282,7 @@ function normalizeSeoPages(
   config: SeoConfig,
   files: SeoProjectFile[],
   linkOptions: LinkResolverOptions = {},
+  root: string | undefined,
 ): SeoPage[] {
   const plannedById = new Map<string, SeoPage>()
   const plannedByConfigId = new Map<string, SeoPage>()
@@ -310,7 +311,7 @@ function normalizeSeoPages(
   for (const file of files) {
     const facts = readContentPageFacts(file.frontmatter, linkOptions)
     const fm = facts.frontmatter
-    const identity = contentPageIdentity(facts, file.path)
+    const identity = contentPageIdentity(facts, projectRelativePath(file.path, root))
     const id = seoPageId(facts, identity)
     const defaults = pageDefaultsForPath(config.pageDefaults, file.path)
     const planned =

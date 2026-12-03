@@ -46,6 +46,15 @@ export function reportJson(value: unknown, root: string, build?: string): string
   )
 }
 
+/** Every path a command prints is from the project root, so a command run from another folder
+ * says which folder that is. */
+export function projectRootNote(cmd: string, root: string): string | undefined {
+  const path = relative(process.cwd(), root)
+  return path === ''
+    ? undefined
+    : `${cmd}: paths are relative to the project root, ${path}, not to the current folder.`
+}
+
 export function section(title: string): string {
   return color(title, 'bold')
 }
@@ -64,8 +73,8 @@ export function formatCommandList(commands: string[]): string[] {
   return commands.map((command) => `  ${color('$', 'muted')} ${command}`)
 }
 
-export function formatDiagnosticForCli(diagnostic: Diagnostic, file: string): string {
-  const location = `${displayPath(file)}:${diagnostic.position.start.line}:${diagnostic.position.start.column}`
+export function formatDiagnosticForCli(diagnostic: Diagnostic, file: string, root: string): string {
+  const location = `${displayPath(file, root)}:${diagnostic.position.start.line}:${diagnostic.position.start.column}`
   const lines = [
     `${color(location, 'muted')} ${severityLabel(diagnostic.severity)} ${diagnostic.code}`,
     `  ${diagnostic.message}`,
@@ -77,11 +86,12 @@ export function formatDiagnosticForCli(diagnostic: Diagnostic, file: string): st
 export function formatFinding(
   index: number,
   finding: Omit<ContentProjectFinding, 'source'> & { source: string },
+  root: string,
 ): string[] {
   const location =
     finding.line !== undefined && finding.column !== undefined
-      ? `${displayPath(finding.file)}:${finding.line}:${finding.column}`
-      : displayPath(finding.file)
+      ? `${displayPath(finding.file, root)}:${finding.line}:${finding.column}`
+      : displayPath(finding.file, root)
   const lines = [
     `  ${index}. ${severityLabel(finding.severity)} ${finding.source} ${finding.code}`,
     `     ${color('at', 'muted')} ${location}`,

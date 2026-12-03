@@ -59,6 +59,16 @@ Without a config, `validate` and `studio` retain backward compatibility by
 reading the matching script in the nearest `package.json`.
 `check` reads Markdown only from the config's `content`.
 
+Every path a command prints, in text and in JSON, is relative to the project
+root: the folder of the config, or of the `package.json` whose script it
+reads, or else the current directory. The text output gives a file outside the
+project root by its absolute path. Run from another folder, such as
+`content/`, a command first says where the project root is:
+
+```text
+check: paths are relative to the project root, .., not to the current folder.
+```
+
 ## init
 
 Set a project up for `check` and `context`: the config, the scripts, the agent

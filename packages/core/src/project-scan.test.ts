@@ -282,3 +282,16 @@ test('a finding names another file by its path from the project root', () => {
     expect(`${message} ${hint ?? ''}`).not.toContain('/site')
   }
 })
+
+test('a page with no key and no slug has an SEO page id from its path from the project root', () => {
+  const scan = scanContentProject(
+    [
+      { path: '/site/content/bread.md', source: '# Bread\n' },
+      { path: '/site/content/fr/pain.md', source: '---\nlocale: fr\n---\n\n# Pain\n' },
+    ],
+    registry(),
+    { root: '/site', seoConfig: { pageTypes: {} } },
+  )
+
+  expect(scan.seo?.pages.map(({ id }) => id)).toEqual(['content/bread.md', 'content/fr/pain.md:fr'])
+})

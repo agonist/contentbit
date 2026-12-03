@@ -17,7 +17,7 @@ import {
 } from '@contentbit/built-site'
 import { buildCommand } from '@contentbit/project'
 
-import { displayPath, reportJson } from '../cli-format.js'
+import { displayPath, projectRootNote, reportJson } from '../cli-format.js'
 import { loadSite, ORIGIN_SOURCES } from '../load-site.js'
 import { CliError, type Io } from '../run.js'
 
@@ -44,18 +44,21 @@ export async function contextCommand(input: ContextCommandInput, io: Io): Promis
     },
     startDir,
   )
+  const { root } = loaded
+  const note = projectRootNote('context', root)
+  if (note) io.stderr(note)
   if (!loaded.site) {
-    const folders = loaded.searched.map(displayPath)
+    const folders = loaded.searched.map((folder) => displayPath(folder, root))
     throw new CliError(
       2,
-      `context: no build folder in ${folders.slice(0, -1).join(', ')} or ${folders.at(-1)}. Build the site first with ${buildCommand(loaded.root)}, or pass its folder: contentbit context --build <folder>`,
+      `context: no build folder in ${folders.slice(0, -1).join(', ')} or ${folders.at(-1)}. Build the site first with ${buildCommand(root)}, or pass its folder: contentbit context --build <folder>`,
     )
   }
   const context: ContextInput = loaded
   const { site, sources, markdown } = loaded
   if (sources.stale.size > 0) {
     io.stderr(
-      `context: ${plural(sources.stale.size, 'Markdown file')} changed after the build in ${displayPath(site.root)}, so its pages may not show them yet. Rebuild the site with ${buildCommand(loaded.root)}.`,
+      `context: ${plural(sources.stale.size, 'Markdown file')} changed after the build in ${displayPath(site.root, root)}, so its pages may not show them yet. Rebuild the site with ${buildCommand(root)}.`,
     )
   }
 
@@ -63,21 +66,19 @@ export async function contextCommand(input: ContextCommandInput, io: Io): Promis
     const result = siteContext(context)
     io.stdout(
       input.json
-        ? reportJson(result, loaded.root, site.root)
-        : formatSiteContext(result, markdown?.files.length ?? 0),
+        ? reportJson(result, root, site.root)
+        : formatSiteContext(result, markdown?.files.length ?? 0, root),
     )
     return 0
   }
-  const found = targetPage(context, input.target, startDir)
+  const found = targetPage(context, input.target, startDir, root)
   if (found.kind === 'planned') {
     const result = plannedPageContext(found.seo, found.page)
-    io.stdout(
-      input.json ? reportJson(result, loaded.root, site.root) : formatPlannedPageContext(result),
-    )
+    io.stdout(input.json ? reportJson(result, root, site.root) : formatPlannedPageContext(result))
     return 0
   }
   const result = pageContext(context, found.page)
-  io.stdout(input.json ? reportJson(result, loaded.root, site.root) : formatPageContext(result))
+  io.stdout(input.json ? reportJson(result, root, site.root) : formatPageContext(result, root))
   return 0
 }
 
@@ -85,6 +86,7 @@ function targetPage(
   context: ContextInput,
   target: string,
   cwd: string,
+  root: string,
 ): Extract<ContextTarget, { kind: 'page' | 'planned' }> {
   const found = findContextPage(context, target, cwd)
   switch (found.kind) {
@@ -99,7 +101,7 @@ function targetPage(
     case 'ambiguous-file':
       throw new CliError(
         2,
-        `context: ${target} names ${found.files.length} Markdown files: ${found.files.map(displayPath).join(', ')}. Pass the path of one of them.`,
+        `context: ${target} names ${found.files.length} Markdown files: ${found.files.map((file) => displayPath(file, root)).join(', ')}. Pass the path of one of them.`,
       )
     case 'unbuilt': {
       const { file, route } = found.document
@@ -108,7 +110,7 @@ function targetPage(
         : route === undefined
           ? 'links.routes gives it no route. Add its folder to links.routes in the contentbit config.'
           : `links.routes gives it the route ${route}, which the build does not have. Build the site, or fix links.routes if the site serves the file at another URL.`
-      throw new CliError(2, `context: ${displayPath(file)} has no built page. ${reason}`)
+      throw new CliError(2, `context: ${displayPath(file, root)} has no built page. ${reason}`)
     }
     case 'missing': {
       const invalid = seoConfigFindings(context).seoConfigFindings
@@ -118,7 +120,7 @@ function targetPage(
           found.suggestion === undefined ? '' : ` Did you mean "${found.suggestion}"?`
         }${
           invalid
-            ? ` The SEO config is invalid, so context cannot see the pages it plans. ${invalid.map(seoConfigProblem).join('; ')}.`
+            ? ` The SEO config is invalid, so context cannot see the pages it plans. ${invalid.map((finding) => seoConfigProblem(finding, root)).join('; ')}.`
             : ''
         }`,
       )
@@ -126,16 +128,16 @@ function targetPage(
   }
 }
 
-function formatPageContext(context: PageContext): string {
+function formatPageContext(context: PageContext, root: string): string {
   const { served, declared, source } = context
   const lines = [
     `# Page context: ${context.page}`,
     '',
-    ...seoConfigNotice(context.seoConfigFindings),
+    ...seoConfigNotice(context.seoConfigFindings, root),
   ]
   if (context.url) lines.push(`- URL: ${context.url}`)
   lines.push(
-    `- Source: ${source ? `${displayPath(source.file)}, route ${source.route}` : 'none'}`,
+    `- Source: ${source ? `${displayPath(source.file, root)}, route ${source.route}` : 'none'}`,
     '',
     '## Served',
     '',
@@ -205,9 +207,14 @@ function formatPageContext(context: PageContext): string {
     }
   }
 
-  lines.push('', '## Findings', '', ...formatSiteFindings(context.findings))
+  lines.push('', '## Findings', '', ...formatSiteFindings(context.findings, root))
   if (source) {
-    lines.push('', '## Markdown findings', '', ...formatContentFindings(context.contentFindings))
+    lines.push(
+      '',
+      '## Markdown findings',
+      '',
+      ...formatContentFindings(context.contentFindings, root),
+    )
   }
   if (context.contract) lines.push(...formatContract(context.contract))
   return lines.join('\n')
@@ -267,14 +274,14 @@ function formatContract(contract: SeoBrief): string[] {
   return lines
 }
 
-function formatSiteContext(context: SiteContext, markdownFiles: number): string {
+function formatSiteContext(context: SiteContext, markdownFiles: number, root: string): string {
   const { origin, pages, keywords, unlinked } = context
   const attached = pages.filter(({ source }) => source !== undefined).length
   const lines = [
     '# Site context',
     '',
-    ...seoConfigNotice(context.seoConfigFindings),
-    `- Build: ${displayPath(context.build)}, ${plural(pages.length, 'page')}`,
+    ...seoConfigNotice(context.seoConfigFindings, root),
+    `- Build: ${displayPath(context.build, root)}, ${plural(pages.length, 'page')}`,
     `- Origin: ${origin ? `${origin.url} (${ORIGIN_SOURCES[origin.source]})` : 'unknown'}`,
     `- Markdown: ${markdownFiles === 0 ? 'none' : `${plural(markdownFiles, 'file')}, ${attached} with a built page`}`,
     '',
@@ -287,7 +294,7 @@ function formatSiteContext(context: SiteContext, markdownFiles: number): string 
     const cells = [
       page.path,
       page.title ?? '',
-      page.source === undefined ? '' : displayPath(page.source),
+      page.source === undefined ? '' : displayPath(page.source, root),
       page.type ?? '',
       page.primaryKeyword ?? '',
       page.words,
@@ -325,43 +332,43 @@ function formatSiteContext(context: SiteContext, markdownFiles: number): string 
     )
   }
 
-  lines.push('', '## Template findings', '', ...formatSiteFindings(context.templateFindings))
+  lines.push('', '## Template findings', '', ...formatSiteFindings(context.templateFindings, root))
   return lines.join('\n')
 }
 
-function seoConfigNotice(findings: SeoFinding[] | undefined): string[] {
+function seoConfigNotice(findings: SeoFinding[] | undefined, root: string): string[] {
   if (!findings) return []
   return [
     'The SEO config is invalid, so this context leaves out its page types, planned pages and contracts. Fix it, then run context again:',
     '',
-    ...findings.map((finding) => `- ${seoConfigProblem(finding)}`),
+    ...findings.map((finding) => `- ${seoConfigProblem(finding, root)}`),
     '',
   ]
 }
 
-function seoConfigProblem({ file, message }: SeoFinding): string {
-  return `${displayPath(file)}: ${message}`
+function seoConfigProblem({ file, message }: SeoFinding, root: string): string {
+  return `${displayPath(file, root)}: ${message}`
 }
 
-function formatSiteFindings(findings: SiteFinding[]): string[] {
+function formatSiteFindings(findings: SiteFinding[], root: string): string[] {
   if (findings.length === 0) return ['None.']
   return findings.flatMap(({ severity, code, origin, message, hint }) => {
     const place =
       origin.kind === 'template'
         ? `, a template finding on ${plural(origin.pages.length, 'page')}`
         : origin.kind === 'source'
-          ? ` at ${displayPath(origin.file)}:${origin.line}${origin.column === undefined ? '' : `:${origin.column}`}`
+          ? ` at ${displayPath(origin.file, root)}:${origin.line}${origin.column === undefined ? '' : `:${origin.column}`}`
           : ''
     return [`- ${severity} ${code}${place}`, `  ${message}`, ...(hint ? [`  Hint: ${hint}`] : [])]
   })
 }
 
-function formatContentFindings(findings: ContentProjectFinding[]): string[] {
+function formatContentFindings(findings: ContentProjectFinding[], root: string): string[] {
   if (findings.length === 0) return ['None.']
   return findings.flatMap(({ severity, source, code, file, line, column, message, hint }) => {
     const place = line === undefined ? '' : `:${line}${column === undefined ? '' : `:${column}`}`
     return [
-      `- ${severity} ${source} ${code} at ${displayPath(file)}${place}`,
+      `- ${severity} ${source} ${code} at ${displayPath(file, root)}${place}`,
       `  ${message}`,
       ...(hint ? [`  Hint: ${hint}`] : []),
     ]

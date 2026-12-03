@@ -3,7 +3,7 @@ import { type ContentProjectFinding, type Diagnostic } from '@contentbit/core'
 import type { Io } from '../run.js'
 
 import { resolveContentCommandConfig } from '../command-config.js'
-import { formatDiagnosticForCli, formatRows, section } from '../cli-format.js'
+import { formatDiagnosticForCli, formatRows, projectRootNote, section } from '../cli-format.js'
 import { loadContentProject } from '../content-project.js'
 import type { LinkOptionValues } from '../link-options.js'
 
@@ -27,10 +27,13 @@ export async function validateCommand(input: ValidateCommandInput, io: Io): Prom
     scan: { includeStatsFindings: false, includeIntegrityFindings: false },
   })
 
+  const root = config.cwd ?? process.cwd()
+  const note = projectRootNote('validate', root)
+  if (note) io.stderr(note)
   let errors = 0
   let warnings = 0
   for (const finding of scan.findings) {
-    io.stderr(formatDiagnosticForCli(diagnosticFromFinding(finding), finding.file))
+    io.stderr(formatDiagnosticForCli(diagnosticFromFinding(finding), finding.file, root))
     if (finding.severity === 'error') errors++
     else if (finding.severity === 'warning') warnings++
   }
