@@ -217,7 +217,7 @@ const MARKDOWN_GROUPS = [
   {
     title: 'Frontmatter links',
     intro:
-      '`validate` reports these for the `slug`, `key`, `linksTo`, and `aliases` frontmatter, when at least one file declares a slug. `check`, `context`, and Studio read links from the built pages instead.',
+      '`validate` reports these for the `slug`, `key`, `linksTo`, and `aliases` frontmatter, when at least one file declares a slug. `check`, `context`, and Studio read links from the built pages instead, so the check settings do not take these codes.',
     codes: {
       CB_LINK_SHAPE: 'The link frontmatter of a file does not match its schema.',
       CB_SLUG_DUPLICATE: 'Two files declare the same slug in the same locale.',
@@ -442,10 +442,14 @@ assertSameCodes(
   new Set(markdownSeverity.keys()),
   new Set(MARKDOWN_GROUPS.flatMap(({ codes }) => Object.keys(codes))),
 )
-// The config's check settings accept only known codes, so the CLI keeps their list.
+// The config's check settings accept only the codes check reports, so the CLI keeps their list.
+// check reads links from the built pages, and reports no frontmatter link code.
+const frontmatterLinkCodes = new Set(
+  Object.keys(MARKDOWN_GROUPS.find(({ title }) => title === 'Frontmatter links').codes),
+)
 assertSameCodes(
-  'Markdown',
-  new Set(markdownSeverity.keys()),
+  'checked Markdown',
+  new Set([...markdownSeverity.keys()].filter((code) => !frontmatterLinkCodes.has(code))),
   new Set(CONTENT_FINDING_CODES),
   'CONTENT_FINDING_CODES in packages/built-site/src/site-check.ts',
 )

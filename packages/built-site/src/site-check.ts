@@ -22,8 +22,10 @@ export interface ContentFinding extends Omit<ContentProjectFinding, 'source'> {
 }
 
 /**
- * The code of every finding that is not a built-page finding: the Markdown findings, the agent
- * guidance and the check settings. The site build fails when this list misses a code in the source.
+ * The code of every finding that check reports and that is not a built-page finding: the Markdown
+ * findings, the agent guidance and the check settings. check reads links from the built pages, so
+ * the frontmatter link codes, which only validate reports, are not here, and the check settings
+ * reject them. The site build fails when this list and the source disagree.
  */
 export const CONTENT_FINDING_CODES: readonly string[] = [
   'CB_UNCLOSED_BLOCK',
@@ -48,16 +50,6 @@ export const CONTENT_FINDING_CODES: readonly string[] = [
   'CB_CHILD_NOT_ALLOWED',
   'CB_CHILD_MISSING',
   'CB_CHILD_COUNT',
-  'CB_LINK_SHAPE',
-  'CB_SLUG_DUPLICATE',
-  'CB_KEY_MISSING',
-  'CB_KEY_DUPLICATE',
-  'CB_ALIAS_CONFLICT',
-  'CB_LINK_SELF',
-  'CB_LINK_CROSS_LOCALE',
-  'CB_LINK_LOCALE_MISSING',
-  'CB_LINK_UNRESOLVED',
-  'CB_LINK_ORPHAN',
   'CB_TITLE_DUPLICATE',
   'CB_DESCRIPTION_DUPLICATE',
   'CB_H1_MULTIPLE',
