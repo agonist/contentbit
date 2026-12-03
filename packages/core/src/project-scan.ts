@@ -65,7 +65,8 @@ export interface ScanContentProjectOptions {
   includeIntegrityFindings?: boolean
   seoConfig?: unknown
   seoConfigPath?: string
-  /** The project root: a finding names another file by its path from here. */
+  /** The project root: a finding names another file, and an SEO page id its file, by its path
+   * from here. */
   root?: string
   /** Unpublished documents, such as drafts, are read for their facts and outline and never
    * checked: they get no finding, and the checks across documents leave them out. */

@@ -138,7 +138,7 @@ test('check, context, adopt and validate print every path in the project or its 
     'content/buns.md':
       '---\ntitle: Buns\nslug: buns\nkey: rolls\n---\n\n# Buns\n\nFlour and milk.\n',
     'content/rolls.md': '---\ntitle: Bread\nslug: rolls\nkey: rolls\n---\n\n# Rolls\n\nFlour.\n',
-    'content/fr/pain.md': '---\ntitle: Pain\nlocale: fr\n---\n\n# Pain\n\nFarine.\n',
+    'content/fr/pain.md': '---\nlocale: fr\n---\n\nFarine.\n',
   })
   const elsewhere = await project({
     'dist/index.html': page('https://example.com/'),
@@ -149,6 +149,7 @@ test('check, context, adopt and validate print every path in the project or its 
 
   const checked = (await check(root, [build, '--json'])).out
   const site = (await cli(root, ['context', '--build', build, '--json'])).out
+  const bread = (await cli(root, ['context', '/bread/', '--build', build])).out
   const markdown = (await check(root, ['--json'])).out
   const report = (await check(root)).out
   const adopted = (await cli(root, ['adopt', '--json'])).out
@@ -186,8 +187,9 @@ test('check, context, adopt and validate print every path in the project or its 
   )
   expect(validated).toContain('key "rolls" also used by content/buns.md')
   expect(JSON.parse(site).build).toBe(relative(root, build))
+  expect(bread).toContain('Related pages: content/fr/pain.md:fr, Buns, Bread.')
   expect(buildAtRoot).toMatch(/Build\s+\., 2 pages/)
-  for (const out of [checked, site, markdown, report, adopted, validated, buildAtRoot]) {
+  for (const out of [checked, site, bread, markdown, report, adopted, validated, buildAtRoot]) {
     expect(out).not.toContain(root)
     expect(out).not.toContain(elsewhere)
   }
