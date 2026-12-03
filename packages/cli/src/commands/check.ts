@@ -21,6 +21,7 @@ import {
   displayPath,
   formatFinding,
   formatRows,
+  projectRootNote,
   reportJson,
   section,
   severityLabel,
@@ -49,6 +50,7 @@ interface CheckSettings {
 interface CheckRun {
   exitCode: number
   folders: string[]
+  root: string
 }
 
 const MAX_EXAMPLES = 5
@@ -72,7 +74,7 @@ export async function checkCommand(input: CheckCommandInput, io: Io): Promise<nu
   }
   const first = await checkOnce(input, settings, io)
   if (!input.watch) return first.exitCode
-  return watchCheck(() => checkOnce(input, settings, io), first.folders, io)
+  return watchCheck(() => checkOnce(input, settings, io), first, io)
 }
 
 async function checkOnce(
@@ -91,8 +93,10 @@ async function checkOnce(
     settings.startDir,
   )
   const { root, searched, site, markdown } = loaded
+  const note = projectRootNote('check', root)
+  if (note) io.stderr(note)
   if (!site && !markdown) {
-    const folders = searched.map(displayPath)
+    const folders = searched.map((folder) => displayPath(folder, root))
     throw new CliError(
       2,
       `check: nothing to check. No build folder in ${folders.slice(0, -1).join(', ')} or ${folders.at(-1)}, and no Markdown files from a contentbit config. Build the site first or pass its folder: contentbit check <folder>`,
@@ -100,14 +104,14 @@ async function checkOnce(
   }
 
   const check = siteCheck(loaded)
-  io.stdout(input.json ? reportJson(check, root, site?.root) : formatCheck(check))
+  io.stdout(input.json ? reportJson(check, root, site?.root) : formatCheck(check, root))
   if (!site) {
     io.stderr(
       `check: no build folder was found, so only the Markdown checks ran. Build the site first with ${buildCommand(root)}, or pass its folder: contentbit check <folder>`,
     )
   } else if (check.staleSources) {
     io.stderr(
-      `check: ${plural(check.staleSources.length, 'Markdown file')} changed after the build in ${displayPath(site.root)}, so its pages may not show them yet. Rebuild the site with ${buildCommand(root)} and check again.`,
+      `check: ${plural(check.staleSources.length, 'Markdown file')} changed after the build in ${displayPath(site.root, root)}, so its pages may not show them yet. Rebuild the site with ${buildCommand(root)} and check again.`,
     )
   }
   if (site && check.content && check.content.attached === 0) {
@@ -128,6 +132,7 @@ async function checkOnce(
   return {
     exitCode: failed ? 1 : 0,
     folders: [...contentFolders(markdown?.files ?? []), ...(site ? [site.root] : [])],
+    root,
   }
 }
 
@@ -137,7 +142,11 @@ async function configStart(target: string | undefined): Promise<string> {
   return target !== undefined && (await loadContentbitConfig(target)) ? target : process.cwd()
 }
 
-function watchCheck(rerun: () => Promise<CheckRun>, folders: string[], io: Io): Promise<number> {
+function watchCheck(
+  rerun: () => Promise<CheckRun>,
+  { folders, root }: CheckRun,
+  io: Io,
+): Promise<number> {
   let watchers: FSWatcher[] = []
   let timer: ReturnType<typeof setTimeout> | undefined
   let running = false
@@ -152,7 +161,7 @@ function watchCheck(rerun: () => Promise<CheckRun>, folders: string[], io: Io): 
     try {
       const watcher = watch(folder, { recursive: true }, schedule)
       watcher.on('error', (error) =>
-        io.stderr(`check: watching ${displayPath(folder)} failed: ${error.message}`),
+        io.stderr(`check: watching ${displayPath(folder, root)} failed: ${error.message}`),
       )
       return [watcher]
     } catch (error) {
@@ -216,7 +225,7 @@ function contentFolders(files: string[]): string[] {
   return [shared.join(sep) || sep]
 }
 
-function formatCheck(check: SiteCheck): string {
+function formatCheck(check: SiteCheck, root: string): string {
   const { input, origin, findings, content, configFindings, summary } = check
   const lines = [section('contentbit check'), '']
   lines.push(
@@ -225,7 +234,7 @@ function formatCheck(check: SiteCheck): string {
         label: 'Build',
         value:
           input.kind === 'folder'
-            ? `${displayPath(input.path)}, ${plural(summary.pages, 'page')}`
+            ? `${displayPath(input.path, root)}, ${plural(summary.pages, 'page')}`
             : 'not found',
         tone: input.kind === 'folder' ? undefined : 'warning',
       },
@@ -247,15 +256,19 @@ function formatCheck(check: SiteCheck): string {
     ]),
   )
   if (findings.length > 0) {
-    lines.push('', section('Built-page findings'), ...formatSiteFindings(findings))
+    lines.push('', section('Built-page findings'), ...formatSiteFindings(findings, root))
   }
   if (content && content.findings.length > 0) {
     lines.push('', section('Markdown findings'))
-    content.findings.forEach((finding, index) => lines.push(...formatFinding(index + 1, finding)))
+    content.findings.forEach((finding, index) =>
+      lines.push(...formatFinding(index + 1, finding, root)),
+    )
   }
   if (configFindings) {
     lines.push('', section('Config findings'))
-    configFindings.forEach((finding, index) => lines.push(...formatFinding(index + 1, finding)))
+    configFindings.forEach((finding, index) =>
+      lines.push(...formatFinding(index + 1, finding, root)),
+    )
   }
   lines.push('')
   lines.push(
@@ -279,7 +292,7 @@ function formatCheck(check: SiteCheck): string {
   return lines.join('\n')
 }
 
-function formatSiteFindings(findings: SiteFinding[]): string[] {
+function formatSiteFindings(findings: SiteFinding[], root: string): string[] {
   const groups = new Map<string, SiteFinding[]>()
   for (const finding of findings) {
     const key = `${finding.severity} ${finding.code}`
@@ -301,7 +314,7 @@ function formatSiteFindings(findings: SiteFinding[]): string[] {
       if (origin.kind === 'template') {
         lines.push(`  ${label}  ${formatTemplate(origin, finding.occurrences ?? [])}`)
       } else {
-        located.push({ place: formatPlace(origin), page: origin.page, finding })
+        located.push({ place: formatPlace(origin, root), page: origin.page, finding })
       }
     }
     if (located.length === 0) continue
@@ -351,10 +364,13 @@ function shortElement(element: FindingElement): string {
   return `${landmark} ${shown}${classes.length > 2 ? '…' : ''}`
 }
 
-function formatPlace(origin: Exclude<SiteFindingOrigin, { kind: 'template' }>): string {
+function formatPlace(
+  origin: Exclude<SiteFindingOrigin, { kind: 'template' }>,
+  root: string,
+): string {
   if (origin.kind === 'page') return origin.page
   const column = origin.column === undefined ? '' : `:${origin.column}`
-  return `${displayPath(origin.file)}:${origin.line}${column}`
+  return `${displayPath(origin.file, root)}:${origin.line}${column}`
 }
 
 function plural(count: number, noun: string): string {

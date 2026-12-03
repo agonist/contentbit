@@ -130,17 +130,22 @@ test("--json prints one site check with every built page's path and file and its
   expect(result.content).toBeUndefined()
 })
 
-test('check, context, adopt and validate print every path in the project or its build relative to the project root, in messages too', async () => {
+test('check, context, adopt and validate print every path in the project or its build relative to the project root, in messages and from a subfolder too', async () => {
   const root = await project({
-    'contentbit.config.mjs': `export default { content: 'content/*.md', seo: './seo.mjs' }`,
+    'contentbit.config.mjs': `export default { content: 'content/**/*.md', seo: './seo.mjs', links: { routes: { content: '/{path}' } } }`,
     'seo.mjs': `export default { pageTypes: { post: { requiredSections: ['Summary'] } }, pageDefaults: [{ pathPrefix: 'content/', type: 'post' }] }`,
     'content/bread.md': '---\ntitle: Bread\n---\n\n# Bread\n\nFlour and water.\n',
     'content/buns.md':
       '---\ntitle: Buns\nslug: buns\nkey: rolls\n---\n\n# Buns\n\nFlour and milk.\n',
     'content/rolls.md': '---\ntitle: Bread\nslug: rolls\nkey: rolls\n---\n\n# Rolls\n\nFlour.\n',
+    'content/fr/pain.md': '---\ntitle: Pain\nlocale: fr\n---\n\n# Pain\n\nFarine.\n',
   })
-  const elsewhere = await project({ 'dist/index.html': page('https://example.com/') })
+  const elsewhere = await project({
+    'dist/index.html': page('https://example.com/'),
+    'dist/bread/index.html': page('https://example.com/bread/', '<h1>Bread</h1>'),
+  })
   const build = join(elsewhere, 'dist')
+  const subfolder = join(root, 'content/fr')
 
   const checked = (await check(root, [build, '--json'])).out
   const site = (await cli(root, ['context', '--build', build, '--json'])).out
@@ -148,6 +153,14 @@ test('check, context, adopt and validate print every path in the project or its 
   const report = (await check(root)).out
   const adopted = (await cli(root, ['adopt', '--json'])).out
   const validated = (await cli(root, ['validate'])).err
+  const buildAtRoot = (await check(build, ['.'])).out
+  const nested = [
+    await check(subfolder),
+    await cli(subfolder, ['context', '--build', build]),
+    await cli(subfolder, ['context', '/bread/', '--build', build]),
+    await cli(subfolder, ['adopt']),
+    await cli(subfolder, ['validate']),
+  ]
 
   expect(JSON.parse(checked).input).toEqual({ kind: 'folder', path: relative(root, build) })
   expect(JSON.parse(checked).content.findings).toEqual(
@@ -173,9 +186,23 @@ test('check, context, adopt and validate print every path in the project or its 
   )
   expect(validated).toContain('key "rolls" also used by content/buns.md')
   expect(JSON.parse(site).build).toBe(relative(root, build))
-  for (const out of [checked, site, markdown, report, adopted, validated]) {
+  expect(buildAtRoot).toMatch(/Build\s+\., 2 pages/)
+  for (const out of [checked, site, markdown, report, adopted, validated, buildAtRoot]) {
     expect(out).not.toContain(root)
     expect(out).not.toContain(elsewhere)
+  }
+
+  const [nestedReport, nestedSite, nestedPage, nestedAdopted, nestedValidated] = nested
+  expect(nestedReport.out).toContain('at content/bread.md')
+  expect(nestedSite.out).toContain('| /bread/ | Page | content/bread.md |')
+  expect(nestedPage.out).toContain('- Source: content/bread.md, route /bread/')
+  expect(nestedAdopted.out).toContain('content/rolls.md')
+  expect(nestedValidated.err).toContain('content/rolls.md:1:1')
+  for (const { out, err } of nested) {
+    expect(err).toContain(
+      `paths are relative to the project root, ${join('..', '..')}, not to the current folder.`,
+    )
+    expect(`${out}\n${err}`).not.toContain(root)
   }
 })
 
@@ -705,10 +732,13 @@ test('a folder passed from a monorepo root is checked with the config of the app
     ),
   })
 
-  const { code, out } = await check(root, ['apps/web/out'])
+  const { code, out, err } = await check(root, ['apps/web/out'])
   expect(code).toBe(1)
   expect(out).toMatch(/Markdown\s+1 file/)
-  expect(out).toContain('apps/web/content/post.md:3:18  The link /gone/ points to no built page')
+  expect(out).toContain('content/post.md:3:18  The link /gone/ points to no built page')
+  expect(err).toContain(
+    `check: paths are relative to the project root, ${join('apps', 'web')}, not to the current folder.`,
+  )
 })
 
 test('a configured build folder that holds no HTML page fails, and says how to build it', async () => {

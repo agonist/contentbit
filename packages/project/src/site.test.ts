@@ -7,13 +7,13 @@ import type { CheckIgnoreEntry } from '@contentbit/core'
 import { displayPath, loadSite, siteCheck } from './site.js'
 import { tempDir } from '../../../test/temp-dir.js'
 
-test('displayPath shortens a path inside the current folder, even under a folder whose name starts with ..', () => {
-  const cwd = process.cwd()
+test('displayPath gives a path from the project root, not the current folder, and keeps a path outside the root whole', () => {
+  const root = join(process.cwd(), 'site')
 
-  expect(displayPath(join(cwd, 'dist/index.html'))).toBe(join('dist', 'index.html'))
-  expect(displayPath(join(cwd, '..build/index.html'))).toBe(join('..build', 'index.html'))
-  expect(displayPath(join(cwd, '../index.html'))).toBe(join(cwd, '../index.html'))
-  expect(displayPath(cwd)).toBe(cwd)
+  expect(displayPath(join(root, 'dist/index.html'), root)).toBe(join('dist', 'index.html'))
+  expect(displayPath(join(root, '..build/index.html'), root)).toBe(join('..build', 'index.html'))
+  expect(displayPath(join(root, '../index.html'), root)).toBe(join(root, '../index.html'))
+  expect(displayPath(root, root)).toBe('.')
 })
 
 const page = (title: string, path: string, description?: string) =>

@@ -126,7 +126,7 @@ async function requireSiteToShow(
 ): Promise<void> {
   const loaded = await loadConfiguredSite('studio', config, flags, process.cwd())
   if (loaded.site || loaded.markdown) return
-  const folders = loaded.searched.map(displayPath)
+  const folders = loaded.searched.map((folder) => displayPath(folder, loaded.root))
   const markdown =
     config.globs.length === 0
       ? 'no Markdown files from a contentbit config'
