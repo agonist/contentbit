@@ -355,15 +355,16 @@ function duplicatePageIdFindings(pages: SeoPage[]): SeoFinding[] {
       firstPath.set(page.id, page.path ?? page.id)
       continue
     }
-    findings.push({
-      ...finding(
+    findings.push(
+      finding(
         page,
         'warning',
         'CB_SEO_PAGE_ID_DUPLICATE',
         `SEO page id "${page.id}" is also used by ${prior}`,
+        'Give one of the pages a distinct key. An SEO page id is the key, or the slug when there is no key.',
+        FRONTMATTER,
       ),
-      hint: 'Give one of the pages a distinct key. An SEO page id is the key, or the slug when there is no key.',
-    })
+    )
   }
   return findings
 }
@@ -371,22 +372,31 @@ function duplicatePageIdFindings(pages: SeoPage[]): SeoFinding[] {
 function evaluatePage(page: SeoPage, config: SeoConfig): SeoFinding[] {
   const findings: SeoFinding[] = []
   if (!page.type) {
-    findings.push({
-      ...finding(page, 'warning', 'CB_SEO_TYPE_MISSING', 'page is missing an SEO page type'),
-      line: 1,
-      column: 1,
-      hint: 'Set type in the frontmatter, or give the page a type in the SEO config, with a pages entry or a pageDefaults entry whose pathPrefix holds the file.',
-    })
+    findings.push(
+      finding(
+        page,
+        'warning',
+        'CB_SEO_TYPE_MISSING',
+        'page is missing an SEO page type',
+        'Set type in the frontmatter, or give the page a type in the SEO config, with a pages entry or a pageDefaults entry whose pathPrefix holds the file.',
+        FRONTMATTER,
+      ),
+    )
     return findings
   }
   const contract = config.pageTypes[page.type]
   if (!contract) {
+    const types = Object.keys(config.pageTypes)
     findings.push(
       finding(
         page,
         'warning',
         'CB_SEO_TYPE_UNKNOWN',
         `page type "${page.type}" is not defined in SEO config`,
+        types.length === 0
+          ? `The SEO config defines no page types. Add ${page.type} to its pageTypes.`
+          : `Set type in the frontmatter to a page type the SEO config defines (${orList(types)}), or add ${page.type} to its pageTypes.`,
+        FRONTMATTER,
       ),
     )
     return findings
@@ -394,17 +404,16 @@ function evaluatePage(page: SeoPage, config: SeoConfig): SeoFinding[] {
 
   for (const field of contract.requiredFrontmatter ?? []) {
     if (isBlank(getPath(page.frontmatter, field))) {
-      findings.push({
-        ...finding(
+      findings.push(
+        finding(
           page,
           'warning',
           'CB_SEO_FRONTMATTER_MISSING',
           `required frontmatter "${field}" is missing`,
+          `Add ${field} to the frontmatter, with a value that is not empty.`,
+          FRONTMATTER,
         ),
-        line: 1,
-        column: 1,
-        hint: `Add ${field} to the frontmatter, with a value that is not empty.`,
-      })
+      )
     }
   }
 
@@ -417,6 +426,7 @@ function evaluatePage(page: SeoPage, config: SeoConfig): SeoFinding[] {
           'warning',
           'CB_SEO_SECTION_MISSING',
           `required section "${section.headings[0]}" is missing`,
+          `Add a section with the heading ${orList(section.headings.map((heading) => `"${heading}"`))}, at any level.`,
         ),
       )
     }
@@ -425,7 +435,13 @@ function evaluatePage(page: SeoPage, config: SeoConfig): SeoFinding[] {
   for (const block of contract.requiredBlocks ?? []) {
     if (!pageHasBlock(page, block)) {
       findings.push(
-        finding(page, 'warning', 'CB_SEO_BLOCK_REQUIRED', `required block "${block}" is missing`),
+        finding(
+          page,
+          'warning',
+          'CB_SEO_BLOCK_REQUIRED',
+          `required block "${block}" is missing`,
+          `Add a :::${block} block to the page. contentbit instructions shows how to write it.`,
+        ),
       )
     }
   }
@@ -437,6 +453,7 @@ function evaluatePage(page: SeoPage, config: SeoConfig): SeoFinding[] {
           'info',
           'CB_SEO_BLOCK_RECOMMENDED',
           `recommended block "${block}" is missing`,
+          `Add a :::${block} block to the page if it fits. contentbit instructions shows how to write it.`,
         ),
       )
     }
@@ -445,18 +462,24 @@ function evaluatePage(page: SeoPage, config: SeoConfig): SeoFinding[] {
   return findings
 }
 
+const FRONTMATTER = { line: 1, column: 1 }
+
 function finding(
   page: SeoPage,
   severity: Diagnostic['severity'],
   code: SeoFindingCode,
   message: string,
+  hint: string,
+  place?: typeof FRONTMATTER,
 ): SeoFinding {
   return {
     severity,
     source: 'seo',
     code,
     file: page.path ?? page.id,
+    ...place,
     message,
+    hint,
     pageId: page.id,
   }
 }
@@ -614,6 +637,10 @@ function addList(lines: string[], title: string, items: string[]): void {
   lines.push('')
   lines.push(`## ${title}`)
   for (const item of items) lines.push(`- ${item}`)
+}
+
+function orList(items: string[]): string {
+  return new Intl.ListFormat('en', { type: 'disjunction' }).format(items)
 }
 
 function unique(values: string[]): string[] {
