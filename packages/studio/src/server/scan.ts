@@ -6,7 +6,7 @@ import {
   type SeoPage,
 } from '@contentbit/core'
 import { relativeInside } from '@contentbit/project'
-import { basename } from 'node:path'
+import { basename, normalize } from 'node:path'
 
 import { renderStudioPreview } from './preview.js'
 import { loadSiteOrJoinInFlight, pagesByFile } from './site.js'
@@ -248,10 +248,10 @@ function statusFor(findings: StudioFileSummary['findings']): StudioStatus {
 }
 
 function findAllowedFile(context: ScanContext, cwd: string, requestedPath: string): string | null {
+  const requested = normalize(requestedPath)
   return (
-    context.files.find(
-      (file) => file === requestedPath || relativePath(cwd, file) === requestedPath,
-    ) ?? null
+    context.files.find((file) => file === requested || relativePath(cwd, file) === requested) ??
+    null
   )
 }
 

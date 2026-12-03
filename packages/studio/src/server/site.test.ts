@@ -298,7 +298,7 @@ test('startStudio serves the site and page context endpoints from the build fold
   expect(await site.json()).toMatchObject({
     kind: 'built',
     context: {
-      build: join(dir, 'web'),
+      build: 'web',
       origin: { url: 'https://www.bakery.example', source: 'flag' },
       pages: { length: 5 },
     },

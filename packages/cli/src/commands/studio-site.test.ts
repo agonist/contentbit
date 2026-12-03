@@ -1,5 +1,5 @@
 import { mkdir, realpath, writeFile } from 'node:fs/promises'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, assert, expect, test, vi } from 'vitest'
 
 import type * as Studio from '@contentbit/studio'
@@ -169,14 +169,9 @@ test('Studio lists the stale Claude Code skill finding in both views that count 
   const drift = report.content.findings.filter(({ source }) => source === 'agents')
   const documents = await served.get<ProjectResponse>('/api/project')
 
-  const fromRoot = (findings: Array<{ file: string }>) =>
-    findings.map((finding) => ({ ...finding, file: relative(root, finding.file) }))
-
   expect(drift.map(({ code }) => code)).toEqual(['CB_SKILL_DRIFT'])
-  expect(fromRoot((await served.get<SiteResponse>('/api/site')).agentGuidanceFindings)).toEqual(
-    drift,
-  )
-  expect(fromRoot(documents.agentGuidanceFindings)).toEqual(drift)
+  expect((await served.get<SiteResponse>('/api/site')).agentGuidanceFindings).toEqual(drift)
+  expect(documents.agentGuidanceFindings).toEqual(drift)
   expect(documents.summary).toMatchObject(
     counts([...report.content.findings, ...report.findings.filter(atSource)]),
   )

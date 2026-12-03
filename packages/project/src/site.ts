@@ -243,6 +243,23 @@ export function displayPath(file: string, root: string): string {
   return relativeInside(root, file) ?? file
 }
 
+/**
+ * A JSON.stringify replacer that writes every path in the project or its build relative to the
+ * project root, in forward slashes, so a report reads the same on any machine.
+ */
+export function pathsFromRoot(
+  root: string,
+  build?: string,
+): (key: string, value: unknown) => unknown {
+  const folders = build === undefined ? [root] : [root, build]
+  const isPath = (text: string) =>
+    folders.some((folder) => text === folder || text.startsWith(`${folder}${sep}`))
+  return (_key, value) =>
+    typeof value === 'string' && isPath(value)
+      ? relative(root, value).split(sep).join('/') || '.'
+      : value
+}
+
 export function relativeInside(folder: string, file: string): string | undefined {
   const path = relative(folder, file)
   const outside = path === '' || path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path)
